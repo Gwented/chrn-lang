@@ -49,8 +49,8 @@ pub const INTERNED_F64: u32 = 33;
 pub const INTERNED_I128: u32 = 34;
 pub const INTERNED_U128: u32 = 35;
 pub const INTERNED_F128: u32 = 36;
-pub const INTERNED_SIZED: u32 = 37;
-pub const INTERNED_UNSIZED: u32 = 38;
+pub const INTERNED_IPTR: u32 = 37;
+pub const INTERNED_UPTR: u32 = 38;
 pub const INTERNED_BOOL: u32 = 39;
 pub const INTERNED_NIL: u32 = 40;
 pub const INTERNED_CHAR: u32 = 41;
@@ -225,8 +225,8 @@ pub static PRELOADED_STRINGS: [(&str, u32); INTERNER_PRELOAD_SIZE] = [
     ("i128", INTERNED_I128),
     ("u128", INTERNED_U128),
     ("f128", INTERNED_F128),
-    ("sized", INTERNED_SIZED),
-    ("unsized", INTERNED_UNSIZED),
+    ("iptr", INTERNED_IPTR),
+    ("uptr", INTERNED_UPTR),
     ("bool", INTERNED_BOOL),
     ("nil", INTERNED_NIL),
     ("char", INTERNED_CHAR),

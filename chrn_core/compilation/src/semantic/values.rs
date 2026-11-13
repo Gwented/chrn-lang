@@ -1,7 +1,7 @@
 // The value system of script would be simple but the serial does need this too so maybe re-use
 // it?
 
-use chrn_utils::id_types::{ExprId, InternedIdUTF8, SymbolId, TypeId, ValueId};
+use chrn_utils::id_types::{ExprId, InternedIdUTF8, SymbolId, TypeId, ValueId, ValueInfoId};
 use lang::{
     chrn_classifier::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
@@ -37,14 +37,30 @@ pub enum Value {
     Bool(bool),
     Char(char),
     Func(SymbolId),
-    Tuple(Vec<ValueId>),
-    List(Vec<ValueId>),
+    Tuple(Vec<ValueInfoId>),
+    List(Vec<ValueInfoId>),
     InternedStr(InternedIdUTF8),
     RuntimeStr(String),
     Unknown,
 }
 
 impl Value {
+    //TEST:
+    pub fn boundaries(&self) -> Option<TypeBoundaryFlags> {
+        match self {
+            Value::ArbitraryInt(_)
+            | Value::ArbitraryFloat(_)
+            | Value::Bool(_)
+            | Value::Char(_)
+            | Value::Func(_)
+            | Value::Tuple(_)
+            | Value::List(_)
+            | Value::InternedStr(_)
+            | Value::RuntimeStr(_)
+            | Value::Unknown => self.kind().boundaries(),
+        }
+    }
+
     pub fn kind(&self) -> ValueKind {
         match self {
             Value::ArbitraryInt(_) => ValueKind::I64,
@@ -98,16 +114,8 @@ impl ValueKind {
             //WARN: They ARE both integers but not sure how to go about this abstraction
             // Please stop hallucinating type system semantics
             // No.
-            ValueKind::U64 => {
-                Some(
-                    TypeBoundaryFlags::INTEGER, /*| TypeBoundaryFlags::UNSIGNED_INTEGER*/
-                )
-            }
-            ValueKind::I64 | ValueKind::BigInt => {
-                Some(
-                    TypeBoundaryFlags::INTEGER, /*| TypeBoundaryFlags::SIGNED_INTEGER*/
-                )
-            }
+            ValueKind::U64 => Some(TypeBoundaryFlags::UNSIGNED_INTEGER),
+            ValueKind::I64 | ValueKind::BigInt => Some(TypeBoundaryFlags::SIGNED_INTEGER),
             ValueKind::F64 | ValueKind::BigFloat => Some(TypeBoundaryFlags::FLOAT),
             ValueKind::Char => Some(TypeBoundaryFlags::CHAR),
             // Not sure if values themselves are a good interface for getting the boundary of a flag

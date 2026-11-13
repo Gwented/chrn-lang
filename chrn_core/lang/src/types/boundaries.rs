@@ -181,9 +181,6 @@ impl TypeBoundaryFlags {
 
     /// Returns true if any concrete type satisfies both sets of constraints.
     pub fn overlaps(self, other: TypeBoundaryFlags) -> bool {
-        // dbg!(self.domain());
-        // todo!();
-        // dbg!(other.domain());
         self.domain().intersects(other.domain())
     }
 

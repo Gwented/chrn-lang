@@ -1,15 +1,16 @@
-// bind "serialized_data.chrn"
+/// bind "serialized_data.chrn"
 @def
 
 var->
-ptr: u8 // A
-capacity: A
+// What if these were called "RootDef" root definitions?
+ptr: u8
+capacity: uptr
 // The boundaries `Float` and `Integer` should also be usable as just a type that says,
 // whatever is in the schema should at most be integer, float, maybe even just `Number`,
-// as opposed to `Runtime` which makes all vague typing invisible too.
+// as opposed to `Runtime` which makes all vague typing invisible too. Or maybe just 
+// have it be "int/float"? Would that be confusing?
 // capacity: Float
-// sized & unsized may sound a bit weird. Would specifying iptr/uptr OR 
-len: unsized
+len: uptr
 /* Could also just be
    ptr: Runtime
    capacity: Runtime
@@ -20,14 +21,15 @@ complex->
 
 // Var defined types fail as config roots
 // Brings the concern of if #bin,#scient,etsy., should be schema opts
-//
-// Typedef configs have broken assignment or broken constraint checks
 for capacity {
-    // Fix member schemas so that they refer to the actual type `unsized` of something rather than `capacity`
-    default_val = [2.0]
+    // Fix member schemas so that they refer to the actual type `uptr` of something rather than `capacity`
+    default_val = [-1]
+    idents = "2"
     // panics
     // a {}
 }
-for len {}
+
+// Needs to be constrained to one input
+// for len {default_val = [3,2]}
 
 @end

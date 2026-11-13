@@ -12,7 +12,7 @@ use crate::{
 
 pub static BUILTIN_TYPE_ARRAY: [&str; 27] = [
     "i8", "u8", "i16", "u16", "f16", "i32", "u32", "f32", "i64", "u64", "f64", "i128", "u128",
-    "f128", "sized", "unsized", "char", "str", "bool", "nil", "BigInt", "BigFloat", "List", "Map",
+    "f128", "iptr", "uptr", "char", "str", "bool", "nil", "BigInt", "BigFloat", "List", "Map",
     "Set", "Tuple", "Runtime",
 ];
 
@@ -32,8 +32,8 @@ pub enum BuiltinType {
     I128,
     U128,
     F128,
-    Sized,
-    Unsized,
+    IPtr,
+    UPtr,
     Bool,
     Nil,
     Char,
@@ -68,8 +68,8 @@ impl BuiltinType {
             intern::INTERNED_I128 => Some(BuiltinType::I128),
             intern::INTERNED_U128 => Some(BuiltinType::U128),
             intern::INTERNED_F128 => Some(BuiltinType::F128),
-            intern::INTERNED_SIZED => Some(BuiltinType::Sized),
-            intern::INTERNED_UNSIZED => Some(BuiltinType::Unsized),
+            intern::INTERNED_IPTR => Some(BuiltinType::IPtr),
+            intern::INTERNED_UPTR => Some(BuiltinType::UPtr),
             intern::INTERNED_BOOL => Some(BuiltinType::Bool),
             intern::INTERNED_NIL => Some(BuiltinType::Nil),
             intern::INTERNED_CHAR => Some(BuiltinType::Char),
@@ -97,8 +97,8 @@ impl BuiltinType {
             BuiltinType::I128 => BuiltinTypeKind::I128,
             BuiltinType::U128 => BuiltinTypeKind::U128,
             BuiltinType::F128 => BuiltinTypeKind::F128,
-            BuiltinType::Sized => BuiltinTypeKind::Sized,
-            BuiltinType::Unsized => BuiltinTypeKind::Unsized,
+            BuiltinType::IPtr => BuiltinTypeKind::IPtr,
+            BuiltinType::UPtr => BuiltinTypeKind::UPtr,
             BuiltinType::Bool => BuiltinTypeKind::Bool,
             BuiltinType::Nil => BuiltinTypeKind::Nil,
             BuiltinType::Char => BuiltinTypeKind::Char,
@@ -130,8 +130,8 @@ pub enum BuiltinTypeKind {
     I128,
     U128,
     F128,
-    Sized,
-    Unsized,
+    IPtr,
+    UPtr,
     Str,
     Char,
     Nil,
@@ -162,8 +162,8 @@ impl ChrnClassifiable for BuiltinTypeKind {
             BuiltinTypeKind::I128 => ChrnClassified::I128,
             BuiltinTypeKind::U128 => ChrnClassified::U128,
             BuiltinTypeKind::F128 => ChrnClassified::F128,
-            BuiltinTypeKind::Sized => ChrnClassified::Sized,
-            BuiltinTypeKind::Unsized => ChrnClassified::Unsized,
+            BuiltinTypeKind::IPtr => ChrnClassified::IPtr,
+            BuiltinTypeKind::UPtr => ChrnClassified::UPtr,
             BuiltinTypeKind::Str => ChrnClassified::Str,
             BuiltinTypeKind::Char => ChrnClassified::Char,
             BuiltinTypeKind::Nil => ChrnClassified::Nil,
@@ -196,8 +196,8 @@ impl BuiltinTypeKind {
             BuiltinTypeKind::I128 => intern::INTERNED_I128,
             BuiltinTypeKind::U128 => intern::INTERNED_U128,
             BuiltinTypeKind::F128 => intern::INTERNED_F128,
-            BuiltinTypeKind::Sized => intern::INTERNED_SIZED,
-            BuiltinTypeKind::Unsized => intern::INTERNED_UNSIZED,
+            BuiltinTypeKind::IPtr => intern::INTERNED_IPTR,
+            BuiltinTypeKind::UPtr => intern::INTERNED_UPTR,
             BuiltinTypeKind::Str => intern::INTERNED_STR,
             BuiltinTypeKind::Char => intern::INTERNED_CHAR,
             BuiltinTypeKind::Nil => intern::INTERNED_NIL,
@@ -229,8 +229,8 @@ impl BuiltinTypeKind {
             intern::INTERNED_I128 => Some(BuiltinTypeKind::I128),
             intern::INTERNED_U128 => Some(BuiltinTypeKind::U128),
             intern::INTERNED_F128 => Some(BuiltinTypeKind::F128),
-            intern::INTERNED_SIZED => Some(BuiltinTypeKind::Sized),
-            intern::INTERNED_UNSIZED => Some(BuiltinTypeKind::Unsized),
+            intern::INTERNED_IPTR => Some(BuiltinTypeKind::IPtr),
+            intern::INTERNED_UPTR => Some(BuiltinTypeKind::UPtr),
             intern::INTERNED_BOOL => Some(BuiltinTypeKind::Bool),
             intern::INTERNED_NIL => Some(BuiltinTypeKind::Nil),
             intern::INTERNED_CHAR => Some(BuiltinTypeKind::Char),
@@ -255,7 +255,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I32
             | BuiltinTypeKind::I64
             | BuiltinTypeKind::I128
-            | BuiltinTypeKind::Sized
+            | BuiltinTypeKind::IPtr
             | BuiltinTypeKind::BigInt => {
                 TypeBoundaryFlags::SIGNED_INTEGER
                     | TypeBoundaryFlags::INTEGER
@@ -268,7 +268,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::U32
             | BuiltinTypeKind::U64
             | BuiltinTypeKind::U128
-            | BuiltinTypeKind::Unsized => {
+            | BuiltinTypeKind::UPtr => {
                 TypeBoundaryFlags::UNSIGNED_INTEGER
                     | TypeBoundaryFlags::INTEGER
                     | TypeBoundaryFlags::RANGED
@@ -353,8 +353,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I128
             | BuiltinTypeKind::U128
             | BuiltinTypeKind::F128
-            | BuiltinTypeKind::Sized
-            | BuiltinTypeKind::Unsized
+            | BuiltinTypeKind::IPtr
+            | BuiltinTypeKind::UPtr
             | BuiltinTypeKind::BigInt
             | BuiltinTypeKind::BigFloat
             | BuiltinTypeKind::Runtime => true,
@@ -381,8 +381,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::U64
             | BuiltinTypeKind::I128
             | BuiltinTypeKind::U128
-            | BuiltinTypeKind::Sized
-            | BuiltinTypeKind::Unsized
+            | BuiltinTypeKind::IPtr
+            | BuiltinTypeKind::UPtr
             | BuiltinTypeKind::BigInt
             | BuiltinTypeKind::Runtime => true,
             _ => false,
@@ -396,7 +396,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I32
             | BuiltinTypeKind::I64
             | BuiltinTypeKind::I128
-            | BuiltinTypeKind::Sized
+            | BuiltinTypeKind::IPtr
             | BuiltinTypeKind::BigInt
             | BuiltinTypeKind::Runtime => true,
             _ => false,
@@ -410,7 +410,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::U32
             | BuiltinTypeKind::U64
             | BuiltinTypeKind::U128
-            | BuiltinTypeKind::Unsized
+            | BuiltinTypeKind::UPtr
             // Shoult this be included? UnsignedBigInt? WHAT?
             | BuiltinTypeKind::BigInt
             | BuiltinTypeKind::Runtime => true,
@@ -434,8 +434,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I128
             | BuiltinTypeKind::U128
             | BuiltinTypeKind::F128
-            | BuiltinTypeKind::Sized
-            | BuiltinTypeKind::Unsized
+            | BuiltinTypeKind::IPtr
+            | BuiltinTypeKind::UPtr
             | BuiltinTypeKind::Str
             | BuiltinTypeKind::Char
             | BuiltinTypeKind::BigInt
@@ -465,8 +465,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I128
             | BuiltinTypeKind::U128
             | BuiltinTypeKind::F128
-            | BuiltinTypeKind::Sized
-            | BuiltinTypeKind::Unsized
+            | BuiltinTypeKind::IPtr
+            | BuiltinTypeKind::UPtr
             | BuiltinTypeKind::Str
             | BuiltinTypeKind::Char
             | BuiltinTypeKind::BigInt
@@ -541,8 +541,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I128
             | BuiltinTypeKind::U128
             | BuiltinTypeKind::F128
-            | BuiltinTypeKind::Sized
-            | BuiltinTypeKind::Unsized
+            | BuiltinTypeKind::IPtr
+            | BuiltinTypeKind::UPtr
             | BuiltinTypeKind::BigInt
             | BuiltinTypeKind::BigFloat
             | BuiltinTypeKind::Runtime => true,

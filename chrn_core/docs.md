@@ -1,3 +1,5 @@
+NOTE: This is mainly for self use. A doc being a single md file is not the best idea.
+
 // Maybe will make a start and end delimiter tool for this since the back quote chrn start end can be taken apart and but through the C H R N  C O M P I L E R.
 
 Ok but what if we wrote a program in go that read for "```chrn" at start and end then put it into separate files to be doc tested? What if it was in go? What i
@@ -138,8 +140,8 @@ var->
 | `f32`        | 32-bit floating point |
 | `f64`        | 64-bit floating point |
 | `f128`       | 128-bit floating point |
-| `sized`      | 4-bit signed pointer-sized integer |
-| `unsized`    | 8-bit unsigned pointer-sized integer |
+| `iptr`       | signed pointer-sized integer |
+| `uptr`       | unsigned pointer-sized integer |
 | `char`       | A single Unicode character |
 | `bool`       | Boolean value (`true`/`false`) |
 | `str`        | UTF-8 encoded string |
@@ -261,19 +263,18 @@ It is recommended that `=>` is used for `override NAME=>types {}` to avoid nesti
 `^`: bit XOR
 `>>`: bit right shift
 `<<`: bit left shift
+`=>`: Allows config declarations to do "first=>second=>third{}" instead of "first{second{third{}}}"
+to avoid nesting overhead if no properties wish to be set.
 
 ### Pathing
 `"::"`: Namespace pathing operator for accessing namespaces like modules, types, and variables
 
 `"."`: Member access operator for accessing fields
 
-### SPECIAL
-`=>`: Allows config declarations to do "first=>second=>third{}" instead of "first{second{third{}}}"
-to avoid nesting overhead if no properties wish to be set.
 
 ## Modules
 
-Syntax for accessing through a module symbol uses [`::`](#pathing) with "module::Type" just like Rust, C++, etc.
+Syntax for accessing through a module symbol uses [`::`](#pathing) with "module::Type" just like Rust or C++ would.
 
 ### Innate module behavior
 Modules in their most basic form are an implicitly found graph with no need for anything but an import call. So, if A imports B, if B imports A, A technically knows C, and so on. This is how `chrn` is intended to be used.
@@ -307,7 +308,7 @@ var->
 nest->
     struct e#let {
         letness: u8
-        timesUsed: unsized
+        timesUsed: u32
     }
 ```
 ### DOES NOT EXIST YET
@@ -418,7 +419,7 @@ nest->
     }
 
     enum State {
-        Ready: Tuple<str, unsized>
+        Ready: Tuple<str, uptr>
         InProgress
         Failed
     }
@@ -507,7 +508,7 @@ override PYTHON {
         // Would of course be the default behavior internally
         change bool = python::bool
         // Does this look weird? Would that be done in python? What is a python? What is a snake?
-        // Action potential.
+        // Action potential. Action potential?
         f16, f32, f64, f128 = python::float
     }
 }

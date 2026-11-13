@@ -23,7 +23,7 @@ use crate::{
     walk_type_id_deferred,
 };
 
-use chrn_utils::id_types::{AstId, SymbolId, InternedIdUTF8, VariableId};
+use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, VariableId};
 
 // Who is this?
 #[derive(Debug)]
@@ -118,7 +118,6 @@ impl Type {
                 | Type::Func(_)
                 | Type::Alias(_)
                 | Type::Unknown => return None,
-                // where we have 4000 variants which
                 Type::Boundaries(boundaries) => return Some(*boundaries),
                 Type::TypeDef(type_def) => type_id = type_def.type_id,
                 Type::Deferred(inner) => type_id = *inner,

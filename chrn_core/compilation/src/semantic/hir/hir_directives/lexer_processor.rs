@@ -91,7 +91,7 @@ fn make_directive(
 
     if !expect_tok(cursor, delim_ctx.closing()) {
         return None;
-    };
+    }
 
     let kind = schema.try_as_directive_preprocess(&inputs)?;
     Some(DirectivePreprocess::new(kind))

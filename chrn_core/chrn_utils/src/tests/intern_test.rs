@@ -428,15 +428,15 @@ fn builtin_type_intern_alignment() {
         "INTERNED_F128 (34) should be 'f128'"
     );
     assert_eq!(
-        "sized",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_SIZED).into_tagged::<UTF8Tag>()),
-        "INTERNED_SIZED (35) should be 'sized'"
+        "iptr",
+        interner.extract_utf8_str(InternedId::new(intern::INTERNED_IPTR).into_tagged::<UTF8Tag>()),
+        "INTERNED_IPTR (37) should be 'iptr'"
     );
     assert_eq!(
-        "unsized",
+        "uptr",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_UNSIZED).into_tagged::<UTF8Tag>()),
-        "INTERNED_UNSIZED (36) should be 'unsized'"
+            .extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
+        "INTERNED_UPTR (38) should be 'uptr'"
     );
     assert_eq!(
         "bool",
@@ -549,13 +549,13 @@ fn builtin_type_kind_alignment() {
         "f128"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_SIZED).into_tagged::<UTF8Tag>()),
-        "sized"
+        interner.extract_utf8_str(InternedId::new(intern::INTERNED_IPTR).into_tagged::<UTF8Tag>()),
+        "iptr"
     );
     assert_eq!(
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_UNSIZED).into_tagged::<UTF8Tag>()),
-        "unsized"
+            .extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
+        "uptr"
     );
     assert_eq!(
         interner.extract_utf8_str(InternedId::new(intern::INTERNED_BOOL).into_tagged::<UTF8Tag>()),

@@ -126,10 +126,10 @@ impl TypeDirective {
                     | BuiltinType::I128
                     | BuiltinType::U128
                     | BuiltinType::F128
-                    | BuiltinType::Sized
+                    | BuiltinType::IPtr
                     | BuiltinType::BigInt
                     | BuiltinType::BigFloat
-                    | BuiltinType::Unsized
+                    | BuiltinType::UPtr
                     //NOTE: Checks this at runtime
                     |BuiltinType::Runtime => true,
                     //FIXME: This seems like an odd abstraction to accept!

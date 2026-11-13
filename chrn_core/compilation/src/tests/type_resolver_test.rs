@@ -621,7 +621,8 @@ fn assert_i64_array(
     };
     assert_eq!(values.len(), expected.len());
     for (value, expected) in values.iter().zip(expected) {
-        let value = &compiler.vals[*value];
+        let val_id = compiler.val_infos[*value].const_val_id.unwrap();
+        let value = &compiler.vals[val_id];
         assert!(
             matches!(value, Value::ArbitraryInt(found) if *found == int_from_i64(*expected)),
             "expected i64 value {expected}, got {value:?}"
@@ -647,7 +648,8 @@ fn assert_nested_array_value(
         (Value::List(found), ExpectedArrayValue::List(expected)) => {
             assert_eq!(found.len(), expected.len());
             for (found, expected) in found.iter().zip(expected) {
-                assert_nested_array_value(compiler, *found, expected);
+                let val_id = compiler.val_infos[*found].const_val_id.unwrap();
+                assert_nested_array_value(compiler, val_id, expected);
             }
         }
         (Value::ArbitraryInt(found), ExpectedArrayValue::Int(expected)) => {
@@ -822,8 +824,11 @@ fn nested_array_constants_share_values_through_direct_and_forward_references() {
             panic!("{name} should hold a constant array");
         };
         assert_eq!(
-            elements,
-            &[source_id, source_id],
+            elements
+                .iter()
+                .map(|id| compiler.val_infos[*id].const_val_id.unwrap())
+                .collect::<Vec<_>>(),
+            [source_id, source_id],
             "{name} copied nested elements"
         );
     }

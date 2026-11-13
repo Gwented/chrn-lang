@@ -19,7 +19,7 @@ use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
     AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId, ScopeId, SymbolId,
-    TypeId, ValueId,
+    TypeId, ValueId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -3229,19 +3229,15 @@ impl<'res> TypeResolver<'res> {
                 if !has_const_val && found_const_vals == array_len {
                     has_const_val = true;
 
-                    let mut val_ids: Vec<ValueId> = Vec::with_capacity(expr_ids.len());
+                    let mut val_info_ids: Vec<ValueInfoId> = Vec::with_capacity(expr_ids.len());
                     for expr_id in expr_ids {
-                        let val_info_id = &pending_env.compiler.exprs[*expr_id].val_info_id;
-                        let val_id = pending_env.compiler.val_infos[*val_info_id]
-                            .const_val_id
-                            .expect("Previous loop failed");
-
-                        val_ids.push(val_id);
+                        let val_info_id = pending_env.compiler.exprs[*expr_id].val_info_id;
+                        val_info_ids.push(val_info_id);
                     }
 
                     let array_expr = &mut pending_env.compiler.exprs[current_expr_id];
                     let array_val = &mut pending_env.compiler.val_infos[array_expr.val_info_id];
-                    let list_val_id = pending_env.compiler.vals.push(Value::List(val_ids));
+                    let list_val_id = pending_env.compiler.vals.push(Value::List(val_info_ids));
                     array_val.const_val_id = Some(list_val_id);
                 }
 
@@ -4275,14 +4271,12 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 let const_val_opt = if found_const_vals == array.len() {
-                    let mut vals: Vec<ValueId> = Vec::with_capacity(array_expr.elements.len());
+                    let mut val_info_ids: Vec<ValueInfoId> =
+                        Vec::with_capacity(array_expr.elements.len());
 
                     for expr_id in &array {
                         let expr = &self.compiler.exprs[*expr_id];
-                        let val_info = &self.compiler.val_infos[expr.val_info_id];
-                        let val = val_info.const_val_id.expect("Const value counting failed");
-
-                        vals.push(val);
+                        val_info_ids.push(expr.val_info_id);
                     }
 
                     // Only reports when all values are const so that `traverse_expr` is in charge
@@ -4300,7 +4294,7 @@ impl<'res> TypeResolver<'res> {
                         );
                     }
 
-                    Some(Value::List(vals))
+                    Some(Value::List(val_info_ids))
                 } else {
                     None
                 };

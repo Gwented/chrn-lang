@@ -173,13 +173,13 @@ pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
         ),
     ),
     new_core_type(
-        intern::INTERNED_SIZED,
-        InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Sized), None),
+        intern::INTERNED_IPTR,
+        InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::IPtr), None),
     ),
     new_core_type(
-        intern::INTERNED_UNSIZED,
+        intern::INTERNED_UPTR,
         InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Unsized),
+            InstantiationTypeKind::BuiltinType(BuiltinType::UPtr),
             None,
         ),
     ),
@@ -1056,7 +1056,7 @@ static NAMESPACE_F64: [InstantiationSymbolBase; 42] = [
 ];
 
 //TODO: `f128` bounds do not fit `InstiationValue`, which only carries `F64` and `DBig` (decimal).
-//`sized`/`unsized` are pointer-sized, so their bounds belong to the target rather than the host.
+//`iptr`/`uptr` are pointer-sized, so their bounds belong to the target rather than the host.
 //The 128-bit float stays empty until float values cover 128-bit IEEE floats.
 
 static NAMESPACE_I128: [InstantiationSymbolBase; 4] = [

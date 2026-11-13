@@ -16,7 +16,8 @@ pub(crate) fn infer_type_from_val(compiler: &mut ScriptCompiler, val: &Value) ->
     let mut val = val;
     let mut depth = 0;
     while let Value::List(elements) = val {
-        let val_id = *elements.first()?;
+        let val_info_id = *elements.first()?;
+        let val_id = compiler.val_infos[val_info_id].const_val_id?;
         val = &compiler.vals[val_id];
         depth += 1;
     }

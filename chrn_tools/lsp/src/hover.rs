@@ -862,17 +862,16 @@ fn format_value_inner(
         Value::Char(c) => format!("'{}'", c),
         Value::Tuple(elems) => {
             let mut parts = Vec::new();
-            for val_id in elems {
+            for val_info_id in elems {
                 if *remaining == 0 {
                     parts.push("..".to_string());
                     break;
                 }
-                parts.push(format_value_inner(
-                    &compiler.vals[*val_id],
-                    compiler,
-                    interner,
-                    remaining,
-                ));
+                let val = compiler.val_infos[*val_info_id]
+                    .const_val_id
+                    .map(|id| &compiler.vals[id])
+                    .unwrap_or(&Value::Unknown);
+                parts.push(format_value_inner(val, compiler, interner, remaining));
             }
             format!("({})", parts.join(", "))
         }
@@ -883,17 +882,16 @@ fn format_value_inner(
         Value::Func(_) => "Function".to_string(),
         Value::List(elems) => {
             let mut parts = Vec::new();
-            for (i, val_id) in elems.iter().enumerate() {
+            for (i, val_info_id) in elems.iter().enumerate() {
                 if i == 5 || *remaining == 0 {
                     parts.push("..".to_string());
                     break;
                 }
-                parts.push(format_value_inner(
-                    &compiler.vals[*val_id],
-                    compiler,
-                    interner,
-                    remaining,
-                ));
+                let val = compiler.val_infos[*val_info_id]
+                    .const_val_id
+                    .map(|id| &compiler.vals[id])
+                    .unwrap_or(&Value::Unknown);
+                parts.push(format_value_inner(val, compiler, interner, remaining));
             }
             format!("\\[{}\\]", parts.join(", "))
         }

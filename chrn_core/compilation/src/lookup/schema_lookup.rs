@@ -1,6 +1,6 @@
 use chrn_utils::{
     arena::Arena,
-    id_types::{InternedIdUTF8, TypeId, ValueId},
+    id_types::{InternedIdUTF8, TypeId, ValueId, ValueInfoId},
 };
 use lang::{
     config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint},
@@ -10,7 +10,7 @@ use lang::{
 use crate::{
     semantic::{
         hir::hir_concepts::{Type, TypeInfo},
-        values::Value,
+        values::{Value, ValueInfo},
     },
     walk_type_id_deferred,
 };
@@ -87,7 +87,9 @@ pub fn validate_opt(
     user_boundaries_opt: Option<TypeBoundaryFlags>,
     // Given like this so it doesn't matter if it's a root or member option
     opt_name_id: InternedIdUTF8,
-    opt_values: &[ValueId],
+    opt_val_infos: &[ValueInfoId],
+    user_type_id: TypeId,
+    val_infos: &Arena<ValueInfo, ValueInfoId>,
     vals: &Arena<Value, ValueId>,
 ) -> SchemaResult {
     // This messes with past conventions of opt meaning Option<T> not option option Options..
@@ -104,8 +106,11 @@ pub fn validate_opt(
                 OptionSchemaConstraint::Boundaries(required_boundaries) => {
                     let required_boundaries = *required_boundaries;
                     // Ok
-                    for (i, val_id) in opt_values.iter().enumerate() {
-                        let val = &vals[*val_id];
+                    for (i, val_info_id) in opt_val_infos.iter().enumerate() {
+                        let val_id = val_infos[*val_info_id]
+                            .const_val_id
+                            .expect("Must have be given const array");
+                        let val = &vals[val_id];
                         // Since valid or not is not descriptive, we should probably have this
                         // as spanned as the other non-assuming result types
                         let Some(current_boundaries) = val.kind().boundaries() else {
@@ -126,17 +131,27 @@ pub fn validate_opt(
                 }
                 // [2]
                 OptionSchemaConstraint::SameTypeAsConfig => {
-                    for (i, val_id) in opt_values.iter().enumerate() {
-                        let val = &vals[*val_id];
+                    //TODO: Will have maybe "can_be_type" (horrible name) as a method where types
+                    //check if a value can be their type, which is derived from `TypeMetadata` which has the
+                    //bit range and signedness.
+                    for (i, val_info_id) in opt_val_infos.iter().enumerate() {
+                        let val_info = &val_infos[*val_info_id];
+                        let val_id = val_info
+                            .const_val_id
+                            .expect("Must have be given const array");
+                        let val = &vals[val_id];
                         // dbg!(val.kind().boundaries(), user_boundaries_opt);
 
                         // Is matching all cases because this will have more cases, eventually.
                         let current_boundaries_opt = val.kind().boundaries();
                         match (current_boundaries_opt, user_boundaries_opt) {
                             (Some(current), Some(user)) => {
+                                //TODO: Check concrete numerics?
                                 if !current.overlaps(user) {
+                                    //TODO: This is an odd issue because `UnsignedInteger` & `SIgnedInteger`
+                                    //ARE different, but
+                                    // dbg!(user);
                                     // dbg!(current.overlaps(user), current, user);
-                                    // panic!();
                                     return SchemaResult::SameTypeAsUserMismatch {
                                         err_idx: i,
                                         err_boundaries_opt: current_boundaries_opt,

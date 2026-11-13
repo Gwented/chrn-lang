@@ -273,8 +273,8 @@ impl<'a> ConstraintResolver<'a> {
                     .get_span_from_type_id(initial_linked_type_id)
                     .expect("Should be user defined");
 
-                // If this isn't done it will for a var defined type "len: unsized" in error
-                // messages say `is type len` when the type is actually `unsized`"
+                // If this isn't done it will for a var defined type "len: uptr" in error
+                // messages say `is type len` when the type is actually `uptr`"
                 //
                 // These variables are marked as "initial" and "usable" because var-defined
                 // types must extract their inner `TypeDef.type_id` if present. No var-defined
@@ -317,11 +317,12 @@ impl<'a> ConstraintResolver<'a> {
                     let sp_opt_name_id =
                         SpannedContainer::new(opt_root.name_id, opt_root.name_span);
                     let boundaries_opt = Type::boundaries(self.compiler, initial_linked_type_id);
-                    //TEST: Would be generall "needs_inner_type_name" if ever beyond typedef
 
                     let opt_ctx = OptionContext::new(
                         ty_name_id_opt,
                         cfg_root_ty_span,
+                        //WARN: Maybe don't use usable because it removes outer structure and identifier
+                        initial_linked_type_id,
                         boundaries_opt,
                         sp_opt_name_id,
                     );
@@ -369,18 +370,17 @@ impl<'a> ConstraintResolver<'a> {
                                 //     .expect("`TypeResolver` should only give linked sym ids to valid configs");
                                 let sp_opt_name_id =
                                     SpannedContainer::new(opt_memb.name_id, opt_memb.name_span);
-                                //FIX:
                                 let member_ty_name_id_opt = self
                                     .compiler
                                     .get_type_id_from_memb_id(meta.linked_memb_id)
                                     .map(|id| self.compiler.get_name_id_from_type_id(id))
                                     .flatten();
 
-                                //FIXME: Handle typedef span too
                                 let opt_ctx = OptionContext::new(
                                     member_ty_name_id_opt,
                                     // WARN: Is this the right span?
                                     cfg_memb.common.name_span,
+                                    initial_linked_type_id,
                                     boundaries_opt,
                                     sp_opt_name_id,
                                 );
@@ -451,11 +451,14 @@ impl<'a> ConstraintResolver<'a> {
         // 2. Check for the identifier of the option to ensure it aligns with something in the schema
         // 3. Check boundaries
         // 4. unwrap()
+        //TODO: Give me the concrete type
         match schema_lookup::validate_opt(
             schema,
             opt_ctx.user_boundaries_opt,
             opt_ctx.sp_opt_name_id.inner,
             vals,
+            opt_ctx.cfg_type_id,
+            &self.compiler.val_infos,
             &self.compiler.vals,
         ) {
             SchemaResult::Valid => Ok(()),

@@ -700,13 +700,13 @@ pub static BUILTIN_TYPE_DOCS: [Document; 27] = [
         example: None,
     },
     Document {
-        key: "sized",
-        description: "Platform-sized signed integer",
+        key: "iptr",
+        description: "Pointer-sized signed integer",
         example: None,
     },
     Document {
-        key: "unsized",
-        description: "Platform-sized unsigned integer",
+        key: "uptr",
+        description: "Pointer-sized unsigned integer",
         example: None,
     },
     Document {

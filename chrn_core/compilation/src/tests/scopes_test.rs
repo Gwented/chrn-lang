@@ -393,7 +393,7 @@ fn scope_core_type_namespace_unreachable_test() {
         "`f128` declares no MAX bound, so `f128::MAX` should not resolve"
     );
 
-    // `sized`/`unsized` are pointer-sized, so neither carries an intrinsic namespace
+    // `iptr`/`uptr` are pointer-sized, so neither carries an intrinsic namespace
     for (interned, builtin_ty, ns) in TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
         .iter()
         .map(builtin_type_entry)

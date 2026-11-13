@@ -1,12 +1,18 @@
 use super::helpers::*;
 use crate::parser::ast::ast_concepts::BinaryOp;
-use crate::script_compiler::compiler_consts::{CORE_BOOL, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR};
+use crate::script_compiler::compiler_consts::{
+    CORE_BOOL, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_UNKNOWN,
+};
 use crate::script_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
 use crate::semantic::hir::hir_concepts::Type;
 use crate::semantic::hir::hir_symbols::SymbolKind;
 use crate::semantic::inference::{infer_type_from_binary_op, infer_type_from_val};
+use crate::semantic::values::ValueInfo;
 use chrn_utils::arena::Arena;
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use chrn_utils::{
+    id_types::{ExprId, InternedId},
+    intern::UTF8Tag,
+};
 use chrn_utils::{
     id_types::{SymbolId, TypeId},
     intern,
@@ -18,6 +24,14 @@ use lang::types::builtins::BuiltinType;
 /// A compiler holding only the implicit `core` module, which is all `infer_type_from_val` needs.
 fn core_only_compiler() -> ScriptCompiler {
     ScriptCompiler::init(Arena::new())
+}
+
+fn push_const_val(compiler: &mut ScriptCompiler, val: Value) -> ValueInfoId {
+    let type_id = infer_type_from_val(compiler, &val).unwrap_or(TypeId::new(CORE_UNKNOWN));
+    let val_id = compiler.vals.push(val);
+    compiler
+        .val_infos
+        .push(ValueInfo::new(type_id, ExprId::default(), Some(val_id)))
 }
 
 /// Returns the symbol id of the first core function alongside its declared return type.
@@ -176,19 +190,16 @@ fn infer_val_array_yields_list_type() {
     let mut compiler = core_only_compiler();
 
     let ints = Value::List(vec![
-        compiler
-            .vals
-            .push(Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
-        compiler
-            .vals
-            .push(Value::ArbitraryInt(ArbitraryIntKind::I64(2))),
+        push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
+        push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(2))),
     ]);
     let type_id = infer_type_from_val(&mut compiler, &ints).unwrap();
     assert_list_type(&compiler, type_id, 1, CORE_I64);
 
-    let strs = Value::List(vec![compiler.vals.push(Value::InternedStr(
-        InternedId::new(0).into_tagged::<UTF8Tag>(),
-    ))]);
+    let strs = Value::List(vec![push_const_val(
+        &mut compiler,
+        Value::InternedStr(InternedId::new(0).into_tagged::<UTF8Tag>()),
+    )]);
     let type_id = infer_type_from_val(&mut compiler, &strs).unwrap();
     assert_list_type(&compiler, type_id, 1, CORE_STR);
 }
@@ -199,11 +210,9 @@ fn infer_val_array_only_reads_first_element() {
     let mut compiler = core_only_compiler();
 
     let mixed = Value::List(vec![
-        compiler.vals.push(Value::Bool(true)),
-        compiler
-            .vals
-            .push(Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
-        compiler.vals.push(Value::Char('c')),
+        push_const_val(&mut compiler, Value::Bool(true)),
+        push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
+        push_const_val(&mut compiler, Value::Char('c')),
     ]);
     let type_id = infer_type_from_val(&mut compiler, &mixed).unwrap();
     assert_list_type(&compiler, type_id, 1, CORE_BOOL);
@@ -214,11 +223,12 @@ fn infer_val_array_only_reads_first_element() {
 fn infer_val_nested_array_preserves_list_layers() {
     let mut compiler = core_only_compiler();
 
-    let leaf = compiler
-        .vals
-        .push(Value::ArbitraryFloat(ArbitraryFloatKind::F64(1.0)));
-    let inner = compiler.vals.push(Value::List(vec![leaf]));
-    let middle = compiler.vals.push(Value::List(vec![inner]));
+    let leaf = push_const_val(
+        &mut compiler,
+        Value::ArbitraryFloat(ArbitraryFloatKind::F64(1.0)),
+    );
+    let inner = push_const_val(&mut compiler, Value::List(vec![leaf]));
+    let middle = push_const_val(&mut compiler, Value::List(vec![inner]));
     let nested = Value::List(vec![middle]);
     let type_id = infer_type_from_val(&mut compiler, &nested).unwrap();
     assert_list_type(&compiler, type_id, 3, CORE_F64);
@@ -240,7 +250,7 @@ fn infer_val_empty_array_is_none() {
 fn infer_val_nested_empty_array_is_none() {
     let mut compiler = core_only_compiler();
 
-    let empty = compiler.vals.push(Value::List(vec![]));
+    let empty = push_const_val(&mut compiler, Value::List(vec![]));
     let nested_empty = Value::List(vec![empty]);
     assert_eq!(infer_type_from_val(&mut compiler, &nested_empty), None);
 }
@@ -263,9 +273,7 @@ fn infer_val_func_yields_return_type() {
 fn infer_val_tuple_is_unreachable() {
     let mut compiler = core_only_compiler();
 
-    let element = compiler
-        .vals
-        .push(Value::ArbitraryInt(ArbitraryIntKind::I64(1)));
+    let element = push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1)));
     infer_type_from_val(&mut compiler, &Value::Tuple(vec![element]));
 }
 
