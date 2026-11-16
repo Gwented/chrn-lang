@@ -54,8 +54,8 @@ const fn new_core_type(name_id: u32, ty: InstantiationType) -> InstantiationSymb
 
 // NOTE: May not use this
 // core::*
-pub static CORE_NAMESPACE_ENTRY: [InstantiationSymbolBase; 1] =
-    [new_core_namespace(intern::INTERNED_CORE, &CORE_NAMESPACE)];
+// pub static CORE_NAMESPACE_ENTRY: [InstantiationSymbolBase; 1] =
+//     [new_core_namespace(intern::INTERNED_CORE, &CORE_NAMESPACE)];
 
 // core::types/funcs/..
 pub static CORE_NAMESPACE: [InstantiationSymbolBase; 2] = [
@@ -174,13 +174,16 @@ pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
     ),
     new_core_type(
         intern::INTERNED_IPTR,
-        InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::IPtr), None),
+        InstantiationType::new(
+            InstantiationTypeKind::BuiltinType(BuiltinType::IPtr),
+            Some(InstantiationNamespace::new(&NAMESPACE_IPTR)),
+        ),
     ),
     new_core_type(
         intern::INTERNED_UPTR,
         InstantiationType::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::UPtr),
-            None,
+            Some(InstantiationNamespace::new(&NAMESPACE_UPTR)),
         ),
     ),
     // -- Eveneutally faojjkaj --
@@ -618,8 +621,8 @@ static NAMESPACE_F32: [InstantiationSymbolBase; 42] = [
     new_bits(32),
     new_bytes(4),
     new_radix(2),
-    new_digits(f32::DIGITS as i64),
-    new_mantissa_digits(f32::MANTISSA_DIGITS as i64),
+    new_digits(f32::DIGITS as u64),
+    new_mantissa_digits(f32::MANTISSA_DIGITS as u64),
     new_const(
         intern::INTERNED_EPSILON,
         InstantiationVariable::new(
@@ -854,8 +857,8 @@ static NAMESPACE_F64: [InstantiationSymbolBase; 42] = [
     new_bits(64),
     new_bytes(8),
     new_radix(2),
-    new_digits(f64::DIGITS as i64),
-    new_mantissa_digits(f64::MANTISSA_DIGITS as i64),
+    new_digits(f64::DIGITS as u64),
+    new_mantissa_digits(f64::MANTISSA_DIGITS as u64),
     new_const(
         intern::INTERNED_EPSILON,
         InstantiationVariable::new(
@@ -1108,6 +1111,12 @@ static NAMESPACE_F128: [InstantiationSymbolBase; 13] = [
     new_i64_metadata(intern::INTERNED_MAX_NORMAL_EXPONENT, 16383),
     new_i64_metadata(intern::INTERNED_MIN_SUBNORMAL_EXPONENT, -16494),
 ];
+
+//TODO: Max/Min & others
+static NAMESPACE_IPTR: [InstantiationSymbolBase; 2] = [new_bits_sized(), new_bytes_sized()];
+
+static NAMESPACE_UPTR: [InstantiationSymbolBase; 3] =
+    [new_bits_sized(), new_bytes_sized(), new_min_unsigned()];
 
 static NAMESPACE_BOOL: [InstantiationSymbolBase; 2] = [new_bits(1), new_bytes(1)];
 
@@ -1367,48 +1376,54 @@ const fn new_min_unsigned() -> InstantiationSymbolBase {
         InstantiationValueKind::U64(0),
     ))
 }
-const fn new_bits(bits: i64) -> InstantiationSymbolBase {
+const fn new_bits(bits: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_BITS_UPPER,
         InstantiationVariable::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I64),
-            InstantiationValueKind::I64(bits),
+            InstantiationTypeKind::BuiltinType(BuiltinType::U64),
+            InstantiationValueKind::U64(bits),
         ),
     )
 }
-const fn new_bytes(bytes: i64) -> InstantiationSymbolBase {
+const fn new_bytes(bytes: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_BYTES_UPPER,
         InstantiationVariable::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I64),
-            InstantiationValueKind::I64(bytes),
+            InstantiationTypeKind::BuiltinType(BuiltinType::U64),
+            InstantiationValueKind::U64(bytes),
         ),
     )
 }
-const fn new_radix(radix: i64) -> InstantiationSymbolBase {
+const fn new_bits_sized() -> InstantiationSymbolBase {
+    new_bits(usize::BITS as u64)
+}
+const fn new_bytes_sized() -> InstantiationSymbolBase {
+    new_bytes((usize::BITS / 8) as u64)
+}
+const fn new_radix(radix: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_RADIX,
         InstantiationVariable::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I64),
-            InstantiationValueKind::I64(radix),
+            InstantiationTypeKind::BuiltinType(BuiltinType::U64),
+            InstantiationValueKind::U64(radix),
         ),
     )
 }
-const fn new_digits(digits: i64) -> InstantiationSymbolBase {
+const fn new_digits(digits: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_DIGITS,
         InstantiationVariable::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I64),
-            InstantiationValueKind::I64(digits),
+            InstantiationTypeKind::BuiltinType(BuiltinType::U64),
+            InstantiationValueKind::U64(digits),
         ),
     )
 }
-const fn new_mantissa_digits(mantissa_digits: i64) -> InstantiationSymbolBase {
+const fn new_mantissa_digits(mantissa_digits: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_MANTISSA_DIGITS,
         InstantiationVariable::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I64),
-            InstantiationValueKind::I64(mantissa_digits),
+            InstantiationTypeKind::BuiltinType(BuiltinType::U64),
+            InstantiationValueKind::U64(mantissa_digits),
         ),
     )
 }

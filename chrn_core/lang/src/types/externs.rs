@@ -15,8 +15,6 @@ pub enum ExternPlatformType {
 }
 
 impl ExternPlatformType {
-    // Should we rely on "__java" or something special for this or no?
-    // Who are you talking to
     //💀
     /// Identifier of the platform of the current type.
     /// Returns in lower case, like "java", "rust", etsy.

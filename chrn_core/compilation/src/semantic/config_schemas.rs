@@ -1,10 +1,11 @@
 //TODO: Refactor?
 use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use lang::types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType};
 use std::fmt::Display;
 
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
-use crate::types::boundaries::TypeBoundaryFlags;
+use crate::semantic::hir::hir_concepts::Type;
 
 /// Represent a configurataion description that must be followed,
 #[derive(Debug)]
@@ -19,7 +20,6 @@ impl ConfigSchema {
     }
     //TODO: Change to O(1) with interned id -> idx mapppppppppppppppppppppppppppppping
     //Huh
-    // Manual hashmap.
 
     /// Attempts to find option from the given identifier and returns it's `OptionSchema`
     pub const fn get_opt(&self, target_name_id: InternedIdUTF8) -> Option<&OptionSchema> {
@@ -46,17 +46,17 @@ impl ConfigSchema {
 #[derive(Debug)]
 pub struct OptionSchema {
     pub name_id: InternedIdUTF8,
-    pub boundaries: Option<OptionSchemaConstraint>,
+    pub constraints: Option<OptionSchemaConstraint>,
 }
 
 impl OptionSchema {
     pub const fn new(
         name_id: InternedIdUTF8,
-        boundaries: Option<OptionSchemaConstraint>,
+        constraints: Option<OptionSchemaConstraint>,
     ) -> OptionSchema {
         OptionSchema {
             name_id,
-            boundaries,
+            constraints,
         }
     }
 }
@@ -90,12 +90,17 @@ pub static PRESET_CONFIG_SCHEMAS: [ConfigSchema; 3] = [
 ];
 
 /// Types of option restrictions
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum OptionSchemaConstraint {
     Boundaries(TypeBoundaryFlags),
+    // The issue with concrete is very rarely is the type expected to be the EXACT same type,
+    // especially since chrn internally uses arbitrary types for certain values.
+    // Concrete(ConcreteThing),
     SameTypeAsConfig,
     // None,
 }
+//TODO: We need to be able to lock things like "List<str>" but we can't do that with `Type`
+//as well. Technically could use built-in. I guessssssssssssssssssssss. s. :(
 
 const OPT_DEFAULT_VAL: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_DEFAULT_VAL).into_tagged::<UTF8Tag>(),

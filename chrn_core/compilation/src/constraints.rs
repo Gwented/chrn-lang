@@ -1,12 +1,112 @@
 use std::fmt::Display;
 
+use dashu_float::DBig;
+use dashu_int::IBig;
+
 use chrn_utils::{id_types::TypeId, source_utils::source_span::SourceSpan};
-use lang::{chrn_classifier::ChrnClassifiable, types::boundaries::TypeBoundaryFlags};
+use lang::{
+    chrn_classifier::ChrnClassifiable,
+    types::{
+        BuiltinTypeMetadataKind, FloatMetadataValue, IntegerMetadataValue,
+        boundaries::TypeBoundaryFlags,
+    },
+};
 
 use crate::{
     script_compiler::ScriptCompiler,
-    semantic::{hir::hir_concepts::Type, preset_reporter::preset_err::PresetErr},
+    semantic::{
+        arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
+        hir::hir_concepts::Type,
+        preset_reporter::preset_err::PresetErr,
+        type_metadata::TypeMetadataKind,
+        values::Value,
+    },
 };
+
+//TEST:
+/// Checks if `TypeMetadataKind` can hold `Value`
+pub(super) fn can_be_type(meta: &TypeMetadataKind, val: &Value) -> bool {
+    match meta {
+        TypeMetadataKind::Builtin(meta) => can_be_type_builtin(meta, val),
+        // None of these cases should be met yet
+        TypeMetadataKind::TypeDef => todo!(),
+        TypeMetadataKind::Struct => todo!(),
+        TypeMetadataKind::Func => todo!(),
+        TypeMetadataKind::Alias => todo!(),
+        TypeMetadataKind::Boundaries => todo!(),
+        TypeMetadataKind::Enum => todo!(),
+        TypeMetadataKind::Unknown => todo!(),
+    }
+}
+
+/// Checks if `BuiltinTypeMetadataKind` can hold `Value`
+pub(super) fn can_be_type_builtin(meta: &BuiltinTypeMetadataKind, val: &Value) -> bool {
+    match (meta, val) {
+        // -- CUT --
+        (BuiltinTypeMetadataKind::Integer(int_meta), Value::ArbitraryInt(int_val)) => {
+            let fits_min = match int_meta.min {
+                IntegerMetadataValue::I64(min) => *int_val >= ArbitraryIntKind::I64(min),
+                IntegerMetadataValue::U64(min) => *int_val >= ArbitraryIntKind::U64(min),
+                IntegerMetadataValue::I128(min) => {
+                    *int_val >= ArbitraryIntKind::BigInt(IBig::from(min))
+                }
+                IntegerMetadataValue::U128(min) => {
+                    *int_val >= ArbitraryIntKind::BigInt(IBig::from(min))
+                }
+                IntegerMetadataValue::Inf => true,
+            };
+            if !fits_min {
+                return false;
+            }
+            let fits_max = match int_meta.max {
+                IntegerMetadataValue::I64(max) => *int_val <= ArbitraryIntKind::I64(max),
+                IntegerMetadataValue::U64(max) => *int_val <= ArbitraryIntKind::U64(max),
+                IntegerMetadataValue::I128(max) => {
+                    *int_val <= ArbitraryIntKind::BigInt(IBig::from(max))
+                }
+                IntegerMetadataValue::U128(max) => {
+                    *int_val <= ArbitraryIntKind::BigInt(IBig::from(max))
+                }
+                IntegerMetadataValue::Inf => true,
+            };
+            fits_max
+        }
+        (BuiltinTypeMetadataKind::Float(float_meta), Value::ArbitraryFloat(float_val)) => {
+            let fits_min = match float_meta.min {
+                FloatMetadataValue::F64(min) => *float_val >= ArbitraryFloatKind::F64(min),
+                FloatMetadataValue::Binary {
+                    significand,
+                    exponent,
+                } => {
+                    let bound = DBig::from(IBig::from(significand) << exponent as usize);
+                    *float_val >= ArbitraryFloatKind::BigFloat(bound)
+                }
+                FloatMetadataValue::Inf => true,
+            };
+            if !fits_min {
+                return false;
+            }
+            let fits_max = match float_meta.max {
+                FloatMetadataValue::F64(max) => *float_val <= ArbitraryFloatKind::F64(max),
+                FloatMetadataValue::Binary {
+                    significand,
+                    exponent,
+                } => {
+                    let bound = DBig::from(IBig::from(significand) << exponent as usize);
+                    *float_val <= ArbitraryFloatKind::BigFloat(bound)
+                }
+                FloatMetadataValue::Inf => true,
+            };
+            fits_max
+        }
+        (BuiltinTypeMetadataKind::Str, Value::InternedStr(_))
+        | (BuiltinTypeMetadataKind::Str, Value::RuntimeStr(_))
+        | (BuiltinTypeMetadataKind::Char, Value::Char(_))
+        | (BuiltinTypeMetadataKind::Bool, Value::Bool(_)) => true,
+        // -- CUT --
+        _ => false,
+    }
+}
 
 //TEST:
 /// Checks given type against the constraints given

@@ -1182,7 +1182,7 @@ fn representative_float_math_constants_are_loaded() {
 fn representative_core_namespaces_declare_bits_and_bytes() {
     let compiler = core_only_compiler();
 
-    let expected_bits_bytes: &[(BuiltinTypeKind, i64, i64)] = &[
+    let expected_bits_bytes: &[(BuiltinTypeKind, u64, u64)] = &[
         (BuiltinTypeKind::I8, 8, 1),
         (BuiltinTypeKind::F32, 32, 4),
         (BuiltinTypeKind::U128, 128, 16),
@@ -1190,7 +1190,7 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
         (BuiltinTypeKind::Char, 32, 4),
     ];
 
-    let i64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::I64));
+    let u64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::U64));
 
     for &(kind, expected_bits, expected_bytes) in expected_bits_bytes {
         let type_id = TypeId::new(builtin_ty_to_id(kind));
@@ -1206,10 +1206,10 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
             scope_id,
             InternedId::new(intern::INTERNED_BITS_UPPER).into_tagged::<UTF8Tag>(),
         );
-        assert_eq!(bits_rc.val.type_id, i64_type_id);
+        assert_eq!(bits_rc.val.type_id, u64_type_id);
         assert!(same_value(
             &compiler.vals[bits_rc.val.const_val_id.unwrap()],
-            &Value::ArbitraryInt(ArbitraryIntKind::I64(expected_bits))
+            &Value::ArbitraryInt(ArbitraryIntKind::U64(expected_bits))
         ));
 
         let bytes_rc = registered_constant(
@@ -1217,10 +1217,10 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
             scope_id,
             InternedId::new(intern::INTERNED_BYTES_UPPER).into_tagged::<UTF8Tag>(),
         );
-        assert_eq!(bytes_rc.val.type_id, i64_type_id);
+        assert_eq!(bytes_rc.val.type_id, u64_type_id);
         assert!(same_value(
             &compiler.vals[bytes_rc.val.const_val_id.unwrap()],
-            &Value::ArbitraryInt(ArbitraryIntKind::I64(expected_bytes))
+            &Value::ArbitraryInt(ArbitraryIntKind::U64(expected_bytes))
         ));
     }
 }
@@ -1228,7 +1228,7 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
 #[test]
 fn float_namespace_declares_radix_but_integer_namespace_does_not() {
     let compiler = core_only_compiler();
-    let i64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::I64));
+    let u64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::U64));
 
     for (kind, expected) in [
         (BuiltinTypeKind::F32, Some(2)),
@@ -1254,10 +1254,10 @@ fn float_namespace_declares_radix_but_integer_namespace_does_not() {
                 scope_id,
                 InternedId::new(intern::INTERNED_RADIX).into_tagged::<UTF8Tag>(),
             );
-            assert_eq!(radix_rc.val.type_id, i64_type_id);
+            assert_eq!(radix_rc.val.type_id, u64_type_id);
             assert!(same_value(
                 &compiler.vals[radix_rc.val.const_val_id.unwrap()],
-                &Value::ArbitraryInt(ArbitraryIntKind::I64(expected))
+                &Value::ArbitraryInt(ArbitraryIntKind::U64(expected))
             ));
         } else {
             assert!(!has_radix);
@@ -1349,6 +1349,7 @@ fn representative_float_attributes_are_loaded() {
     let compiler = core_only_compiler();
     let interner = Intern::init();
     let i64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::I64));
+    let u64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::U64));
     let f64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64));
 
     let f16_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F16));
@@ -1359,15 +1360,15 @@ fn representative_float_attributes_are_loaded() {
         .unwrap();
     let f16_scope = builtin_ns_scope(&compiler, f16_type_id, f16_entry.2).unwrap();
 
-    let check_f16_i64 = |name: &str, expected: i64| {
+    let check_f16_u64 = |name: &str, expected: u64| {
         let name_id = interner
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f16_scope, name_id);
-        assert_eq!(rc.val.type_id, i64_type_id);
+        assert_eq!(rc.val.type_id, u64_type_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
-            &Value::ArbitraryInt(ArbitraryIntKind::I64(expected))
+            &Value::ArbitraryInt(ArbitraryIntKind::U64(expected))
         ));
     };
     let check_f16_f64 = |name: &str, expected: f64| {
@@ -1382,7 +1383,7 @@ fn representative_float_attributes_are_loaded() {
         ));
     };
 
-    check_f16_i64("DIGITS", 3);
+    check_f16_u64("DIGITS", 3);
     check_f16_f64("EPSILON", 0.0009765625);
 
     let f32_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F32));
@@ -1393,15 +1394,15 @@ fn representative_float_attributes_are_loaded() {
         .unwrap();
     let f32_scope = builtin_ns_scope(&compiler, f32_type_id, f32_entry.2).unwrap();
 
-    let check_f32_i64 = |name: &str, expected: i64| {
+    let check_f32_u64 = |name: &str, expected: u64| {
         let name_id = interner
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f32_scope, name_id);
-        assert_eq!(rc.val.type_id, i64_type_id);
+        assert_eq!(rc.val.type_id, u64_type_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
-            &Value::ArbitraryInt(ArbitraryIntKind::I64(expected))
+            &Value::ArbitraryInt(ArbitraryIntKind::U64(expected))
         ));
     };
     let check_f32_f64 = |name: &str, expected: f64| {
@@ -1416,7 +1417,7 @@ fn representative_float_attributes_are_loaded() {
         ));
     };
 
-    check_f32_i64("MANTISSA_DIGITS", std::f32::MANTISSA_DIGITS as i64);
+    check_f32_u64("MANTISSA_DIGITS", std::f32::MANTISSA_DIGITS as u64);
     check_f32_f64("NAN", f32::NAN as f64);
 
     let f64_entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]

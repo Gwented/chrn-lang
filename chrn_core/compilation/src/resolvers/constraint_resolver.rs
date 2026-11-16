@@ -17,7 +17,6 @@ use chrn_utils::{
 };
 use lang::{
     chrn_classifier::{ChrnClassifiable, ChrnClassified},
-    config_schemas::{self, ConfigSchema, ConfigSchemaKind},
     types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType},
 };
 
@@ -36,6 +35,7 @@ use crate::{
     script_compiler::ScriptCompiler,
     semantic::{
         compilation_unit::CompilationUnit,
+        config_schemas::{self, ConfigSchema, ConfigSchemaKind},
         hir::{
             hir_concepts::Type,
             hir_directives::{
@@ -434,16 +434,16 @@ impl<'a> ConstraintResolver<'a> {
         // Beep
         let array_expr = &self.compiler.exprs[array_expr_id];
         let val_info_id = array_expr.val_info_id;
-        // This seems like something that should be an error earlier since an array with unfinished
-        // values after full type resolution is just plainly broken as of right now. Need some layer
-        // before this that can serve this as a guarantee
+        //FIXME: When a non-const function is found here it panics.
+        // The only scenario where non-const functions are used is inside "conditions".
+        // In a config context only const ones where we DO have a const array here should pass.
         let const_array_val_id = self.compiler.val_infos[val_info_id]
             .const_val_id
             .as_ref()
             .expect("NOT DONE YET");
 
         // Maybe just add expects for expressions :(
-        let Value::List(vals) = &self.compiler.vals[*const_array_val_id] else {
+        let Value::List(val_infos) = &self.compiler.vals[*const_array_val_id] else {
             panic!("NOT DONE");
         };
 
@@ -453,13 +453,12 @@ impl<'a> ConstraintResolver<'a> {
         // 4. unwrap()
         //TODO: Give me the concrete type
         match schema_lookup::validate_opt(
+            self.compiler,
             schema,
             opt_ctx.user_boundaries_opt,
             opt_ctx.sp_opt_name_id.inner,
-            vals,
+            val_infos,
             opt_ctx.cfg_type_id,
-            &self.compiler.val_infos,
-            &self.compiler.vals,
         ) {
             SchemaResult::Valid => Ok(()),
             res => {

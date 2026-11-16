@@ -2,14 +2,20 @@ use chrn_utils::{
     arena::Arena,
     id_types::{InternedIdUTF8, TypeId, ValueId, ValueInfoId},
 };
-use lang::{
-    config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint},
-    types::boundaries::TypeBoundaryFlags,
+use lang::types::{
+    BuiltinTypeMetadataKind, IntegerMetadata, IntegerMetadataValue,
+    boundaries::TypeBoundaryFlags,
+    builtins::{BuiltinType, BuiltinTypeKind},
 };
 
 use crate::{
+    constraints,
+    script_compiler::ScriptCompiler,
     semantic::{
+        arbitraries::ArbitraryIntKind,
+        config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint},
         hir::hir_concepts::{Type, TypeInfo},
+        type_metadata::TypeMetadataKind,
         values::{Value, ValueInfo},
     },
     walk_type_id_deferred,
@@ -80,6 +86,7 @@ pub fn get_schema_from_type_id(
 
 /// GIVE ME THE RIGHT SCHEMA question_mark
 pub fn validate_opt(
+    compiler: &ScriptCompiler,
     schema: &ConfigSchema,
     // User as in the config member/root's boundaries not an actual user
     //
@@ -89,8 +96,6 @@ pub fn validate_opt(
     opt_name_id: InternedIdUTF8,
     opt_val_infos: &[ValueInfoId],
     user_type_id: TypeId,
-    val_infos: &Arena<ValueInfo, ValueInfoId>,
-    vals: &Arena<Value, ValueId>,
 ) -> SchemaResult {
     // This messes with past conventions of opt meaning Option<T> not option option Options..
     let Some(schema_opt) = schema.get_opt(opt_name_id) else {
@@ -99,7 +104,7 @@ pub fn validate_opt(
 
     // Specific checks like, if this is a field, can this use this option, are answered by the
     // schema itself, assuming the schema given is right.
-    match &schema_opt.boundaries {
+    match &schema_opt.constraints {
         Some(required_opt_constraints) => {
             match required_opt_constraints {
                 // [1]
@@ -107,10 +112,10 @@ pub fn validate_opt(
                     let required_boundaries = *required_boundaries;
                     // Ok
                     for (i, val_info_id) in opt_val_infos.iter().enumerate() {
-                        let val_id = val_infos[*val_info_id]
+                        let val_id = compiler.val_infos[*val_info_id]
                             .const_val_id
                             .expect("Must have be given const array");
-                        let val = &vals[val_id];
+                        let val = &compiler.vals[val_id];
                         // Since valid or not is not descriptive, we should probably have this
                         // as spanned as the other non-assuming result types
                         let Some(current_boundaries) = val.kind().boundaries() else {
@@ -131,15 +136,26 @@ pub fn validate_opt(
                 }
                 // [2]
                 OptionSchemaConstraint::SameTypeAsConfig => {
+                    let ty_meta = get_type_metadata(&compiler.types, user_type_id);
                     //TODO: Will have maybe "can_be_type" (horrible name) as a method where types
                     //check if a value can be their type, which is derived from `TypeMetadata` which has the
                     //bit range and signedness.
                     for (i, val_info_id) in opt_val_infos.iter().enumerate() {
-                        let val_info = &val_infos[*val_info_id];
+                        //TODO: The question is more so, can the opt value fit in `user_type_id` concretely.
+                        let val_info = &compiler.val_infos[*val_info_id];
                         let val_id = val_info
                             .const_val_id
                             .expect("Must have be given const array");
-                        let val = &vals[val_id];
+                        let val = &compiler.vals[val_id];
+
+                        //TEST: Seems ok
+                        // let min = IntegerMetadataValue::U64(0);
+                        // let max = IntegerMetadataValue::Inf;
+                        // let int_meta = IntegerMetadata::new(min, max);
+                        let fits = constraints::can_be_type(&ty_meta, val);
+                        dbg!(fits);
+                        panic!("Dont");
+                        // Type::can_hold_val(compiler, user_type_id, val);
                         // dbg!(val.kind().boundaries(), user_boundaries_opt);
 
                         // Is matching all cases because this will have more cases, eventually.
@@ -188,5 +204,24 @@ pub fn validate_opt(
         }
         // Nothing to actually check against value-wise since there are no boundaries
         None => SchemaResult::Valid,
+    }
+}
+
+//TEST: Not sure what `TypeMetadataKind` will turn into so this is extremely theoritcal
+// This is just to get through what is needed currently.
+fn get_type_metadata(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> TypeMetadataKind {
+    let type_id = Type::grind_type(types, type_id);
+    // let checked = walk_type_id_deferred!(types, type_id);
+    match &types[type_id].ty {
+        Type::BuiltinTypeInfo(info) => TypeMetadataKind::Builtin(info.ty.kind().type_metadata()),
+        Type::Func(func_def) => todo!(),
+        // Neither of these bottom be possible currently.
+        Type::Alias(alias_def) => todo!(),
+        Type::Enum(enum_def) => todo!(),
+        Type::Struct(struct_def) => todo!(),
+        Type::Boundaries(boundaries) => todo!(),
+        Type::Unknown => todo!(),
+        // Grind handles `TypeDef`
+        Type::TypeDef(_) | Type::Deferred(_) => unreachable!(),
     }
 }

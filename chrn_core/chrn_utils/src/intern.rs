@@ -169,6 +169,7 @@ pub const INTERNED_CHRN: u32 = 153;
 pub const INTERNED_MAX_NUMERIC_BITS: u32 = 154;
 pub const INTERNED_VIRTUAL: u32 = 155;
 pub const INTERNED_FUNCS: u32 = 156;
+pub const INTERNED_MATH: u32 = 157;
 
 // Collection,
 // CharacterMappable,
@@ -348,6 +349,7 @@ pub static PRELOADED_STRINGS: [(&str, u32); INTERNER_PRELOAD_SIZE] = [
     ("max_numeric_bits", INTERNED_MAX_NUMERIC_BITS),
     ("virtual", INTERNED_VIRTUAL),
     ("funcs", INTERNED_FUNCS),
+    ("math", INTERNED_MATH),
 ];
 
 #[derive(Debug)]
@@ -371,24 +373,24 @@ pub struct Intern {
     // There has to be a better way.
 }
 
-const fn preload_strings_total_size() -> usize {
+const fn preloaded_strings_total_bytes() -> usize {
     let mut i = 0;
-    let mut size = 0;
+    let mut bytes = 0;
     while i < PRELOADED_STRINGS.len() {
-        size += PRELOADED_STRINGS[i].0.len();
+        bytes += PRELOADED_STRINGS[i].0.len();
         i += 1;
     }
-    size
+    bytes
 }
 
-pub const INTERNER_PRELOAD_SIZE: usize = (INTERNED_FUNCS + 1) as usize;
+pub const INTERNER_PRELOAD_SIZE: usize = (INTERNED_MATH + 1) as usize;
 
 impl Intern {
     /// Creates interner that pre-loads itself with all defined interned string literals.
     pub fn init() -> Intern {
         let mut interner = Intern {
             id_map: HashMap::with_capacity(INTERNER_PRELOAD_SIZE),
-            stored_bytes: Vec::with_capacity(preload_strings_total_size()),
+            stored_bytes: Vec::with_capacity(preloaded_strings_total_bytes()),
             id_map_offset_data: Vec::with_capacity(INTERNER_PRELOAD_SIZE),
         };
 

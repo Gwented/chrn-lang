@@ -5,6 +5,10 @@ use chrn_utils::{
     intern,
 };
 
+use crate::types::{
+    BuiltinTypeMetadataKind, FloatMetadata, FloatMetadataValue, IntegerMetadata,
+    IntegerMetadataValue,
+};
 use crate::{
     chrn_classifier::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
@@ -180,6 +184,155 @@ impl ChrnClassifiable for BuiltinTypeKind {
 }
 
 impl BuiltinTypeKind {
+    //TODO: Since type metadata needs to reflect more complicated type constraints, it may need to
+    //naturally be the "bits: u32, signed,...." for numerics since we need to be able to return
+    //metadata that extends to big values accurately
+    //Also maybe consider making consts instead of rebuilding these everytime? If it matters.
+    /// Returns intrinsic `BuiltinTypeMetadataKind`
+    pub const fn type_metadata(&self) -> BuiltinTypeMetadataKind {
+        match self {
+            BuiltinTypeKind::I8 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::I64(i8::MIN as i64),
+                    IntegerMetadataValue::I64(i8::MAX as i64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::U8 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::U64(u8::MIN as u64),
+                    IntegerMetadataValue::U64(u8::MAX as u64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::I16 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::I64(i16::MIN as i64),
+                    IntegerMetadataValue::I64(i16::MAX as i64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::U16 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::U64(u16::MIN as u64),
+                    IntegerMetadataValue::U64(u16::MAX as u64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::I32 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::I64(i32::MIN as i64),
+                    IntegerMetadataValue::I64(i32::MAX as i64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::U32 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::U64(u32::MIN as u64),
+                    IntegerMetadataValue::U64(u32::MAX as u64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::I64 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::I64(i64::MIN),
+                    IntegerMetadataValue::I64(i64::MAX),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::U64 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::U64(u64::MIN),
+                    IntegerMetadataValue::U64(u64::MAX),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::I128 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::I128(i128::MIN),
+                    IntegerMetadataValue::I128(i128::MAX),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            // Would rather not hold "i128" plainly
+            BuiltinTypeKind::U128 => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::U128(u128::MIN),
+                    IntegerMetadataValue::U128(u128::MAX),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::IPtr => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::I64(isize::MIN as i64),
+                    IntegerMetadataValue::I64(isize::MAX as i64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::UPtr => {
+                let meta = IntegerMetadata::new(
+                    IntegerMetadataValue::U64(usize::MIN as u64),
+                    IntegerMetadataValue::U64(usize::MAX as u64),
+                );
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::F16 => {
+                let meta = FloatMetadata::new(
+                    FloatMetadataValue::F64(-65504.0),
+                    FloatMetadataValue::F64(65504.0),
+                );
+                BuiltinTypeMetadataKind::Float(meta)
+            }
+            BuiltinTypeKind::F32 => {
+                let meta = FloatMetadata::new(
+                    FloatMetadataValue::F64(f32::MIN as f64),
+                    FloatMetadataValue::F64(f32::MAX as f64),
+                );
+                BuiltinTypeMetadataKind::Float(meta)
+            }
+            BuiltinTypeKind::F64 => {
+                let meta = FloatMetadata::new(
+                    FloatMetadataValue::F64(f64::MIN),
+                    FloatMetadataValue::F64(f64::MAX),
+                );
+                BuiltinTypeMetadataKind::Float(meta)
+            }
+            BuiltinTypeKind::F128 => {
+                // The largest finite binary128 value is (2^113 - 1) * 2^16271.
+                let significand = (1_i128 << 113) - 1;
+                let meta = FloatMetadata::new(
+                    FloatMetadataValue::Binary {
+                        significand: -significand,
+                        exponent: 16271,
+                    },
+                    FloatMetadataValue::Binary {
+                        significand,
+                        exponent: 16271,
+                    },
+                );
+                BuiltinTypeMetadataKind::Float(meta)
+            }
+            BuiltinTypeKind::BigInt => {
+                let meta =
+                    IntegerMetadata::new(IntegerMetadataValue::Inf, IntegerMetadataValue::Inf);
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
+            BuiltinTypeKind::BigFloat => {
+                let meta = FloatMetadata::new(FloatMetadataValue::Inf, FloatMetadataValue::Inf);
+                BuiltinTypeMetadataKind::Float(meta)
+            }
+            BuiltinTypeKind::Str => BuiltinTypeMetadataKind::Str,
+            BuiltinTypeKind::Char => BuiltinTypeMetadataKind::Char,
+            BuiltinTypeKind::Nil => BuiltinTypeMetadataKind::Nil,
+            BuiltinTypeKind::Bool => BuiltinTypeMetadataKind::Bool,
+            BuiltinTypeKind::List => BuiltinTypeMetadataKind::List,
+            BuiltinTypeKind::Set => BuiltinTypeMetadataKind::Set,
+            BuiltinTypeKind::Map => BuiltinTypeMetadataKind::Map,
+            BuiltinTypeKind::Tuple => BuiltinTypeMetadataKind::Tuple,
+            BuiltinTypeKind::Runtime => BuiltinTypeMetadataKind::Runtime,
+        }
+    }
+
     pub fn name_id(self) -> InternedIdUTF8 {
         let id = match self {
             BuiltinTypeKind::I8 => intern::INTERNED_I8,
@@ -336,6 +489,8 @@ impl BuiltinTypeKind {
             BuiltinTypeKind::Runtime => TypeBoundaryFlags::RUNTIME,
         }
     }
+
+    pub fn metadata(&self) {}
 
     pub fn is_numeric(&self) -> bool {
         match self {
@@ -553,7 +708,7 @@ impl BuiltinTypeKind {
 
 //TEST: Since ids can't be stored for types -DW@$ should the type ids even be storing data structure
 //data? Str doesn't store the data for a reason, so..
-pub enum DataStructureKind {
+enum DataStructureKind {
     List,
     Map,
     Set,

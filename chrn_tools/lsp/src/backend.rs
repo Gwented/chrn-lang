@@ -70,7 +70,7 @@ use tower_lsp::{Client, LanguageServer, jsonrpc};
 use chrn_utils::id_types::{
     ImplMemberId, InternedIdUTF8, ModuleId, ScopeId, SymbolId, TypeId, id_tags::TaggedId,
 };
-use lang::config_schemas::{ConfigSchemaKind, get_cfg_schema};
+use compilation::semantic::config_schemas::{ConfigSchemaKind, get_cfg_schema};
 
 use crate::analyser::analyze_and_publish_task;
 use crate::analyser::{dependency_snapshots_are_current, resolve_document_modules};

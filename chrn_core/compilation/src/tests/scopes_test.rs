@@ -326,10 +326,12 @@ fn scope_core_type_namespace_test() {
 
     for (name, type_id) in namespaced_builtins() {
         let scope_id = ns_scope_of(&compiler, type_id);
-        // `f128` carries metadata attributes but no MAX bound, `bool` carries only
-        // width metadata, and `str` carries shared constants rather than bounds.
-        let bounds_to_check = if name == "f128" || name == "bool" {
+        // `f128`, `bool`, and pointer types carry width metadata without MAX bounds;
+        // `uptr` also carries MIN, and `str` carries shared constants rather than bounds.
+        let bounds_to_check = if name == "f128" || name == "bool" || name == "iptr" {
             vec![bits_id, bytes_id]
+        } else if name == "uptr" {
+            vec![bits_id, bytes_id, min_id]
         } else if name == "str" {
             vec![tab_id]
         } else {

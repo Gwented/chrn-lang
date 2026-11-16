@@ -19,7 +19,10 @@ use lang::{
 
 use crate::{
     script_compiler::ScriptCompiler,
-    semantic::hir::hir_symbols::{AliasDef, EnumDef, FuncDef, StructDef, TypeDef},
+    semantic::{
+        hir::hir_symbols::{AliasDef, EnumDef, FuncDef, StructDef, TypeDef},
+        values::Value,
+    },
     walk_type_id_deferred,
 };
 
@@ -54,6 +57,7 @@ impl Table {
     }
 }
 
+//TODO: Should this hold it's type id?
 #[derive(Debug)]
 pub struct TypeInfo {
     pub ty: Type,
@@ -86,6 +90,28 @@ pub enum Type {
 }
 
 impl Type {
+    //TEST: The idea behind this is that oftentimes `TypeDef` is the odd one where it WANTS to be
+    //treated like it's held `TypeId` but since it needs an explicit next step which may or may not
+    //be wanted it's not as straightforwad and usually forces recursion.
+    //This is to remove that issue and possibly others that spawn.
+    /// Goes into semantically expected intermediate types as far as needed.
+    /// Impossible types: `TypeDef`, `Deferred`
+    pub fn grind_type(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> TypeId {
+        let checked = walk_type_id_deferred!(types, type_id);
+        match &types[checked.inner].ty {
+            Type::BuiltinTypeInfo(_)
+            | Type::Struct(_)
+            | Type::Enum(_)
+            | Type::Func(_)
+            | Type::Alias(_)
+            | Type::Boundaries(_)
+            | Type::Unknown => checked.inner,
+            Type::TypeDef(typedef) => typedef.type_id,
+            Type::Deferred(_) => unreachable!(),
+        }
+    }
+
+    /// Uses compiler env to form the `TypeKind` of `Self`
     pub fn to_kind(compiler: &ScriptCompiler, mut type_id: TypeId) -> TypeKind {
         let checked = walk_type_id_deferred!(compiler.types, type_id);
         match &compiler.types[checked.inner].ty {
@@ -126,7 +152,7 @@ impl Type {
         loop_abort!()
     }
 
-    /// The env can't be passed into to_fmt so
+    /// Converts `Self` into respective `ChrnClassified`
     pub fn to_classified(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> ChrnClassified {
         let checked = walk_type_id_deferred!(&types, type_id);
         match &types[checked.inner].ty {
@@ -205,7 +231,7 @@ pub enum IntegerRangeKind {
 
 impl IntegerRangeKind {
     // I don't think I like this.
-    /// Returns range (exclusive, exclusive)
+    /// Returns range (inclusive, exclusive)
     pub fn range(&self) -> Range<i128> {
         match self {
             Self::RangeI64(range) => i128::from(range.start)..i128::from(range.end),

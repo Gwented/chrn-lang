@@ -3,6 +3,7 @@ mod budget_test;
 mod chrn_perf_test;
 mod config_loader_test;
 mod constraint_resolver_test;
+mod constraints_test;
 mod directives_test;
 mod helpers;
 mod inference_test;

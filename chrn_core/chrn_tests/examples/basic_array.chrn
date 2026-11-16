@@ -1,6 +1,19 @@
 /// bind "serialized_data.chrn"
 @def
 
+// Are you sure?
+// lazy bind ""
+
+// What about if you make an array, but the array isn't used, it isn't an error? So, it's only an error
+// if it's used but it CAN be unknown if there's no dangerous usage. May just keep this as an error
+//let x = [] + 2
+//let y = []
+
+// Fix meee
+let cap_idents = ["__cap", "_capacity", "_capacity"]
+
+//let x = iptr::BITS
+
 var->
 // What if these were called "RootDef" root definitions?
 ptr: u8
@@ -10,21 +23,27 @@ capacity: uptr
 // as opposed to `Runtime` which makes all vague typing invisible too. Or maybe just 
 // have it be "int/float"? Would that be confusing?
 // capacity: Float
-len: uptr
+len: uptr // #ignore_ident
 /* Could also just be
    ptr: Runtime
    capacity: Runtime
    len: Runtime
  */
-nest->struct A { a: i32}
+// Maybe make a union type? The intent of chrn (with no e) is to represent and typecheck as many language
+// concepts as reasonable.
+nest->
+struct A { a: i32}
 complex->
 
 // Var defined types fail as config roots
 // Brings the concern of if #bin,#scient,etsy., should be schema opts
 for capacity {
-    // Fix member schemas so that they refer to the actual type `uptr` of something rather than `capacity`
-    default_val = [-1]
-    idents = "2"
+    // Fix non-const functions like IsEmpty being let through.
+    // default_val = [IsEmpty]
+    // It thinks it's getting a lists of lists as input, but it's supposed to just be one list.
+    // This needs a compile-time description of the type of list it wants.
+    idents = cap_idents
+    // only_idents = "2"
     // panics
     // a {}
 }
@@ -33,3 +52,9 @@ for capacity {
 // for len {default_val = [3,2]}
 
 @end
+
+var-> ptr: u8, capacity: uptr, len: uptr
+complex->
+for ptr { idents = ["_ptr", "__ptr"] }
+for capacity { idents = ["cap", "_cap", "_capacity"] }
+for len { idents = ["length", "_len", "_length"] }
