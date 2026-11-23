@@ -413,16 +413,11 @@ pub(crate) fn resolve_document_modules(
         absorb_diags(&mut config_errors, &mut sub_diags);
     }
 
-    let imported_uris: Vec<String> = sub_mods
+    // Failed loads are dependencies too: repairing their source must invalidate
+    // the importer even when no child module could be created.
+    let imported_uris = dependency_snapshots
         .iter()
-        .filter_map(|m| {
-            let region_id = m.kind.expect_user().region_id;
-            let region = &sub_regions[region_id.id as usize - 1];
-            let SourceKind::Path(p) = src_manager.extract_source(region.src_id) else {
-                return None;
-            };
-            Url::from_file_path(&p.path).ok().map(|u| u.to_string())
-        })
+        .map(|(uri, _)| uri.clone())
         .collect();
 
     let state = DocumentState::new(
@@ -538,145 +533,167 @@ fn analyze_document(
     open_docs: Arc<RwLock<HashMap<String, Arc<String>>>>,
     version: u64,
 ) -> Option<Vec<tower_lsp::lsp_types::Diagnostic>> {
-    if !version_is_current(&pending_versions, &uri, version) {
-        return None;
-    }
-    let mut chrn_cfg = ChrnConfig::default();
-
-    let path_buf = uri_to_path(&uri);
-
-    // 1. Initial config load to find boundaries.
-    //
-    // Keep the source manager from config loading through module resolution and
-    // document analysis so every path ID belongs to the same manager.
-    let interner = Intern::init();
-    let mut src_manager = SourceManager::new();
-    let path_id = src_manager.register_path(&path_buf);
-
-    // Config-load diagnostics produced on the recoverable `Broken` path.  They
-    // are folded into the final publish at the end of the task rather than
-    // being published immediately: `publish_diagnostics` *replaces* the whole
-    // diagnostic set for a URI, so the previous early publish was wiped out by
-    // the pipeline publish that followed, making config-load errors vanish
-    // from the editor.
-    let mut pre_diags: Vec<tower_lsp::lsp_types::Diagnostic> = Vec::new();
-    let mut cfg_loader_warns = SourceDiagnosticSummary::default();
-    // The main module's state mirrors `extract_main`: `Loaded` on a clean config
-    // load, `BrokenRegion` when the region was recovered but malformed.  A broken
-    // region is not re-parsed later, so config diagnostics are not duplicated.
-    let mut main_state = ModuleState::Loaded;
-    let region = match ConfigLoader::new(
-        SourceRegionId::new(0),
-        Cursor::new(text.as_bytes()),
-        path_id.inner(),
-        &chrn_cfg,
-    )
-    .load_config()
-    {
-        ConfigLoaderOutput::Success(region, summary) => {
-            cfg_loader_warns = summary;
-            region
+    loop {
+        if !version_is_current(&pending_versions, &uri, version) {
+            return None;
         }
-        ConfigLoaderOutput::Broken(broken_region, cfg_err) => {
-            // The broken region still carries the `script_start` discovered so
-            // far (may be 0 if no `@def` was found), which is the offset the
-            // diagnostic spans need to be shifted by to land in absolute file
-            // coordinates.
-            pre_diags =
-                config_load_error_to_diagnostics(cfg_err, &text, broken_region.script_start);
-            main_state = ModuleState::BrokenRegion;
-            broken_region
+        let mut chrn_cfg = ChrnConfig::default();
+
+        let path_buf = uri_to_path(&uri);
+
+        // 1. Initial config load to find boundaries.
+        //
+        // Keep the source manager from config loading through module resolution and
+        // document analysis so every path ID belongs to the same manager.
+        let interner = Intern::init();
+        let mut src_manager = SourceManager::new();
+        let path_id = src_manager.register_path(&path_buf);
+
+        // Config-load diagnostics produced on the recoverable `Broken` path.  They
+        // are folded into the final publish at the end of the task rather than
+        // being published immediately: `publish_diagnostics` *replaces* the whole
+        // diagnostic set for a URI, so the previous early publish was wiped out by
+        // the pipeline publish that followed, making config-load errors vanish
+        // from the editor.
+        let mut pre_diags: Vec<tower_lsp::lsp_types::Diagnostic> = Vec::new();
+        let mut cfg_loader_warns = SourceDiagnosticSummary::default();
+        // The main module's state mirrors `extract_main`: `Loaded` on a clean config
+        // load, `BrokenRegion` when the region was recovered but malformed.  A broken
+        // region is not re-parsed later, so config diagnostics are not duplicated.
+        let mut main_state = ModuleState::Loaded;
+        let region = match ConfigLoader::new(
+            SourceRegionId::new(0),
+            Cursor::new(text.as_bytes()),
+            path_id.inner(),
+            &chrn_cfg,
+        )
+        .load_config()
+        {
+            ConfigLoaderOutput::Success(region, summary) => {
+                cfg_loader_warns = summary;
+                region
+            }
+            ConfigLoaderOutput::Broken(broken_region, cfg_err) => {
+                // The broken region still carries the `script_start` discovered so
+                // far (may be 0 if no `@def` was found), which is the offset the
+                // diagnostic spans need to be shifted by to land in absolute file
+                // coordinates.
+                pre_diags =
+                    config_load_error_to_diagnostics(cfg_err, &text, broken_region.script_start);
+                main_state = ModuleState::BrokenRegion;
+                broken_region
+            }
+            ConfigLoaderOutput::UnrecoverableErr(cfg_err) => {
+                // The loader was unable to recover any region data, so the script
+                // start defaults to 0.  Diagnostic spans produced up to that point
+                // (e.g. unclosed multi-line comments) are still relative to the
+                // start of the file, so this noop shift is the right default.
+                return version_is_current(&pending_versions, &uri, version)
+                    .then(|| config_load_error_to_diagnostics(cfg_err, &text, 0));
+            }
+        };
+
+        // 2. Resolve imported modules and build a pre-analysis state **without**
+        //    holding any DocumentState lock.  This breaks the previous deadlock cycle
+        //    where ensure_analyzed held the per-document write lock while calling
+        //    DocumentCache::get_text. The interner and source manager are moved in here.
+        let mut prepared = resolve_document_modules(
+            &uri,
+            Arc::clone(&text),
+            region,
+            main_state,
+            &mut chrn_cfg,
+            &doc_cache,
+            &open_docs,
+            version,
+            interner,
+            src_manager,
+        );
+
+        // Merge config-loader warnings from the Success path into the
+        // resolution's config_errors so they are published through the
+        // normal diagnostic pipeline.
+        if !cfg_loader_warns.diags.is_empty() {
+            prepared
+                .resolution
+                .config_errors
+                .append_summary(&mut cfg_loader_warns);
         }
-        ConfigLoaderOutput::UnrecoverableErr(cfg_err) => {
-            // The loader was unable to recover any region data, so the script
-            // start defaults to 0.  Diagnostic spans produced up to that point
-            // (e.g. unclosed multi-line comments) are still relative to the
-            // start of the file, so this noop shift is the right default.
-            return version_is_current(&pending_versions, &uri, version)
-                .then(|| config_load_error_to_diagnostics(cfg_err, &text, 0));
+
+        if !version_is_current(&pending_versions, &uri, version) {
+            return None;
         }
-    };
+        if !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs) {
+            continue;
+        }
 
-    // 2. Resolve imported modules and build a pre-analysis state **without**
-    //    holding any DocumentState lock.  This breaks the previous deadlock cycle
-    //    where ensure_analyzed held the per-document write lock while calling
-    //    DocumentCache::get_text. The interner and source manager are moved in here.
-    let mut prepared = resolve_document_modules(
-        &uri,
-        Arc::clone(&text),
-        region,
-        main_state,
-        &mut chrn_cfg,
-        &doc_cache,
-        &open_docs,
-        version,
-        interner,
-        src_manager,
-    );
-
-    // Merge config-loader warnings from the Success path into the
-    // resolution's config_errors so they are published through the
-    // normal diagnostic pipeline.
-    if !cfg_loader_warns.diags.is_empty() {
-        prepared
-            .resolution
-            .config_errors
-            .append_summary(&mut cfg_loader_warns);
-    }
-
-    if !version_is_current(&pending_versions, &uri, version)
-        || !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-    {
-        return None;
-    }
-
-    // 3. Insert the prepared state into the cache.  If the same text is already
-    //    cached, the existing state is reused.
-    let state_arc =
-        doc_cache.insert_or_get_when(uri.as_ref(), Arc::clone(&text), prepared.state, || {
-            version_is_current(&pending_versions, &uri, version)
-                && dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-        })?;
-
-    // 4. Run the compiler pipeline while holding only the per-document lock.
-    //    `ensure_analyzed` returns the imported module URIs (moved out of the
-    //    resolution), or `None` when the state was already analyzed.
-    let imported_uris = {
-        let mut state = state_arc.try_write_for(STATE_LOCK_TIMEOUT)?;
-        state.ensure_analyzed(prepared.resolution)
-    };
-
-    if !version_is_current(&pending_versions, &uri, version)
-        || !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-    {
-        doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
-        return None;
-    }
-
-    if let Some(imported_uris) = imported_uris
-        && !doc_cache.register_dependencies_for_state_when(
-            uri.as_ref(),
-            &state_arc,
-            &imported_uris,
-            || {
+        // 3. Insert the prepared state into the cache.  If the same text is already
+        //    cached, the existing state is reused.
+        let state_arc =
+            doc_cache.insert_or_get_when(uri.as_ref(), Arc::clone(&text), prepared.state, || {
                 version_is_current(&pending_versions, &uri, version)
                     && dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-            },
-        )
-    {
-        return None;
-    }
+            });
+        let Some(state_arc) = state_arc else {
+            if version_is_current(&pending_versions, &uri, version)
+                && !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
+            {
+                continue;
+            }
+            return None;
+        };
 
-    // 5. Get diagnostics and publish if still current.  Config-load diagnostics
-    //    from the `Broken` path are prepended so they survive this (replacing)
-    //    publish.
-    let mut lsp_diags = pre_diags;
-    lsp_diags.extend(
-        state_arc
-            .try_read_for(STATE_LOCK_TIMEOUT)?
-            .get_lsp_diagnostics(),
-    );
-    version_is_current(&pending_versions, &uri, version).then_some(lsp_diags)
+        // 4. Run the compiler pipeline while holding only the per-document lock.
+        //    `ensure_analyzed` returns the imported module URIs (moved out of the
+        //    resolution), or `None` when the state was already analyzed.
+        let imported_uris = {
+            let mut state = state_arc.try_write_for(STATE_LOCK_TIMEOUT)?;
+            state.ensure_analyzed(prepared.resolution)
+        };
+
+        if !version_is_current(&pending_versions, &uri, version) {
+            doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
+            return None;
+        }
+        if !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs) {
+            doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
+            continue;
+        }
+
+        if let Some(imported_uris) = imported_uris
+            && !doc_cache.register_dependencies_for_state_when(
+                uri.as_ref(),
+                &state_arc,
+                &imported_uris,
+                || {
+                    version_is_current(&pending_versions, &uri, version)
+                        && dependency_snapshots_are_current(
+                            &prepared.dependency_snapshots,
+                            &open_docs,
+                        )
+                },
+            )
+        {
+            if version_is_current(&pending_versions, &uri, version)
+                && !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
+            {
+                doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
+                continue;
+            }
+            return None;
+        }
+
+        // 5. Get diagnostics and publish if still current.  Config-load diagnostics
+        //    from the `Broken` path are prepended so they survive this (replacing)
+        //    publish.
+        let mut lsp_diags = pre_diags;
+        lsp_diags.extend(
+            state_arc
+                .try_read_for(STATE_LOCK_TIMEOUT)?
+                .get_lsp_diagnostics(),
+        );
+        return version_is_current(&pending_versions, &uri, version).then_some(lsp_diags);
+    }
 }
 
 /// Publishes `lsp_diags` to the client only when `version` is still the latest version

@@ -7,8 +7,8 @@ use chrn_utils::{id_types::TypeId, source_utils::source_span::SourceSpan};
 use lang::{
     chrn_classifier::ChrnClassifiable,
     types::{
-        BuiltinTypeMetadataKind, FloatMetadataValue, IntegerMetadataValue,
         boundaries::TypeBoundaryFlags,
+        builtins::{BuiltinTypeMetadataKind, FloatMetadataValue, IntegerMetadataValue},
     },
 };
 
@@ -76,7 +76,7 @@ pub(super) fn can_be_type_builtin(meta: &BuiltinTypeMetadataKind, val: &Value) -
                 FloatMetadataValue::F64(min) => *float_val >= ArbitraryFloatKind::F64(min),
                 FloatMetadataValue::Binary {
                     significand,
-                    exponent,
+                    exp: exponent,
                 } => {
                     let bound = DBig::from(IBig::from(significand) << exponent as usize);
                     *float_val >= ArbitraryFloatKind::BigFloat(bound)
@@ -88,11 +88,8 @@ pub(super) fn can_be_type_builtin(meta: &BuiltinTypeMetadataKind, val: &Value) -
             }
             let fits_max = match float_meta.max {
                 FloatMetadataValue::F64(max) => *float_val <= ArbitraryFloatKind::F64(max),
-                FloatMetadataValue::Binary {
-                    significand,
-                    exponent,
-                } => {
-                    let bound = DBig::from(IBig::from(significand) << exponent as usize);
+                FloatMetadataValue::Binary { significand, exp } => {
+                    let bound = DBig::from(IBig::from(significand) << exp as usize);
                     *float_val <= ArbitraryFloatKind::BigFloat(bound)
                 }
                 FloatMetadataValue::Inf => true,

@@ -149,3 +149,130 @@ fn namespace_symbols_use_module_semantic_tokens() {
             ]);
         });
 }
+
+#[test]
+fn semantic_token_lengths_use_utf16_units() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("unicode_semantic_lengths");
+            let text = "let value = \"é😀\"\n// é😀\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&uri, text).await.is_empty());
+            let Some(SemanticTokensResult::Tokens(tokens)) = session.semantic_tokens(&uri).await
+            else {
+                panic!("the document produces semantic tokens");
+            };
+            let mut line = 0;
+            let mut character = 0;
+            let mut actual = Vec::new();
+            for token in tokens.data {
+                if token.delta_line == 0 {
+                    character += token.delta_start;
+                } else {
+                    line += token.delta_line;
+                    character = token.delta_start;
+                }
+                if token.token_type == SemanticTokenType::String.as_u32()
+                    || token.token_type == SemanticTokenType::Comment.as_u32()
+                {
+                    actual.push((line, character, token.length, token.token_type));
+                }
+            }
+            assert_eq!(
+                actual,
+                vec![
+                    (0, 12, 5, SemanticTokenType::String.as_u32()),
+                    (1, 0, 6, SemanticTokenType::Comment.as_u32()),
+                ]
+            );
+        });
+}
+
+#[test]
+fn multiline_comment_tokens_are_split_for_clients_without_multiline_support() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("multiline_semantic_tokens");
+            let text = "/* first\n\nlast */\nlet value = 1\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&uri, text).await.is_empty());
+            let Some(SemanticTokensResult::Tokens(tokens)) = session.semantic_tokens(&uri).await
+            else {
+                panic!("the document produces semantic tokens");
+            };
+            let mut line = 0;
+            let mut character = 0;
+            let mut actual = Vec::new();
+            for token in tokens.data {
+                if token.delta_line == 0 {
+                    character += token.delta_start;
+                } else {
+                    line += token.delta_line;
+                    character = token.delta_start;
+                }
+                if token.token_type == SemanticTokenType::Comment.as_u32() {
+                    actual.push((line, character, token.length));
+                }
+            }
+            assert_eq!(
+                actual,
+                vec![(0, 0, 8), (2, 0, 7)],
+                "a client without multilineTokenSupport receives one token per nonempty line"
+            );
+        });
+}
+
+#[test]
+fn semantic_tokens_split_mixed_line_endings_and_count_utf16() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("mixed_ending_tokens");
+            let text = "/* é\r😀\r\nlast */\nlet value = 1\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&uri, text).await.is_empty());
+            let Some(SemanticTokensResult::Tokens(tokens)) = session.semantic_tokens(&uri).await
+            else {
+                panic!("the document produces semantic tokens");
+            };
+            let mut line = 0;
+            let mut character = 0;
+            let mut actual = Vec::new();
+            for token in tokens.data {
+                if token.delta_line == 0 {
+                    character += token.delta_start;
+                } else {
+                    line += token.delta_line;
+                    character = token.delta_start;
+                }
+                if token.token_type == SemanticTokenType::Comment.as_u32()
+                    || token.token_type == SemanticTokenType::Keyword.as_u32()
+                {
+                    actual.push((line, character, token.length, token.token_type));
+                }
+            }
+            assert_eq!(
+                actual,
+                vec![
+                    (0, 0, 4, SemanticTokenType::Comment.as_u32()),
+                    (1, 0, 2, SemanticTokenType::Comment.as_u32()),
+                    (2, 0, 7, SemanticTokenType::Comment.as_u32()),
+                    (3, 0, 3, SemanticTokenType::Keyword.as_u32()),
+                ]
+            );
+        });
+}

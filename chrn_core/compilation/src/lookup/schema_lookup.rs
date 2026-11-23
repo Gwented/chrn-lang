@@ -3,7 +3,6 @@ use chrn_utils::{
     id_types::{InternedIdUTF8, TypeId, ValueId, ValueInfoId},
 };
 use lang::types::{
-    BuiltinTypeMetadataKind, IntegerMetadata, IntegerMetadataValue,
     boundaries::TypeBoundaryFlags,
     builtins::{BuiltinType, BuiltinTypeKind},
 };
@@ -12,11 +11,11 @@ use crate::{
     constraints,
     script_compiler::ScriptCompiler,
     semantic::{
-        arbitraries::ArbitraryIntKind,
-        config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint},
+        config_schemas::{
+            self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint, OptionSchemaType,
+        },
         hir::hir_concepts::{Type, TypeInfo},
-        type_metadata::TypeMetadataKind,
-        values::{Value, ValueInfo},
+        type_metadata::{self},
     },
     walk_type_id_deferred,
 };
@@ -136,7 +135,7 @@ pub fn validate_opt(
                 }
                 // [2]
                 OptionSchemaConstraint::SameTypeAsConfig => {
-                    let ty_meta = get_type_metadata(&compiler.types, user_type_id);
+                    let ty_meta = type_metadata::get_type_metadata(&compiler.types, user_type_id);
                     //TODO: Will have maybe "can_be_type" (horrible name) as a method where types
                     //check if a value can be their type, which is derived from `TypeMetadata` which has the
                     //bit range and signedness.
@@ -153,8 +152,8 @@ pub fn validate_opt(
                         // let max = IntegerMetadataValue::Inf;
                         // let int_meta = IntegerMetadata::new(min, max);
                         let fits = constraints::can_be_type(&ty_meta, val);
-                        dbg!(fits);
-                        panic!("Dont");
+                        // dbg!(fits);
+                        // panic!("Dont");
                         // Type::can_hold_val(compiler, user_type_id, val);
                         // dbg!(val.kind().boundaries(), user_boundaries_opt);
 
@@ -198,30 +197,41 @@ pub fn validate_opt(
                         }
                     }
                 }
+                OptionSchemaConstraint::Type(opt_ty) => {
+                    // let required_boundaries = *required_boundaries;
+                    for (i, val_info_id) in opt_val_infos.iter().enumerate() {
+                        let val_info = &compiler.val_infos[*val_info_id];
+                        let val_id = val_info
+                            .const_val_id
+                            .expect("Must have been given a const array");
+                        let val_type_id = val_info.type_id;
+                        if !opt_ty.allows_ty(&compiler.types, val_type_id) {
+                            todo!("wronk")
+                        }
+
+                        // Since valid or not is not descriptive, we should probably have this
+                        // as spanned as the other non-assuming result types
+                        // let Some(current_boundaries) = val.kind().boundaries() else {
+                        //     return SchemaResult::NoBoundariesInValue {
+                        //         err_idx: i,
+                        //         required_boundaries,
+                        //     };
+                        // };
+                        //
+                        // if !current_boundaries.overlaps(required_boundaries) {
+                        //     return SchemaResult::BoundaryMismatch {
+                        //         err_idx: i,
+                        //         required_boundaries,
+                        //         err_boundaries: current_boundaries,
+                        //     };
+                        // }
+                    }
+                }
             }
 
             SchemaResult::Valid
         }
         // Nothing to actually check against value-wise since there are no boundaries
         None => SchemaResult::Valid,
-    }
-}
-
-//TEST: Not sure what `TypeMetadataKind` will turn into so this is extremely theoritcal
-// This is just to get through what is needed currently.
-fn get_type_metadata(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> TypeMetadataKind {
-    let type_id = Type::grind_type(types, type_id);
-    // let checked = walk_type_id_deferred!(types, type_id);
-    match &types[type_id].ty {
-        Type::BuiltinTypeInfo(info) => TypeMetadataKind::Builtin(info.ty.kind().type_metadata()),
-        Type::Func(func_def) => todo!(),
-        // Neither of these bottom be possible currently.
-        Type::Alias(alias_def) => todo!(),
-        Type::Enum(enum_def) => todo!(),
-        Type::Struct(struct_def) => todo!(),
-        Type::Boundaries(boundaries) => todo!(),
-        Type::Unknown => todo!(),
-        // Grind handles `TypeDef`
-        Type::TypeDef(_) | Type::Deferred(_) => unreachable!(),
     }
 }

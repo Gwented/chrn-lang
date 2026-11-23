@@ -4244,12 +4244,12 @@ impl<'res> TypeResolver<'res> {
                     let info = BuiltinTypeInfo::new(BuiltinType::List(inner_type_id));
                     let ty_info = TypeInfo::new(
                         Type::BuiltinTypeInfo(info),
-                        //WARN: This seems a little wrong
+                        //TODO: This seems a little wrong
                         self.compiler.intrinsic_registry.core_mod_id,
                     );
                     self.compiler.push_ty(ty_info)
                 } else {
-                    // WARN: May be a better way of handling
+                    // TODO: May be a better way of handling
                     if array.is_empty() {
                         let core_msg = "Empty array is inferred to have no type";
                         let builder = SourceDiagnostic::builder(

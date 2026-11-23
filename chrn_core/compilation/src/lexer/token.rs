@@ -121,6 +121,7 @@ pub enum Token {
     Semicolon,
     Colon,
     // This name NEEDS to be changed
+    // Maybe change to DefinedAs since that is it's mathematical purpose.
     Walrus,
     Comma,
     SlimArrow,

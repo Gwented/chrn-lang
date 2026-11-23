@@ -23,8 +23,6 @@ use crate::{
     walk_type_id_deferred,
 };
 //TODO: Typechecker helpers?
-
-//TODO: data structure typecheck
 pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: TypeId) -> bool {
     // What if we had a macro that looped like a for loop? In C?
     for _ in 0..chrn_utils::MAX_LOOPS {

@@ -1413,6 +1413,7 @@ async fn arrow_config_completion_matches_braces_for_struct_members() {
                 ("cases =".into(), Some(CompletionItemKind::PROPERTY)),
                 ("default_val =".into(), Some(CompletionItemKind::PROPERTY)),
                 ("idents =".into(), Some(CompletionItemKind::PROPERTY)),
+                ("serialize_as =".into(), Some(CompletionItemKind::PROPERTY)),
             ],
             "{name}: complete the inner member using its type and the member option schema"
         );
@@ -1458,6 +1459,7 @@ async fn scalar_arrow_completion_uses_member_options_and_stops_at_parent_close()
             ("cases =".into(), Some(CompletionItemKind::PROPERTY)),
             ("default_val =".into(), Some(CompletionItemKind::PROPERTY)),
             ("idents =".into(), Some(CompletionItemKind::PROPERTY)),
+            ("serialize_as =".into(), Some(CompletionItemKind::PROPERTY)),
         ]
     );
 
@@ -1591,5 +1593,57 @@ fn intrinsic_namespace_completion_preserves_existing_separators_without_insertin
                 assert_eq!(edit.new_text, insertion, "{path} at {cursor}");
                 assert_eq!(item.insert_text_format, None);
             }
+        });
+}
+
+#[test]
+fn completion_before_unicode_in_a_comment_is_safely_suppressed() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("unicode_comment_completion");
+            let text = "// é\nlet value = 1\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&uri, text).await.is_empty());
+            let result = session
+                .completion(&uri, position_of(text, "é", 0), None)
+                .await;
+            assert_eq!(result, Some(CompletionResponse::Array(Vec::new())));
+        });
+}
+
+#[test]
+fn declaration_snippets_stop_at_a_carriage_return() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("carriage_return_snippet");
+            let text = "le\rlet other = 1\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new_with_snippet_support(true).await;
+            session.open(&uri, text).await;
+            let position = tower_lsp::lsp_types::Position::new(0, 2);
+            let Some(CompletionResponse::Array(items)) =
+                session.completion(&uri, position, None).await
+            else {
+                panic!("the declaration prefix completes");
+            };
+            let item = items.iter().find(|item| item.label == "let").unwrap();
+            assert_eq!(item.insert_text_format, Some(InsertTextFormat::SNIPPET));
+            let Some(CompletionTextEdit::Edit(edit)) = &item.text_edit else {
+                panic!("the snippet replaces the declaration prefix");
+            };
+            assert_eq!(
+                edit.range,
+                Range::new(tower_lsp::lsp_types::Position::new(0, 0), position)
+            );
+            assert_eq!(edit.new_text, "let $1 = $0");
         });
 }

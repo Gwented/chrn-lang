@@ -157,7 +157,7 @@ fn append_does_not_read_out_of_bounds() {
     assert_eq!(receiver.extract_utf8_str(shared_text), "shared_é");
     assert_eq!(receiver.extract_utf8_str(receiver_only), "receiver_only");
     let binary =
-        InternedId::new(intern::INTERNER_PRELOAD_SIZE as u32 + 2).into_tagged::<MaybeUTF8Tag>();
+        InternedId::new(intern::INTERNER_PRELOAD_LEN as u32 + 2).into_tagged::<MaybeUTF8Tag>();
     assert_eq!(receiver.extract_bytes(binary), &[0xff, 0x00, 0x80]);
     assert_eq!(receiver.intern_bytes(&[0xff, 0x00, 0x80]), binary);
     let empty = receiver
@@ -233,7 +233,7 @@ fn append_merges_utf8_guarantees_without_demoting_or_duplicating_entries() {
         }
     }
     donor.intern_bytes(b"donor_only_raw");
-    let raw_only = InternedId::new(intern::INTERNER_PRELOAD_SIZE as u32 + cases.len() as u32)
+    let raw_only = InternedId::new(intern::INTERNER_PRELOAD_LEN as u32 + cases.len() as u32)
         .into_tagged::<MaybeUTF8Tag>();
 
     for round in 0..2 {
@@ -324,9 +324,9 @@ fn checked_access_handles_missing_ids_and_promoted_byte_first_text() {
     let get_utf8_str: fn(&Intern, InternedIdUTF8) -> Option<&str> = Intern::get_utf8_str;
     let mut interner = Intern::init();
     let missing =
-        InternedId::new(intern::INTERNER_PRELOAD_SIZE as u32).into_tagged::<MaybeUTF8Tag>();
+        InternedId::new(intern::INTERNER_PRELOAD_LEN as u32).into_tagged::<MaybeUTF8Tag>();
     let missing_text =
-        InternedId::new(intern::INTERNER_PRELOAD_SIZE as u32).into_tagged::<UTF8Tag>();
+        InternedId::new(intern::INTERNER_PRELOAD_LEN as u32).into_tagged::<UTF8Tag>();
     assert_eq!(interner.get_bytes(missing), None);
     assert_eq!(get_utf8_str(&interner, missing_text), None);
     assert_eq!(interner.get_interned_id_from_str("missing"), None);
@@ -434,8 +434,7 @@ fn builtin_type_intern_alignment() {
     );
     assert_eq!(
         "uptr",
-        interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
         "INTERNED_UPTR (38) should be 'uptr'"
     );
     assert_eq!(
@@ -553,8 +552,7 @@ fn builtin_type_kind_alignment() {
         "iptr"
     );
     assert_eq!(
-        interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
         "uptr"
     );
     assert_eq!(
@@ -612,7 +610,7 @@ fn interned_preload_size_matches() {
     }
     assert_eq!(
         interner.intern_str("first_user_string").inner().id as usize,
-        intern::INTERNER_PRELOAD_SIZE,
+        intern::INTERNER_PRELOAD_LEN,
         "first user string must follow every preloaded entry"
     );
 }

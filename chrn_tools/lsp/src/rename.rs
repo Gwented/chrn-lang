@@ -13,7 +13,7 @@ pub fn compute_rename(
     new_name: String,
     doc_cache: &DocumentCache,
 ) -> Option<WorkspaceEdit> {
-    let changes: HashMap<_, _> = find_occurrence_ranges(uri, position, doc_cache)?
+    let changes: HashMap<_, _> = find_occurrence_ranges(uri, position, doc_cache, true)?
         .into_iter()
         .filter_map(|(uri, ranges)| {
             let edits: Vec<_> = ranges

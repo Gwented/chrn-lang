@@ -26,27 +26,36 @@ use tower_lsp::lsp_types::Position;
 use tower_lsp::lsp_types::Range;
 use tower_lsp::lsp_types::TextDocumentContentChangeEvent;
 
-fn is_word_char(c: u8) -> bool {
-    let c = c as char;
+fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '#' || c == '@' || c == '<' || c == '>' || c == '-'
+}
+
+/// Split LSP lines while retaining complete LF, CRLF, or CR terminators.
+pub(crate) fn split_lines(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        if text.is_empty() {
+            return None;
+        }
+        let end = text.find(['\r', '\n']).map_or(text.len(), |index| {
+            index
+                + if text.as_bytes()[index..].starts_with(b"\r\n") {
+                    2
+                } else {
+                    1
+                }
+        });
+        let (line, remaining) = text.split_at(end);
+        text = remaining;
+        Some(line)
+    })
 }
 
 /// Extracts the word that contains position `idx` from `line`.
 ///
 /// Uses the extended word-character set (alphanumeric plus `_#@<>-`).
-/// `idx` is a **character** (byte) index into `line`; it is clamped to `line.len()`.
+/// `idx` is a byte index, limited to `line.len()` and rounded down to a UTF-8 boundary.
 pub fn extract_word_at(line: &str, idx: usize) -> String {
-    let idx = idx.min(line.len());
-    let bytes = line.as_bytes();
-    let mut start = idx;
-    while start > 0 && is_word_char(bytes[start - 1]) {
-        start -= 1;
-    }
-    let mut end = idx;
-    while end < bytes.len() && is_word_char(bytes[end]) {
-        end += 1;
-    }
-
+    let (start, end) = find_word_bounds(line, idx);
     line[start..end].to_string()
 }
 
@@ -96,20 +105,22 @@ pub fn apply_text_change(
 ///
 /// If `pos.line` is beyond the last line, `text.len()` is returned.
 /// If `pos.character` is beyond the end of the requested line, the byte offset
-/// of the end of that line (including the newline) is returned.
+/// of the end of that line (before the line terminator) is returned.
 pub fn position_to_offset(text: &str, pos: Position) -> usize {
     let mut offset = 0;
-    for (line, ln) in text.split_inclusive('\n').enumerate() {
+    for (line, ln) in split_lines(text).enumerate() {
         if line as u32 == pos.line {
+            let content = ln.strip_suffix('\n').unwrap_or(ln);
+            let content = content.strip_suffix('\r').unwrap_or(content);
             let mut current_utf16_idx = 0;
-            for (byte_idx, c) in ln.char_indices() {
+            for (byte_idx, c) in content.char_indices() {
                 if current_utf16_idx >= pos.character as usize {
                     return offset + byte_idx;
                 }
                 current_utf16_idx += c.len_utf16();
             }
             // If requested character past line end, return end of this line
-            return offset + ln.len();
+            return offset + content.len();
         }
         offset += ln.len();
     }
@@ -119,22 +130,26 @@ pub fn position_to_offset(text: &str, pos: Position) -> usize {
 }
 
 /// Find the byte bounds (start, end) of the word containing the given byte offset.
+/// Offsets past EOF or inside a character are rounded down to a valid boundary.
 pub fn find_word_bounds(text: &str, offset: usize) -> (usize, usize) {
-    let bytes = text.as_bytes();
-    let len = bytes.len();
-    if len == 0 {
-        return (0, 0);
+    let mut offset = offset.min(text.len());
+    while !text.is_char_boundary(offset) {
+        offset -= 1;
     }
-    let mut start = offset.min(len);
-    while start > 0 && is_word_char(bytes[start - 1]) {
-        start -= 1;
+    let mut start = offset;
+    while let Some(c) = text[..start].chars().next_back() {
+        if !is_word_char(c) {
+            break;
+        }
+        start -= c.len_utf8();
     }
-
-    let mut end = offset.min(len);
-    while end < len && is_word_char(bytes[end]) {
-        end += 1;
+    let mut end = offset;
+    for c in text[offset..].chars() {
+        if !is_word_char(c) {
+            break;
+        }
+        end += c.len_utf8();
     }
-
     (start, end)
 }
 
@@ -147,19 +162,20 @@ pub fn offset_to_position(text: &str, offset: usize) -> Position {
     let target = offset.min(text.len());
     let mut line = 0;
     let mut character = 0;
-    let mut current_offset = 0;
-
-    for c in text.chars() {
+    for (current_offset, c) in text.char_indices() {
         if current_offset >= target {
             break;
         }
-        if c == '\n' {
+        if c == '\r' && text.as_bytes().get(current_offset + 1) == Some(&b'\n') {
+            // The interior of CRLF has the same position as the line end.
+            continue;
+        }
+        if c == '\n' || c == '\r' {
             line += 1;
             character = 0;
         } else {
             character += c.len_utf16() as u32;
         }
-        current_offset += c.len_utf8();
     }
 
     Position { line, character }
@@ -199,8 +215,12 @@ impl<'a> PositionCursor<'a> {
             return offset_to_position(self.text, target);
         }
 
-        for c in self.text[self.offset..target].chars() {
-            if c == '\n' {
+        for (relative_offset, c) in self.text[self.offset..target].char_indices() {
+            let absolute_offset = self.offset + relative_offset;
+            if c == '\r' && self.text.as_bytes().get(absolute_offset + 1) == Some(&b'\n') {
+                continue;
+            }
+            if c == '\n' || c == '\r' {
                 self.line += 1;
                 self.character = 0;
             } else {
@@ -293,7 +313,9 @@ impl<'a> LineIndex<'a> {
         line_starts.extend(
             text.bytes()
                 .enumerate()
-                .filter(|&(_, b)| b == b'\n')
+                .filter(|&(i, b)| {
+                    b == b'\n' || (b == b'\r' && text.as_bytes().get(i + 1) != Some(&b'\n'))
+                })
                 .map(|(i, _)| i + 1),
         );
         LineIndex { text, line_starts }
@@ -309,7 +331,11 @@ impl<'a> LineIndex<'a> {
         }
 
         let line = self.line_starts.partition_point(|&start| start <= target) - 1;
-        let character = self.text[self.line_starts[line]..target]
+        // A target between CR and LF still denotes the preceding line's end.
+        let content = &self.text[self.line_starts[line]..target];
+        let character = content
+            .strip_suffix('\r')
+            .unwrap_or(content)
             .chars()
             .map(|c| c.len_utf16() as u32)
             .sum();

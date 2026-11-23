@@ -5,10 +5,6 @@ use chrn_utils::{
     intern,
 };
 
-use crate::types::{
-    BuiltinTypeMetadataKind, FloatMetadata, FloatMetadataValue, IntegerMetadata,
-    IntegerMetadataValue,
-};
 use crate::{
     chrn_classifier::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
@@ -85,7 +81,153 @@ impl BuiltinType {
         }
     }
 
-    pub fn kind(&self) -> BuiltinTypeKind {
+    // pub const fn type_metadata(&self) -> BuiltinTypeMetadataKind {
+    //     match self {
+    //         BuiltinType::I8 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::I64(i8::MIN as i64),
+    //                 IntegerMetadataValue::I64(i8::MAX as i64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::U8 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::U64(u8::MIN as u64),
+    //                 IntegerMetadataValue::U64(u8::MAX as u64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::I16 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::I64(i16::MIN as i64),
+    //                 IntegerMetadataValue::I64(i16::MAX as i64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::U16 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::U64(u16::MIN as u64),
+    //                 IntegerMetadataValue::U64(u16::MAX as u64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::I32 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::I64(i32::MIN as i64),
+    //                 IntegerMetadataValue::I64(i32::MAX as i64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::U32 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::U64(u32::MIN as u64),
+    //                 IntegerMetadataValue::U64(u32::MAX as u64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::I64 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::I64(i64::MIN),
+    //                 IntegerMetadataValue::I64(i64::MAX),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::U64 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::U64(u64::MIN),
+    //                 IntegerMetadataValue::U64(u64::MAX),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::I128 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::I128(i128::MIN),
+    //                 IntegerMetadataValue::I128(i128::MAX),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         // Would rather not hold "i128" plainly
+    //         BuiltinType::U128 => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::U128(u128::MIN),
+    //                 IntegerMetadataValue::U128(u128::MAX),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::IPtr => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::I64(isize::MIN as i64),
+    //                 IntegerMetadataValue::I64(isize::MAX as i64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::UPtr => {
+    //             let meta = IntegerMetadata::new(
+    //                 IntegerMetadataValue::U64(usize::MIN as u64),
+    //                 IntegerMetadataValue::U64(usize::MAX as u64),
+    //             );
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::F16 => {
+    //             let meta = FloatMetadata::new(
+    //                 FloatMetadataValue::F64(-65504.0),
+    //                 FloatMetadataValue::F64(65504.0),
+    //             );
+    //             BuiltinTypeMetadataKind::Float(meta)
+    //         }
+    //         BuiltinType::F32 => {
+    //             let meta = FloatMetadata::new(
+    //                 FloatMetadataValue::F64(f32::MIN as f64),
+    //                 FloatMetadataValue::F64(f32::MAX as f64),
+    //             );
+    //             BuiltinTypeMetadataKind::Float(meta)
+    //         }
+    //         BuiltinType::F64 => {
+    //             let meta = FloatMetadata::new(
+    //                 FloatMetadataValue::F64(f64::MIN),
+    //                 FloatMetadataValue::F64(f64::MAX),
+    //             );
+    //             BuiltinTypeMetadataKind::Float(meta)
+    //         }
+    //         //TODO:
+    //         BuiltinType::F128 => {
+    //             let significand = (1_i128 << 113) - 1;
+    //             let meta = FloatMetadata::new(
+    //                 FloatMetadataValue::Binary {
+    //                     significand: -significand,
+    //                     exponent: 16271,
+    //                 },
+    //                 FloatMetadataValue::Binary {
+    //                     significand,
+    //                     exponent: 16271,
+    //                 },
+    //             );
+    //             BuiltinTypeMetadataKind::Float(meta)
+    //         }
+    //         BuiltinType::BigInt => {
+    //             let meta =
+    //                 IntegerMetadata::new(IntegerMetadataValue::Inf, IntegerMetadataValue::Inf);
+    //             BuiltinTypeMetadataKind::Integer(meta)
+    //         }
+    //         BuiltinType::BigFloat => {
+    //             let meta = FloatMetadata::new(FloatMetadataValue::Inf, FloatMetadataValue::Inf);
+    //             BuiltinTypeMetadataKind::Float(meta)
+    //         }
+    //         BuiltinType::Str => BuiltinTypeMetadataKind::Str,
+    //         BuiltinType::Char => BuiltinTypeMetadataKind::Char,
+    //         BuiltinType::Nil => BuiltinTypeMetadataKind::Nil,
+    //         BuiltinType::Bool => BuiltinTypeMetadataKind::Bool,
+    //         BuiltinType::Runtime => BuiltinTypeMetadataKind::Runtime,
+    //         //TODO:
+    //         BuiltinType::List(type_id) => todo!(),
+    //         BuiltinType::Set(type_id) => BuiltinTypeMetadataKind::Set,
+    //         BuiltinType::Map(k, v) => BuiltinTypeMetadataKind::Map,
+    //         BuiltinType::Tuple(type_ids) => BuiltinTypeMetadataKind::Tuple,
+    //     }
+    // }
+
+    /// Returns corresponding `BuiltinTypeKind`
+    pub const fn kind(&self) -> BuiltinTypeKind {
         match self {
             BuiltinType::I8 => BuiltinTypeKind::I8,
             BuiltinType::U8 => BuiltinTypeKind::U8,
@@ -303,11 +445,11 @@ impl BuiltinTypeKind {
                 let meta = FloatMetadata::new(
                     FloatMetadataValue::Binary {
                         significand: -significand,
-                        exponent: 16271,
+                        exp: 16271,
                     },
                     FloatMetadataValue::Binary {
                         significand,
-                        exponent: 16271,
+                        exp: 16271,
                     },
                 );
                 BuiltinTypeMetadataKind::Float(meta)
@@ -325,6 +467,7 @@ impl BuiltinTypeKind {
             BuiltinTypeKind::Char => BuiltinTypeMetadataKind::Char,
             BuiltinTypeKind::Nil => BuiltinTypeMetadataKind::Nil,
             BuiltinTypeKind::Bool => BuiltinTypeMetadataKind::Bool,
+            //TODO: Who?
             BuiltinTypeKind::List => BuiltinTypeMetadataKind::List,
             BuiltinTypeKind::Set => BuiltinTypeMetadataKind::Set,
             BuiltinTypeKind::Map => BuiltinTypeMetadataKind::Map,
@@ -713,4 +856,84 @@ enum DataStructureKind {
     Map,
     Set,
     Tuple,
+}
+
+#[derive(Debug)]
+pub enum BuiltinTypeMetadataKind {
+    Integer(IntegerMetadata),
+    Float(FloatMetadata),
+    // May do more with these
+    Str,
+    Char,
+    Bool,
+    Nil,
+    List,
+    Set,
+    Map,
+    Tuple,
+    Runtime,
+    //TODO: not sure yet
+    // Func(SymbolId),
+    // Tuple(Vec<ValueInfoId>),
+    // List(Vec<ValueInfoId>),
+    // Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntegerMetadataValue {
+    I64(i64),
+    U64(u64),
+    I128(i128),
+    U128(u128),
+    Inf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FloatMetadataValue {
+    F64(f64),
+    // What if we instead used just an internal F128?
+    // sign, exp, fract, exponent bias
+    /// Exact value significand * 2^exp
+    Binary {
+        significand: i128,
+        exp: u32,
+    },
+    Inf,
+}
+
+//NOTE: May re-use `IntegerRangeKind`
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IntegerMetadata {
+    pub min: IntegerMetadataValue,
+    pub max: IntegerMetadataValue,
+}
+
+impl IntegerMetadata {
+    pub const fn new(min: IntegerMetadataValue, max: IntegerMetadataValue) -> Self {
+        Self { min, max }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FloatMetadata {
+    pub min: FloatMetadataValue,
+    pub max: FloatMetadataValue,
+}
+
+impl FloatMetadata {
+    pub const fn new(min: FloatMetadataValue, max: FloatMetadataValue) -> Self {
+        Self { min, max }
+    }
+}
+
+impl From<IntegerMetadata> for BuiltinTypeMetadataKind {
+    fn from(v: IntegerMetadata) -> Self {
+        BuiltinTypeMetadataKind::Integer(v)
+    }
+}
+
+impl From<FloatMetadata> for BuiltinTypeMetadataKind {
+    fn from(v: FloatMetadata) -> Self {
+        BuiltinTypeMetadataKind::Float(v)
+    }
 }

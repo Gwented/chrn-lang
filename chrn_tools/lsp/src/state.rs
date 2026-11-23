@@ -1141,9 +1141,9 @@ impl DocumentState {
     }
 
     /// Finds all symbol-map entries across every cached document that share the same
-    /// definition key `(def_path, def_span, def_owner_sym_id)`.  Used by references
-    /// and rename to implement cross-module search without duplicating the iteration
-    /// logic.
+    /// definition key `(def_path, def_span)`. Owner IDs are graph-local and
+    /// distinguish only members from top-level symbols here. References and rename
+    /// share this cross-module search.
     ///
     /// Returns `(state_uri, text_arc, span_start, span_end, script_start)` tuples
     /// so callers can convert byte offsets to LSP positions without re‑acquiring
@@ -1175,7 +1175,7 @@ impl DocumentState {
                 // `definition_site` walks arenas and, for members, the owning AST
                 // node.  The owner check reads the entity's own fields, so it
                 // rejects whole categories of entry before any of that runs.
-                if !entity_may_define(ent, def_span, def_owner_sym_id) {
+                if !entity_may_define(ent, def_owner_sym_id) {
                     continue;
                 }
                 // `definition_site` borrows the path out of the source manager, so this
@@ -1186,7 +1186,7 @@ impl DocumentState {
                 if let Some((other_path, other_span, other_owner)) = state.definition_site(ent)
                     && other_span.start == def_span.start
                     && other_span.end == def_span.end
-                    && other_owner == def_owner_sym_id
+                    && other_owner.is_some() == def_owner_sym_id.is_some()
                     && other_path == def_path
                 {
                     results.push((
@@ -1302,30 +1302,21 @@ fn module_inputs<'a>(
         .collect()
 }
 
-/// Whether `entity` could possibly resolve to the definition keyed by `def_span` and
-/// `def_owner_sym_id`, judged from the entity's own fields alone.
+/// Whether `entity` could resolve to a non-local definition with the same owner category.
 ///
-/// A prefilter for [`DocumentState::find_matching_entities`]: the owning symbol that
-/// [`DocumentState::definition_site`] reports is fixed per entity kind, so a mismatch
-/// here rules the entry out without touching the compiler arenas.  Returning `true` is
+/// A prefilter for [`DocumentState::find_matching_entities`]: owner presence is fixed
+/// per entity kind, so a mismatch rules the entry out without touching the compiler
+/// arenas. Returning `true` is
 /// not a match — the full `definition_site` comparison still decides.
-fn entity_may_define(
-    entity: &SemanticEntity,
-    def_span: SourceSpan,
-    def_owner_sym_id: Option<SymbolId>,
-) -> bool {
+fn entity_may_define(entity: &SemanticEntity, def_owner_sym_id: Option<SymbolId>) -> bool {
     match entity {
         // These report no owning symbol, so they can only key a definition that has none.
         SemanticEntity::Symbol(_)
         | SemanticEntity::Module(_)
         | SemanticEntity::ConfigMember { .. } => def_owner_sym_id.is_none(),
-        SemanticEntity::Field { owner_sym_id, .. }
-        | SemanticEntity::Variant { owner_sym_id, .. } => def_owner_sym_id == Some(*owner_sym_id),
-        SemanticEntity::Local {
-            decl_span,
-            owner_sym_id,
-            ..
-        } => *decl_span == def_span && *owner_sym_id == def_owner_sym_id,
+        SemanticEntity::Field { .. } | SemanticEntity::Variant { .. } => def_owner_sym_id.is_some(),
+        // Locals are searched in their current document with graph-local owner IDs.
+        SemanticEntity::Local { .. } => false,
         // Schema-defined names have no definition site at all.
         SemanticEntity::ConfigOption { .. } => false,
     }
@@ -1701,17 +1692,23 @@ impl DocumentCache {
         should_invalidate
     }
 
-    /// Invalidate a document and all transitive dependents (BFS).
-    pub fn invalidate(&self, uri: &str) {
+    /// Invalidate a document and all transitive dependents (BFS), returning their URIs.
+    pub fn invalidate(&self, uri: &str) -> Vec<String> {
         let mut cache = self.inner.write();
-        Self::invalidate_inner(&mut cache, uri);
+        Self::invalidate_inner(&mut cache, uri)
     }
 
-    fn invalidate_inner(cache: &mut CacheInner, uri: &str) {
+    fn invalidate_inner(cache: &mut CacheInner, uri: &str) -> Vec<String> {
         let mut worklist = VecDeque::new();
         worklist.push_back(uri.to_string());
+        let mut seen = HashSet::new();
+        let mut affected = Vec::new();
 
         while let Some(current) = worklist.pop_front() {
+            if !seen.insert(current.clone()) {
+                continue;
+            }
+            affected.push(current.clone());
             cache.docs.remove(&current);
 
             if let Some(deps) = cache.dependents.get(&current) {
@@ -1738,6 +1735,7 @@ impl DocumentCache {
                 }
             }
         }
+        affected
     }
 
     #[cfg(test)]

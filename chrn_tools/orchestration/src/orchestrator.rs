@@ -169,7 +169,7 @@ pub fn run_all(
         &compiler_store.asts,
     );
 
-    // if reporter.diag_summary().err_count() > 0 {
+    // if reporter.diag_summary().has_err() {
     //     return Err(ScriptError::Semantic);
     // }
 

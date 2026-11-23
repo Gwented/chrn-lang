@@ -69,10 +69,10 @@ fn builtin_directives_are_preloaded_and_recognized_by_their_family() {
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("directive '{name}' is not preloaded"));
         assert!(
-            (id.inner().id as usize) < intern::INTERNER_PRELOAD_SIZE,
+            (id.inner().id as usize) < intern::INTERNER_PRELOAD_LEN,
             "directive '{name}' has interned ID {} outside preload size {}",
             id.inner().id,
-            intern::INTERNER_PRELOAD_SIZE,
+            intern::INTERNER_PRELOAD_LEN,
         );
 
         let inline = DirectiveUnparameterized::try_from_interned_str(id);

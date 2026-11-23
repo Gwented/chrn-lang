@@ -15,8 +15,11 @@ use compilation::{
 };
 use std::sync::Arc;
 use tower_lsp::lsp_types::{
-    DocumentHighlight, DocumentHighlightKind, GotoDefinitionResponse, OneOf, Position, Range,
+    DocumentHighlight, DocumentHighlightKind, GotoDefinitionResponse, Location, OneOf, Position,
+    Range, ReferenceContext, ReferenceParams, TextDocumentIdentifier, TextDocumentPositionParams,
 };
+
+use tower_lsp::LanguageServer;
 
 fn expected_highlights(text: &str, name: &str, occurrences: &[usize]) -> Vec<DocumentHighlight> {
     occurrences
@@ -1251,5 +1254,96 @@ fn qualified_core_paths_map_each_segment_to_its_namespace_symbol() {
                 .await
                 .expect("qualified function reference hovers");
             assert!(hover_text(&hover).contains("Range"), "{}", hover_text(&hover));
+        });
+}
+
+#[test]
+fn references_respect_excluding_the_declaration() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("references_without_declaration");
+            let text = "let value = 1\nlet first = value\nlet second = value\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&uri, text).await.is_empty());
+            let mut refs = session
+                .backend()
+                .references(ReferenceParams {
+                    text_document_position: TextDocumentPositionParams {
+                        text_document: TextDocumentIdentifier::new(uri.clone()),
+                        position: position_of(text, "value", 1),
+                    },
+                    context: ReferenceContext {
+                        include_declaration: false,
+                    },
+                    work_done_progress_params: Default::default(),
+                    partial_result_params: Default::default(),
+                })
+                .await
+                .unwrap()
+                .unwrap();
+            refs.sort_by_key(|location| location.range.start);
+            let expected: Vec<_> = [1, 2]
+                .into_iter()
+                .map(|occurrence| {
+                    let start = position_of(text, "value", occurrence);
+                    Location::new(
+                        uri.clone(),
+                        Range::new(start, Position::new(start.line, start.character + 5)),
+                    )
+                })
+                .collect();
+            assert_eq!(refs, expected, "includeDeclaration=false returns only uses");
+        });
+}
+
+#[test]
+fn imported_variant_references_include_the_unopened_declaration() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("imported_variant_references");
+            let dependency = "nest->\nexport enum Color { Red, Blue }\n";
+            let dependency_uri = workspace.write("dep.chrn", dependency);
+            let text = format!(
+                "import \"{}\" as deps\nlet padding = 0\nvar->\nvalue: deps::Color\ncomplex->\nfor value {{ Red {{}} }}\n",
+                dependency_uri.to_file_path().unwrap().display()
+            );
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            let diagnostics = session.open(&uri, &text).await;
+            assert!(diagnostics.is_empty(), "{diagnostics:?}");
+            {
+                let state = session.backend().doc_cache.get(uri.as_str()).unwrap();
+                let state = state.read();
+                assert!(matches!(
+                    state.get_entity_at_offset(text.find("Red").unwrap()),
+                    Some(SemanticEntity::Variant { .. })
+                ));
+            }
+            let mut refs = session
+                .references(&uri, position_of(&text, "Red", 0))
+                .await
+                .unwrap();
+            refs.sort_by_key(|location| location.uri.to_string());
+            let mut expected: Vec<_> = [(&dependency_uri, dependency), (&uri, text.as_str())]
+                .into_iter()
+                .map(|(uri, text)| {
+                    let start = position_of(text, "Red", 0);
+                    Location::new(
+                        uri.clone(),
+                        Range::new(start, Position::new(start.line, start.character + 3)),
+                    )
+                })
+                .collect();
+            expected.sort_by_key(|location| location.uri.to_string());
+            assert_eq!(refs, expected, "variant identity survives independent compiler graphs");
         });
 }

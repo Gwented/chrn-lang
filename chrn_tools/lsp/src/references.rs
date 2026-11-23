@@ -11,7 +11,7 @@
 //!   current file, keying on the declaration span and owning symbol ID.
 //! * **All other symbols** (types, variables, module members) are searched across
 //!   every document currently held in the [`DocumentCache`](crate::state::DocumentCache),
-//!   matching by `(definition_path, definition_span, owning_symbol_id)`.
+//!   matching by `(definition_path, definition_span)`.
 //!
 //! After collecting all candidate [`Location`] values, overlapping/redundant ranges
 //! within each file are removed with [`crate::text::deduplicate_range_indices`].
@@ -104,6 +104,7 @@ pub(crate) fn find_occurrence_ranges(
     uri: &Url,
     position: Position,
     doc_cache: &DocumentCache,
+    include_declaration: bool,
 ) -> Option<Vec<(Url, Vec<Range>)>> {
     let uri_str = uri.to_string();
     let state_arc = doc_cache.get(&uri_str)?;
@@ -132,7 +133,21 @@ pub(crate) fn find_occurrence_ranges(
         let def_path = def_path.to_path_buf();
         let is_local = matches!(entity, SemanticEntity::Local { .. });
         let local_ranges = if is_local {
-            collect_local_occurrences(&state, def_span, def_owner_sym_id)
+            let mut ranges = collect_local_occurrences(&state, def_span, def_owner_sym_id);
+            if !include_declaration {
+                let lines = LineIndex::new(&state.text);
+                let declaration = Range::new(
+                    lines.position(crate::text::rel_to_abs_offset(
+                        def_span.start,
+                        state.script_start,
+                    ) as usize),
+                    lines.position(
+                        crate::text::rel_to_abs_offset(def_span.end, state.script_start) as usize,
+                    ),
+                );
+                ranges.retain(|range| *range != declaration);
+            }
+            ranges
         } else {
             Vec::new()
         };
@@ -142,8 +157,18 @@ pub(crate) fn find_occurrence_ranges(
     let ranges = if is_local {
         vec![(uri.clone(), local_ranges)]
     } else {
-        let entities =
+        let mut entities =
             DocumentState::find_matching_entities(doc_cache, &def_path, def_span, def_owner_sym_id);
+        if !include_declaration {
+            let definition_uri = Url::from_file_path(&def_path).ok();
+            entities.retain(|(state_uri, _, start, end, _)| {
+                !(definition_uri
+                    .as_ref()
+                    .is_some_and(|uri| uri.as_str() == state_uri)
+                    && *start == def_span.start
+                    && *end == def_span.end)
+            });
+        }
         crate::text::occurrences_to_ranges(entities)
             .into_iter()
             .filter_map(|(state_uri, ranges)| Url::parse(&state_uri).ok().map(|uri| (uri, ranges)))
@@ -158,8 +183,9 @@ pub fn compute_references(
     uri: &Url,
     position: Position,
     doc_cache: &DocumentCache,
+    include_declaration: bool,
 ) -> Option<Vec<Location>> {
-    let locations: Vec<_> = find_occurrence_ranges(uri, position, doc_cache)?
+    let locations: Vec<_> = find_occurrence_ranges(uri, position, doc_cache, include_declaration)?
         .into_iter()
         .flat_map(|(uri, ranges)| {
             ranges.into_iter().map(move |range| Location {

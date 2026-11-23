@@ -416,6 +416,59 @@ impl Backend {
         next
     }
 
+    /// Reanalyze every affected open document with a fresh tracked generation.
+    fn invalidate_and_schedule(&self, uri: &str, delay: Duration) {
+        let affected = self.doc_cache.invalidate(uri);
+        let documents: Vec<_> = {
+            let docs = self.docs.read();
+            affected
+                .into_iter()
+                .filter_map(|uri| {
+                    let text = Arc::clone(docs.get(&uri)?);
+                    Some((uri, text))
+                })
+                .collect()
+        };
+        for (uri, text) in documents {
+            // Serialize task installation with text replacement and close. A stale
+            // dependent scheduling pass must not resurrect a closed document.
+            let docs = self.docs.read();
+            if !docs
+                .get(&uri)
+                .is_some_and(|current| Arc::ptr_eq(current, &text) || **current == *text)
+            {
+                continue;
+            }
+            let Ok(document_uri) = Url::parse(&uri) else {
+                continue;
+            };
+            let version = self.bump_version(&uri);
+            let backend = self.clone();
+            let mut tasks = self.pending_tasks.write();
+            if let Some(previous) = tasks.remove(&uri) {
+                previous.abort();
+            }
+            let handle = tokio::spawn(async move {
+                if !delay.is_zero() {
+                    sleep(delay).await;
+                }
+                analyze_and_publish_task(
+                    backend.client,
+                    document_uri,
+                    text,
+                    backend.diags_cache,
+                    backend.doc_cache,
+                    backend.pending_versions,
+                    backend.docs,
+                    backend.analysis_slots,
+                    version,
+                )
+                .await;
+            });
+            tasks.insert(uri, handle);
+        }
+    }
+
     /// Applies LSP content changes to a document, updating the docs map.
     /// Returns the new `Arc<String>` on success, or shows an error message
     /// and returns `None` on failure.
@@ -1446,6 +1499,27 @@ struct DeltaTokens {
 }
 
 impl DeltaTokens {
+    /// Emit nonempty single-line tokens in the negotiated UTF-16 position units.
+    fn push_span(
+        &mut self,
+        text: &str,
+        start: usize,
+        end: usize,
+        cursor: &mut crate::text::PositionCursor<'_>,
+        token_type: u32,
+    ) {
+        let mut offset = start;
+        for line in crate::text::split_lines(&text[start..end]) {
+            let content = line.strip_suffix('\n').unwrap_or(line);
+            let content = content.strip_suffix('\r').unwrap_or(content);
+            if !content.is_empty() {
+                let position = cursor.position_at(offset);
+                self.push(position, content.encode_utf16().count() as u32, token_type);
+            }
+            offset += line.len();
+        }
+    }
+
     /// Appends a token at `start_pos`, delta-encoded against the previous one.
     ///
     /// `start_pos` must not precede the previously pushed token.
@@ -1638,104 +1712,41 @@ impl LanguageServer for Backend {
     }
 
     async fn did_open(&self, params: tower_lsp::lsp_types::DidOpenTextDocumentParams) {
-        let uri_str = params.text_document.uri.to_string();
-        let text = Arc::new(params.text_document.text);
-        self.docs.write().insert(uri_str.clone(), Arc::clone(&text));
-
-        let version = self.bump_version(&uri_str);
-        let pending_versions = self.pending_versions.clone();
-
-        let client = self.client.clone();
-        let dc = self.diags_cache.clone();
-        let doc_cache = self.doc_cache.clone();
-        let open_docs = Arc::clone(&self.docs);
-        let analysis_slots = Arc::clone(&self.analysis_slots);
-        if let Some(previous) = self.pending_tasks.write().remove(&uri_str) {
-            previous.abort();
-        }
-        self.doc_cache.invalidate(&uri_str);
-        let handle = tokio::spawn(async move {
-            analyze_and_publish_task(
-                client,
-                params.text_document.uri,
-                text,
-                dc,
-                doc_cache,
-                pending_versions,
-                open_docs,
-                analysis_slots,
-                version,
-            )
-            .await
-        });
-        self.pending_tasks.write().insert(uri_str, handle);
+        let uri = params.text_document.uri.to_string();
+        self.docs
+            .write()
+            .insert(uri.clone(), Arc::new(params.text_document.text));
+        self.invalidate_and_schedule(&uri, Duration::ZERO);
     }
 
     async fn did_save(&self, params: tower_lsp::lsp_types::DidSaveTextDocumentParams) {
-        let uri_str = params.text_document.uri.to_string();
-
-        let text: Arc<String> = if let Some(t) = params.text {
-            let text = Arc::new(t);
-            self.docs.write().insert(uri_str.clone(), Arc::clone(&text));
-            text
-        } else if let Some(t) = self.docs.read().get(&uri_str).map(Arc::clone) {
-            t
-        } else {
+        let uri = params.text_document.uri.to_string();
+        if let Some(text) = params.text {
+            self.docs.write().insert(uri.clone(), Arc::new(text));
+        } else if !self.docs.read().contains_key(&uri) {
             return;
-        };
-
-        let version = self.bump_version(&uri_str);
-        let pending_versions = self.pending_versions.clone();
-
-        let client = self.client.clone();
-        let dc = self.diags_cache.clone();
-        let doc_cache = self.doc_cache.clone();
-        let open_docs = Arc::clone(&self.docs);
-        let analysis_slots = Arc::clone(&self.analysis_slots);
-
-        if let Some(handle) = self.pending_tasks.write().remove(&uri_str) {
-            handle.abort();
         }
-
-        self.doc_cache.invalidate(&uri_str);
-        let handle = tokio::spawn(async move {
-            analyze_and_publish_task(
-                client,
-                params.text_document.uri,
-                text,
-                dc,
-                doc_cache,
-                pending_versions,
-                open_docs,
-                analysis_slots,
-                version,
-            )
-            .await
-        });
-        self.pending_tasks.write().insert(uri_str, handle);
+        self.invalidate_and_schedule(&uri, Duration::ZERO);
     }
 
     async fn did_close(&self, params: tower_lsp::lsp_types::DidCloseTextDocumentParams) {
-        // Remove the document on close to free memory and avoid stale state
         let uri = params.text_document.uri.to_string();
-        self.docs.write().remove(&uri);
-        // Remove the current generation so every surviving task becomes stale.
-        self.pending_versions.write().remove(&uri);
-        // remove cached diagnostics for this doc
-        self.diags_cache.write().remove(&uri);
-        // Abort and remove any pending analysis task for this document.
-        if let Some(handle) = self.pending_tasks.write().remove(&uri) {
-            handle.abort();
+        {
+            let mut docs = self.docs.write();
+            docs.remove(&uri);
+            // Keep removal serialized with task installation for open documents.
+            self.pending_versions.write().remove(&uri);
+            self.diags_cache.write().remove(&uri);
+            if let Some(handle) = self.pending_tasks.write().remove(&uri) {
+                handle.abort();
+            }
         }
-        // invalidate document state cache
-        self.doc_cache.invalidate(&uri);
+        self.invalidate_and_schedule(&uri, Duration::ZERO);
     }
 
     async fn did_change(&self, params: tower_lsp::lsp_types::DidChangeTextDocumentParams) {
-        let uri_str = params.text_document.uri.to_string();
-
-        // Apply all content changes in order. If a change has no range, it is a full text replace.
-        let Some(updated_arc) = self.apply_content_changes(&params, &uri_str) else {
+        let uri = params.text_document.uri.to_string();
+        if self.apply_content_changes(&params, &uri).is_none() {
             _ = self
                 .client
                 .show_message(
@@ -1744,50 +1755,8 @@ impl LanguageServer for Backend {
                 )
                 .await;
             return;
-        };
-
-        const DEBOUNCE_MS: u64 = 150;
-
-        let my_version = self.bump_version(&uri_str);
-        self.doc_cache.invalidate(&uri_str);
-
-        let client = self.client.clone();
-        let pv = self.pending_versions.clone();
-        let dc = self.diags_cache.clone();
-        let analysis_slots = Arc::clone(&self.analysis_slots);
-
-        if let Some(prev) = self.pending_tasks.write().remove(&uri_str) {
-            prev.abort();
         }
-
-        let inner_uri_str = uri_str.clone();
-        let doc_cache = self.doc_cache.clone();
-        let open_docs = Arc::clone(&self.docs);
-        let handle = tokio::spawn(async move {
-            sleep(Duration::from_millis(DEBOUNCE_MS)).await;
-
-            let still_current = {
-                let vers = pv.read();
-                matches!(vers.get(&inner_uri_str), Some(&v) if v == my_version)
-            };
-
-            if still_current {
-                analyze_and_publish_task(
-                    client,
-                    params.text_document.uri,
-                    updated_arc,
-                    dc,
-                    doc_cache,
-                    pv,
-                    open_docs,
-                    analysis_slots,
-                    my_version,
-                )
-                .await;
-            }
-        });
-
-        self.pending_tasks.write().insert(uri_str, handle);
+        self.invalidate_and_schedule(&uri, Duration::from_millis(150));
     }
 
     async fn hover(
@@ -1846,7 +1815,12 @@ impl LanguageServer for Backend {
 
         self.preload_definition_file(&state_arc, &uri, pos).await;
 
-        let refs = crate::references::compute_references(&uri, pos, &self.doc_cache);
+        let refs = crate::references::compute_references(
+            &uri,
+            pos,
+            &self.doc_cache,
+            params.context.include_declaration,
+        );
         Ok(refs)
     }
 
@@ -1936,17 +1910,20 @@ impl LanguageServer for Backend {
                 }
                 let abs_start =
                     crate::text::rel_to_abs_offset(triv.span.start, script_start) as usize;
-                let start_pos = cursor.position_at(abs_start);
-                let length = triv.span.end.saturating_sub(triv.span.start);
-
-                out.push(start_pos, length, SemanticTokenType::Comment.as_u32());
+                let abs_end = crate::text::rel_to_abs_offset(triv.span.end, script_start) as usize;
+                out.push_span(
+                    &state.text,
+                    abs_start,
+                    abs_end,
+                    &mut cursor,
+                    SemanticTokenType::Comment.as_u32(),
+                );
             } else if tok_idx < toks_vec.len() {
                 let st = &toks_vec[tok_idx];
                 tok_idx += 1;
                 let span = st.span;
                 let abs_start = crate::text::rel_to_abs_offset(span.start, script_start) as usize;
-                let start_pos = cursor.position_at(abs_start);
-                let length = span.end.saturating_sub(span.start);
+                let abs_end = crate::text::rel_to_abs_offset(span.end, script_start) as usize;
 
                 let token_type: u32 = match st.tok {
                     ScriptToken::Def | ScriptToken::End => SemanticTokenType::Macro.as_u32(),
@@ -2009,7 +1986,7 @@ impl LanguageServer for Backend {
                     _ => continue,
                 };
 
-                out.push(start_pos, length, token_type);
+                out.push_span(&state.text, abs_start, abs_end, &mut cursor, token_type);
             } else {
                 break;
             }
@@ -2504,7 +2481,7 @@ impl LanguageServer for Backend {
         // Preserve existing declaration contents when completing their keyword.
         let declaration_snippet = snippet_support
             && state.text[end_b..]
-                .split('\n')
+                .split(['\r', '\n'])
                 .next()
                 .is_none_or(|rest| rest.trim().is_empty());
         for (label, kind) in SUGGESTIONS {

@@ -1,10 +1,12 @@
 use crate::state::{DocumentCache, DocumentState};
 use crate::tests::session::{Session, TempWorkspace, position_of};
+use chrn_utils::id_types::ModuleId;
 use chrn_utils::intern::Intern;
+use compilation::module::module_concepts::ImportKind;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::task::AbortHandle;
-use tower_lsp::lsp_types::{Position, Range};
+use tower_lsp::lsp_types::{DiagnosticSeverity, Position, Range};
 
 fn detached_state(text: Arc<String>, version: u64) -> DocumentState {
     DocumentState::new(
@@ -580,4 +582,163 @@ async fn test_hover_times_out_on_state_lock_contention_and_server_recovers() {
         recovered_hover.is_some(),
         "hover succeeds after the lock is released"
     );
+}
+
+#[test]
+fn changing_an_import_republishes_open_dependents() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("dependency_republication");
+            let old_dependency = "export let OTHER = 1\n";
+            let new_dependency = "export let ITEM = 1\n";
+            let dependency_uri = workspace.write("dep.chrn", old_dependency);
+            let text = format!(
+                "import \"{}\" as dep\nlet value = dep::ITEM\n",
+                dependency_uri.to_file_path().unwrap().display()
+            );
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(
+                session
+                    .open(&dependency_uri, old_dependency)
+                    .await
+                    .is_empty()
+            );
+            let diagnostics = session.open(&uri, &text).await;
+            assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+            assert_eq!(diagnostics[0].source.as_deref(), Some("chrn-type"));
+            let start = position_of(&text, "ITEM", 0);
+            assert_eq!(
+                diagnostics[0].range,
+                Range::new(start, Position::new(start.line, start.character + 4))
+            );
+            assert!(
+                diagnostics[0].message.contains("`ITEM` not found"),
+                "{diagnostics:?}"
+            );
+            session.change_full(&dependency_uri, new_dependency).await;
+            assert_eq!(
+                session.diagnostics(&uri),
+                [],
+                "fixing an imported export clears its open importer's diagnostics"
+            );
+        });
+}
+
+#[test]
+fn failed_imports_remain_in_the_dependency_graph() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("failed_import_dependency");
+            let dependency_uri = workspace.uri("dep.chrn");
+            // Canonicalization must succeed before the module loader sees an import.
+            // A directory gives a deterministic read failure without permission races.
+            std::fs::create_dir_all(dependency_uri.to_file_path().unwrap()).unwrap();
+            let text = format!(
+                "import \"{}\" as dep\n",
+                dependency_uri.to_file_path().unwrap().display()
+            );
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            let diagnostics = session.open(&uri, &text).await;
+            assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+            assert_eq!(diagnostics[0].source.as_deref(), Some("chrn-config"));
+            assert_eq!(diagnostics[0].severity, Some(DiagnosticSeverity::ERROR));
+            {
+                let state = session.backend().doc_cache.get(uri.as_str()).unwrap();
+                let state = state.read();
+                let compiler = state.compiler.as_ref().unwrap();
+                assert!(matches!(
+                    compiler.mods[ModuleId::new(0)].imports[0].kind,
+                    ImportKind::ErrorSource(_)
+                ));
+            }
+            session
+                .backend()
+                .doc_cache
+                .invalidate(dependency_uri.as_str());
+            assert!(
+                session.backend().doc_cache.get(uri.as_str()).is_none(),
+                "a later repair of a failed import must invalidate its importer"
+            );
+        });
+}
+
+#[test]
+fn oversized_edit_columns_preserve_line_terminators() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("oversized_edit_columns");
+            let mut session = Session::new().await;
+            for (path, newline) in [("lf.chrn", "\n"), ("crlf.chrn", "\r\n")] {
+                let text = format!("let first = 1{newline}let second = 2{newline}");
+                let expected = format!("let first = 3{newline}let second = 2{newline}");
+                let uri = workspace.uri(path);
+                assert!(session.open(&uri, &text).await.is_empty());
+                session
+                    .change_range(
+                        &uri,
+                        Range::new(Position::new(0, 0), Position::new(0, u32::MAX)),
+                        "let first = 3",
+                    )
+                    .await;
+                assert_eq!(
+                    session
+                        .backend()
+                        .docs
+                        .read()
+                        .get(uri.as_str())
+                        .unwrap()
+                        .as_str(),
+                    expected,
+                    "an oversized end column clamps before the {newline:?} line terminator"
+                );
+            }
+        });
+}
+
+#[test]
+fn ranged_edits_respect_carriage_return_line_endings() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("carriage_return_edits");
+            let text = "@end\rfirst: 1\rsecond: 2\r";
+            let uri = workspace.uri("embedded.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&uri, text).await.is_empty());
+            session
+                .change_range(
+                    &uri,
+                    Range::new(Position::new(2, 8), Position::new(2, 9)),
+                    "3",
+                )
+                .await;
+            assert_eq!(
+                session
+                    .backend()
+                    .docs
+                    .read()
+                    .get(uri.as_str())
+                    .unwrap()
+                    .as_str(),
+                "@end\rfirst: 1\rsecond: 3\r",
+                "line 2 addresses the second serialized value, preserving CR separators"
+            );
+        });
 }

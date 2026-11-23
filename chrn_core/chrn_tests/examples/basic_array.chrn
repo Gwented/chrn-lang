@@ -10,10 +10,16 @@
 //let y = []
 
 // Fix meee
-let cap_idents = ["__cap", "_capacity", "_capacity"]
+let cap_idents = ["__cap", "_capacity", "_capacity"] let x = 4 let y = 3
 
 //let x = iptr::BITS
 
+/* Why does this not report the duplicate xs but reports the print values?
+let x = 'h'
+let x = 3
+
+print(x: i32, x: char)
+*/
 var->
 // What if these were called "RootDef" root definitions?
 ptr: u8
@@ -25,12 +31,13 @@ capacity: uptr
 // capacity: Float
 len: uptr // #ignore_ident
 /* Could also just be
-   ptr: Runtime
+   ptr: Runtime 
    capacity: Runtime
    len: Runtime
  */
 // Maybe make a union type? The intent of chrn (with no e) is to represent and typecheck as many language
 // concepts as reasonable.
+
 nest->
 struct A { a: i32}
 complex->
@@ -43,6 +50,7 @@ for capacity {
     // It thinks it's getting a lists of lists as input, but it's supposed to just be one list.
     // This needs a compile-time description of the type of list it wants.
     idents = cap_idents
+    serialize_as = "bin"
     // only_idents = "2"
     // panics
     // a {}
