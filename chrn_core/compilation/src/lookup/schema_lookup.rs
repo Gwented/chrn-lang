@@ -12,7 +12,8 @@ use crate::{
     script_compiler::ScriptCompiler,
     semantic::{
         config_schemas::{
-            self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint, OptionSchemaType,
+            self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint, OptionSchemaInputShape,
+            OptionSchemaType,
         },
         hir::hir_concepts::{Type, TypeInfo},
         type_metadata::{self},
@@ -24,7 +25,7 @@ use crate::{
 /// inherit concept behind whether or not something was found.
 #[derive(Debug, Clone)]
 pub enum SchemaResult {
-    /// The schema was...valid
+    /// The schema was valid
     Valid,
     // How about "bounds"?
     /// Contains the index of the value that failed from the slice of values given
@@ -43,7 +44,7 @@ pub enum SchemaResult {
         required_boundaries: TypeBoundaryFlags,
     },
     /// An example of this is an option like `default_val` being used for something like an
-    /// enum variant "State { state }" where state doesn't actually have a type attached.
+    /// enum variant "enum State { state }" where state doesn't actually have a type attached.
     /// This would mean that `state` fundamentally has no boundaries so any option that may
     /// require the config it's apart of to fulfill some form of boundary would be impossible,
     /// since `state` cannot support boundaries.
@@ -56,7 +57,7 @@ pub enum SchemaResult {
         err_boundaries_opt: Option<TypeBoundaryFlags>,
         user_boundaries: TypeBoundaryFlags,
     },
-    /// Identifier given doesn't exist for particular schema kind.
+    /// Identifier given doesn't exist for the particular schema
     UnknownOptionName,
 }
 
@@ -93,6 +94,7 @@ pub fn validate_opt(
     user_boundaries_opt: Option<TypeBoundaryFlags>,
     // Given like this so it doesn't matter if it's a root or member option
     opt_name_id: InternedIdUTF8,
+    opt_array_type_id: TypeId,
     opt_val_infos: &[ValueInfoId],
     user_type_id: TypeId,
 ) -> SchemaResult {
@@ -101,12 +103,18 @@ pub fn validate_opt(
         return SchemaResult::UnknownOptionName;
     };
 
+    // WARN: This SHOULD be valid (I think)
+    if opt_val_infos.is_empty() {
+        return SchemaResult::Valid;
+    }
+
     // Specific checks like, if this is a field, can this use this option, are answered by the
     // schema itself, assuming the schema given is right.
     match &schema_opt.constraints {
         Some(required_opt_constraints) => {
             match required_opt_constraints {
                 // [1]
+                //TODO: Merge into `OptionSchemaType`
                 OptionSchemaConstraint::Boundaries(required_boundaries) => {
                     let required_boundaries = *required_boundaries;
                     // Ok
@@ -151,80 +159,70 @@ pub fn validate_opt(
                         // let min = IntegerMetadataValue::U64(0);
                         // let max = IntegerMetadataValue::Inf;
                         // let int_meta = IntegerMetadata::new(min, max);
-                        let fits = constraints::can_be_type(&ty_meta, val);
-                        // dbg!(fits);
-                        // panic!("Dont");
-                        // Type::can_hold_val(compiler, user_type_id, val);
-                        // dbg!(val.kind().boundaries(), user_boundaries_opt);
+                        if !constraints::can_be_type(&ty_meta, val) {
+                            todo!();
+                        }
 
                         // Is matching all cases because this will have more cases, eventually.
-                        let current_boundaries_opt = val.kind().boundaries();
-                        match (current_boundaries_opt, user_boundaries_opt) {
-                            (Some(current), Some(user)) => {
-                                //TODO: Check concrete numerics?
-                                if !current.overlaps(user) {
-                                    //TODO: This is an odd issue because `UnsignedInteger` & `SIgnedInteger`
-                                    //ARE different, but
-                                    // dbg!(user);
-                                    // dbg!(current.overlaps(user), current, user);
-                                    return SchemaResult::SameTypeAsUserMismatch {
-                                        err_idx: i,
-                                        err_boundaries_opt: current_boundaries_opt,
-                                        user_boundaries: user,
-                                    };
-                                }
-                            }
-                            // None from user boundaries could mean something like an enum with no
-                            // type attached was used, where the user boundaries now reflect a None
-                            // boundary and is trying to be matched against say, numbers. Should
-                            // this get it's own variant since it's more so, this thing CANNOT
-                            // fulfill any boundaries and you gave it a value with boundaries.
-                            (Some(_), None) => {
-                                return SchemaResult::CannotSupportBoundaries;
-                            }
-                            // None from current means it blatantly isn't capable of fulfilling any
-                            // user boundaries, I believe.
-                            (None, Some(user)) => {
-                                return SchemaResult::SameTypeAsUserMismatch {
-                                    err_idx: i,
-                                    err_boundaries_opt: current_boundaries_opt,
-                                    user_boundaries: user,
-                                };
-                            }
-                            // This isn't BAD it's just not something that exists right now since
-                            // the schema constraint itself wouldn't exist if it didn't have boundaries
-                            (None, None) => unreachable!(),
-                        }
+                        // let current_boundaries_opt = val.kind().boundaries();
+                        // match (current_boundaries_opt, user_boundaries_opt) {
+                        //     (Some(current), Some(user)) => {
+                        //         //TODO: Check concrete numerics?
+                        //         if !current.overlaps(user) {
+                        //             //TODO: This is an odd issue because `UnsignedInteger` & `SIgnedInteger`
+                        //             //ARE different, but
+                        //             // dbg!(user);
+                        //             // dbg!(current.overlaps(user), current, user);
+                        //             return SchemaResult::SameTypeAsUserMismatch {
+                        //                 err_idx: i,
+                        //                 err_boundaries_opt: current_boundaries_opt,
+                        //                 user_boundaries: user,
+                        //             };
+                        //         }
+                        //     }
+                        //     // None from user boundaries could mean something like an enum with no
+                        //     // type attached was used, where the user boundaries now reflect a None
+                        //     // boundary and is trying to be matched against say, numbers. Should
+                        //     // this get it's own variant since it's more so, this thing CANNOT
+                        //     // fulfill any boundaries and you gave it a value with boundaries.
+                        //     (Some(_), None) => {
+                        //         return SchemaResult::CannotSupportBoundaries;
+                        //     }
+                        //     // None from current means it blatantly isn't capable of fulfilling any
+                        //     // user boundaries, I believe.
+                        //     (None, Some(user)) => {
+                        //         return SchemaResult::SameTypeAsUserMismatch {
+                        //             err_idx: i,
+                        //             err_boundaries_opt: current_boundaries_opt,
+                        //             user_boundaries: user,
+                        //         };
+                        //     }
+                        //     // This isn't BAD it's just not something that exists right now since
+                        //     // the schema constraint itself wouldn't exist if it didn't have boundaries
+                        //     (None, None) => unreachable!(),
+                        // }
                     }
                 }
                 OptionSchemaConstraint::Type(opt_ty) => {
-                    // let required_boundaries = *required_boundaries;
-                    for (i, val_info_id) in opt_val_infos.iter().enumerate() {
-                        let val_info = &compiler.val_infos[*val_info_id];
-                        let val_id = val_info
-                            .const_val_id
-                            .expect("Must have been given a const array");
-                        let val_type_id = val_info.type_id;
-                        if !opt_ty.allows_ty(&compiler.types, val_type_id) {
-                            todo!("wronk")
-                        }
+                    // Needs this shape check so that we properly discard of the `List` type and
+                    // only account for the inner type.
+                    let true_type_id = match opt_ty.input_shape() {
+                        OptionSchemaInputShape::Scalar => {
+                            if opt_val_infos.len() > 1 {
+                                todo!("Error")
+                            }
 
-                        // Since valid or not is not descriptive, we should probably have this
-                        // as spanned as the other non-assuming result types
-                        // let Some(current_boundaries) = val.kind().boundaries() else {
-                        //     return SchemaResult::NoBoundariesInValue {
-                        //         err_idx: i,
-                        //         required_boundaries,
-                        //     };
-                        // };
-                        //
-                        // if !current_boundaries.overlaps(required_boundaries) {
-                        //     return SchemaResult::BoundaryMismatch {
-                        //         err_idx: i,
-                        //         required_boundaries,
-                        //         err_boundaries: current_boundaries,
-                        //     };
-                        // }
+                            compiler.val_infos[opt_val_infos[0]].type_id
+                        }
+                        OptionSchemaInputShape::Composite => {
+                            // No extra step needed since it's in list form innately
+                            opt_array_type_id
+                        }
+                    };
+
+                    if !opt_ty.allows_ty(&compiler.types, true_type_id) {
+                        dbg!(&compiler.types[opt_array_type_id], opt_ty);
+                        todo!("wronk")
                     }
                 }
             }

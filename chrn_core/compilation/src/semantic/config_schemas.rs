@@ -12,10 +12,7 @@ use std::fmt::Display;
 
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
-use crate::semantic::{
-    hir::hir_concepts::{Type, TypeInfo},
-    type_metadata::{self, TypeMetadataKind},
-};
+use crate::semantic::hir::hir_concepts::{Type, TypeInfo};
 
 /// Represent a configurataion description that must be followed,
 #[derive(Debug)]
@@ -113,6 +110,19 @@ pub enum OptionSchemaConstraint {
 //TODO: We need to be able to lock things like "List<str>" but we can't do that with `Type`
 //as well. Technically could use built-in. I guessssssssssssssssssssss. s. :(
 
+const fn new_list(opt: &'static OptionSchemaType) -> OptionSchemaType {
+    OptionSchemaType::List(opt)
+}
+
+//TODO: Need a more sophisticated type checking system here since we need something like #bin to be
+//an integer AND the actual given input to be integer.
+//TODO: Should check if it's something like bin, scient, etc.
+const OPT_SERIALIZE_AS: OptionSchema = OptionSchema::new(
+    InternedId::new(intern::INTERNED_SERIALIZE_AS).into_tagged::<UTF8Tag>(),
+    // str
+    Some(OptionSchemaConstraint::Type(OptionSchemaType::Str)),
+);
+
 const OPT_DEFAULT_VAL: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_DEFAULT_VAL).into_tagged::<UTF8Tag>(),
     Some(OptionSchemaConstraint::SameTypeAsConfig),
@@ -120,12 +130,18 @@ const OPT_DEFAULT_VAL: OptionSchema = OptionSchema::new(
 
 const OPT_IDENTS: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_IDENTS).into_tagged::<UTF8Tag>(),
-    Some(OptionSchemaConstraint::Boundaries(TypeBoundaryFlags::STR)),
+    // List<str>
+    Some(OptionSchemaConstraint::Type(new_list(
+        &OptionSchemaType::Str,
+    ))),
 );
 
 const OPT_CASES: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_CASES).into_tagged::<UTF8Tag>(),
-    Some(OptionSchemaConstraint::Boundaries(TypeBoundaryFlags::STR)),
+    // List<str>
+    Some(OptionSchemaConstraint::Type(new_list(
+        &OptionSchemaType::Str,
+    ))),
 );
 
 #[derive(Debug)]
@@ -136,12 +152,34 @@ pub enum OptionSchemaType {
     Bool,
     Char,
     // Maybe
-    // Boundaries(TypeBoundaryFlags),
+    Boundaries(TypeBoundaryFlags),
     List(&'static OptionSchemaType),
 }
 
+/// Shape of input in relation to something like an integer, set, etc.
+pub enum OptionSchemaInputShape {
+    Scalar,
+    Composite,
+}
+
 impl OptionSchemaType {
-    /// Checks if the given `TypeId` aligns with the constraints expressed by `OptionSchemaType`
+    //TEST: This is here because the parser interprets everything it's given as an array of
+    //something, meaning we need to later check if the schema is internally expecting an array of
+    //something or not so that it can remove the outer list type at it's own discretion
+    /// Expected shape of input to be checked against
+    pub fn input_shape(&self) -> OptionSchemaInputShape {
+        match self {
+            OptionSchemaType::Integer(_)
+            | OptionSchemaType::Float(_)
+            | OptionSchemaType::Str
+            | OptionSchemaType::Bool
+            | OptionSchemaType::Char
+            | OptionSchemaType::Boundaries(_) => OptionSchemaInputShape::Scalar,
+            OptionSchemaType::List(_) => OptionSchemaInputShape::Composite,
+        }
+    }
+
+    /// Checks if the given `TypeId` aligns with the constraints expressed by `Self`
     pub fn allows_ty(&self, types: &Arena<TypeInfo, TypeId>, type_id: TypeId) -> bool {
         let ground_type_id = Type::grind_type(&types, type_id);
         let ty = &types[ground_type_id].ty;
@@ -155,10 +193,10 @@ impl OptionSchemaType {
             //     todo!()
             // }
             // (Type::Boundaries(type_boundary_flags), OptionSchemaType::Str) => todo!(),
-            // (
-            //     Type::Boundaries(type_boundary_flags),
-            //     OptionSchemaType::Boundaries(type_boundary_flags_),
-            // ) => todo!(),
+            (
+                Type::Boundaries(type_boundary_flags),
+                OptionSchemaType::Boundaries(type_boundary_flags_),
+            ) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Integer(integer_metadata)) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Str) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Boundaries(type_boundary_flags)) => todo!(),
@@ -167,8 +205,8 @@ impl OptionSchemaType {
         }
     }
 
-    /// Checks if the given `BuiltinType` aligns with the constraints expressed by `OptionSchemaType`
-    pub const fn allows_ty_builtin(
+    /// Checks if the given `BuiltinType` aligns with the constraints expressed by `Self`
+    pub fn allows_ty_builtin(
         &self,
         types: &Arena<TypeInfo, TypeId>,
         builtin: &BuiltinType,
@@ -245,23 +283,15 @@ impl OptionSchemaType {
             //     todo!()
             // }
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Runtime) => todo!(),
-            (OptionSchemaType::List(option_schema_type), BuiltinType::List(type_id)) => todo!(),
+            (OptionSchemaType::List(opt_inner), BuiltinType::List(type_id)) => {
+                // todo!();
+                // Is this it?
+                opt_inner.allows_ty(types, *type_id)
+            }
             _ => false,
         }
     }
 }
-
-const fn new_list(opt: &'static OptionSchemaType) -> OptionSchemaType {
-    OptionSchemaType::List(opt)
-}
-
-//TODO: Need a more sophisticated type checking system here since we need something like #bin to be
-//an integer AND the actual given input to be integer.
-//TODO: Should check if it's something like bin, scient, etc.
-const OPT_SERIALIZE_AS: OptionSchema = OptionSchema::new(
-    InternedId::new(intern::INTERNED_SERIALIZE_AS).into_tagged::<UTF8Tag>(),
-    Some(OptionSchemaConstraint::Type(OptionSchemaType::Str)),
-);
 
 pub const fn get_cfg_schema(kind: ConfigSchemaKind) -> &'static ConfigSchema {
     match kind {

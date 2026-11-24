@@ -433,30 +433,30 @@ impl<'a> ConstraintResolver<'a> {
         //
         // Beep
         let array_expr = &self.compiler.exprs[array_expr_id];
-        let val_info_id = array_expr.val_info_id;
+        let val_info = &self.compiler.val_infos[array_expr.val_info_id];
         //FIXME: When a non-const function is found here it panics.
         // The only scenario where non-const functions are used is inside "conditions".
         // In a config context only const ones where we DO have a const array here should pass.
-        let const_array_val_id = self.compiler.val_infos[val_info_id]
+        let const_array_val_id = val_info
             .const_val_id
             .as_ref()
-            .expect("NOT DONE YET");
+            .expect("Should be given a const array");
 
         // Maybe just add expects for expressions :(
         let Value::List(val_infos) = &self.compiler.vals[*const_array_val_id] else {
-            panic!("NOT DONE");
+            panic!("Should be given a const array");
         };
 
         // 1. Match kind
         // 2. Check for the identifier of the option to ensure it aligns with something in the schema
         // 3. Check boundaries
-        // 4. unwrap()
         //TODO: Give me the concrete type
         match schema_lookup::validate_opt(
             self.compiler,
             schema,
             opt_ctx.user_boundaries_opt,
             opt_ctx.sp_opt_name_id.inner,
+            val_info.type_id,
             val_infos,
             opt_ctx.cfg_type_id,
         ) {

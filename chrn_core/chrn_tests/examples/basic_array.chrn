@@ -49,7 +49,18 @@ for capacity {
     // default_val = [IsEmpty]
     // It thinks it's getting a lists of lists as input, but it's supposed to just be one list.
     // This needs a compile-time description of the type of list it wants.
-    idents = cap_idents
+
+    // This is an issue because innately can hold an array of values.
+    // Currently we need "[["string"]]" to fulfill `List<str>` due to opts by
+    // default not turning into an array. 
+    // - Try implicitly converting given schema values where
+    // it may or may not be an array of values. We just need to avoid the explicit need for
+    // a list to be expressed.
+    // - Const
+    // List<List<str>>
+    // idents = [["hi", "hi"]]
+    // idents = ["hi", "hi"]
+    default_val = 3
     serialize_as = "bin"
     // only_idents = "2"
     // panics
