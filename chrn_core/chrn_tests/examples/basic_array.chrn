@@ -10,8 +10,9 @@
 //let y = []
 
 // Fix meee
-let cap_idents = ["__cap", "_capacity", "_capacity"] let x = 4 let y = 3
-
+/*let cap_idents = ["__cap", "_capacity", "_capacity"] let x = 4 let y = 3
+let x=3 let y=2
+x:=3y:=2*/
 //let x = iptr::BITS
 
 /* Why does this not report the duplicate xs but reports the print values?
@@ -20,6 +21,12 @@ let x = 3
 
 print(x: i32, x: char)
 */
+// What if we allowed for front-facing definitions to just be a single nested structure?
+// Declaration in nest then just put that one nest structure in front which expands into
+// a proper front->. Maybe not since it would be more than one way to do something, which is BAD
+//
+// var sounds misleading as the section name, `neutral` is more var than var.
+// Possible: front, root
 var->
 // What if these were called "RootDef" root definitions?
 ptr: u8
@@ -60,7 +67,8 @@ for capacity {
     // List<List<str>>
     // idents = [["hi", "hi"]]
     // idents = ["hi", "hi"]
-    default_val = 3
+    idents = [[2]]
+    default_val = [3]
     serialize_as = "bin"
     // only_idents = "2"
     // panics

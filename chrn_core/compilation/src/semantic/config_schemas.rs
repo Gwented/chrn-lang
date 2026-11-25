@@ -6,13 +6,15 @@ use chrn_utils::{
 };
 use lang::types::{
     boundaries::TypeBoundaryFlags,
-    builtins::{BuiltinType, BuiltinTypeMetadataKind, FloatMetadata, IntegerMetadata},
+    builtins::{
+        self, BuiltinType, BuiltinTypeKind, BuiltinTypeMetadataKind, FloatMetadata, IntegerMetadata,
+    },
 };
 use std::fmt::Display;
 
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
-use crate::semantic::hir::hir_concepts::{Type, TypeInfo};
+use crate::semantic::hir::hir_concepts::{CanonicalRepre, Type, TypeInfo};
 
 /// Represent a configurataion description that must be followed,
 #[derive(Debug)]
@@ -53,13 +55,13 @@ impl ConfigSchema {
 #[derive(Debug)]
 pub struct OptionSchema {
     pub name_id: InternedIdUTF8,
-    pub constraints: Option<OptionSchemaConstraint>,
+    pub constraints: Option<&'static OptionSchemaConstraint>,
 }
 
 impl OptionSchema {
     pub const fn new(
         name_id: InternedIdUTF8,
-        constraints: Option<OptionSchemaConstraint>,
+        constraints: Option<&'static OptionSchemaConstraint>,
     ) -> OptionSchema {
         OptionSchema {
             name_id,
@@ -120,18 +122,18 @@ const fn new_list(opt: &'static OptionSchemaType) -> OptionSchemaType {
 const OPT_SERIALIZE_AS: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_SERIALIZE_AS).into_tagged::<UTF8Tag>(),
     // str
-    Some(OptionSchemaConstraint::Type(OptionSchemaType::Str)),
+    Some(&OptionSchemaConstraint::Type(OptionSchemaType::Str)),
 );
 
 const OPT_DEFAULT_VAL: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_DEFAULT_VAL).into_tagged::<UTF8Tag>(),
-    Some(OptionSchemaConstraint::SameTypeAsConfig),
+    Some(&OptionSchemaConstraint::SameTypeAsConfig),
 );
 
 const OPT_IDENTS: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_IDENTS).into_tagged::<UTF8Tag>(),
     // List<str>
-    Some(OptionSchemaConstraint::Type(new_list(
+    Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,
     ))),
 );
@@ -139,7 +141,7 @@ const OPT_IDENTS: OptionSchema = OptionSchema::new(
 const OPT_CASES: OptionSchema = OptionSchema::new(
     InternedId::new(intern::INTERNED_CASES).into_tagged::<UTF8Tag>(),
     // List<str>
-    Some(OptionSchemaConstraint::Type(new_list(
+    Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,
     ))),
 );
@@ -162,7 +164,37 @@ pub enum OptionSchemaInputShape {
     Composite,
 }
 
+// static DOUBLE: &OptionSchemaType = &new_list(&new_list(&new_list(&OptionSchemaType::Str)));
 impl OptionSchemaType {
+    // This could be compile-time
+    pub fn canonical_repre(&self) -> CanonicalRepre {
+        let mut s = String::new();
+        let mut current_opt = self;
+        let mut openings = 0;
+
+        loop {
+            match current_opt {
+                OptionSchemaType::Integer(_) => s.push_str(builtins::GENERAL_INTEGER_NAME),
+                OptionSchemaType::Float(_) => s.push_str(builtins::GENERAL_FLOAT_NAME),
+                OptionSchemaType::Str => s.push_str(BuiltinTypeKind::Str.name_str()),
+                OptionSchemaType::Bool => s.push_str(BuiltinTypeKind::Bool.name_str()),
+                OptionSchemaType::Char => s.push_str(BuiltinTypeKind::Char.name_str()),
+                // Wouldn't you want the highest? or like, all of them?
+                OptionSchemaType::Boundaries(boundaries) => s.push_str(&boundaries.to_string()),
+                OptionSchemaType::List(inner_opt_ty) => {
+                    openings += 1;
+                    s.push_str("List<");
+                    current_opt = inner_opt_ty;
+                    continue;
+                }
+            }
+
+            s.push_str(&">".repeat(openings));
+            break;
+        }
+        CanonicalRepre::new(s)
+    }
+
     //TEST: This is here because the parser interprets everything it's given as an array of
     //something, meaning we need to later check if the schema is internally expecting an array of
     //something or not so that it can remove the outer list type at it's own discretion

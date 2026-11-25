@@ -25,11 +25,17 @@ use crate::{
 /// inherit concept behind whether or not something was found.
 #[derive(Debug, Clone)]
 pub enum SchemaResult {
-    /// The schema was valid
+    /// Valid schema
     Valid,
     // How about "bounds"?
     /// Contains the index of the value that failed from the slice of values given
-    BoundaryMismatch {
+    TypeMismatch {
+        err_idx: usize,
+        required_opt_ty: &'static OptionSchemaType,
+        err_type_id: TypeId,
+    },
+    /// Contains the index of the value that failed from the slice of values given
+    BoundariesMismatch {
         err_idx: usize,
         required_boundaries: TypeBoundaryFlags,
         err_boundaries: TypeBoundaryFlags,
@@ -61,7 +67,6 @@ pub enum SchemaResult {
     UnknownOptionName,
 }
 
-//TEST: This language construct is still confusing to find the best version of.
 /// Uses `TypeId` to search for if there is a schema available to match contents against
 pub fn get_schema_from_type_id(
     types: &Arena<TypeInfo, TypeId>,
@@ -133,7 +138,7 @@ pub fn validate_opt(
                         };
 
                         if !current_boundaries.overlaps(required_boundaries) {
-                            return SchemaResult::BoundaryMismatch {
+                            return SchemaResult::BoundariesMismatch {
                                 err_idx: i,
                                 required_boundaries,
                                 err_boundaries: current_boundaries,
@@ -215,21 +220,24 @@ pub fn validate_opt(
                             compiler.val_infos[opt_val_infos[0]].type_id
                         }
                         OptionSchemaInputShape::Composite => {
-                            // No extra step needed since it's in list form innately
+                            // No extra step since it's in list form innately
                             opt_array_type_id
                         }
                     };
 
                     if !opt_ty.allows_ty(&compiler.types, true_type_id) {
-                        dbg!(&compiler.types[opt_array_type_id], opt_ty);
-                        todo!("wronk")
+                        return SchemaResult::TypeMismatch {
+                            err_idx: 0,
+                            required_opt_ty: opt_ty,
+                            err_type_id: true_type_id,
+                        };
                     }
                 }
             }
 
             SchemaResult::Valid
         }
-        // Nothing to actually check against value-wise since there are no boundaries
+        // Nothing to actually check against
         None => SchemaResult::Valid,
     }
 }

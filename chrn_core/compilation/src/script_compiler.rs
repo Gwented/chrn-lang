@@ -721,8 +721,7 @@ impl ScriptCompiler {
             //NOTE: The issue is that if something is unknown, then it must be inside something like
             //a struct or enum. You can't really just declare an unknown type, since at that point
             //it wouldn't be seen as a type anyways.
-            Type::Unknown => todo!("Should still be spanned though"),
-            Type::Deferred(_) => unreachable!(),
+            Type::Unknown | Type::Deferred(_) => unreachable!(),
         }
     }
 
@@ -738,9 +737,6 @@ impl ScriptCompiler {
             | Type::TypeDef(_)
             | Type::Boundaries(_)
             | Type::Unknown => false,
-            // Can builtins be deferred to?
-            // I believe so yes.
-            // Thank you
             Type::Deferred(_) => unreachable!(),
         }
     }
@@ -749,7 +745,7 @@ impl ScriptCompiler {
     /// Returns `None` if type `TypeBoundaryFlags` is found and there's more
     /// than one boundary encoded, otherwise returns `Some`
     ///
-    /// NOTE: `TypeDef`
+    /// NOTE: `TypeDef` has it's `InternedId` taken rather than it's inner type.
     pub(super) fn get_name_id_from_type_id(&self, mut type_id: TypeId) -> Option<InternedIdUTF8> {
         let checked = walk_type_id_deferred!(&self.types, type_id);
 

@@ -16,6 +16,11 @@ pub static BUILTIN_TYPE_ARRAY: [&str; 27] = [
     "Set", "Tuple", "Runtime",
 ];
 
+// lang or compilation?
+// BuiltinTypeKind having a general_name method seems reasonable. Maybe
+pub const GENERAL_INTEGER_NAME: &str = "ArbitraryInteger";
+pub const GENERAL_FLOAT_NAME: &str = "ArbitraryFloat";
+
 #[derive(Debug, Clone)]
 pub enum BuiltinType {
     I8,
@@ -80,151 +85,6 @@ impl BuiltinType {
             _ => None,
         }
     }
-
-    // pub const fn type_metadata(&self) -> BuiltinTypeMetadataKind {
-    //     match self {
-    //         BuiltinType::I8 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::I64(i8::MIN as i64),
-    //                 IntegerMetadataValue::I64(i8::MAX as i64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::U8 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::U64(u8::MIN as u64),
-    //                 IntegerMetadataValue::U64(u8::MAX as u64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::I16 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::I64(i16::MIN as i64),
-    //                 IntegerMetadataValue::I64(i16::MAX as i64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::U16 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::U64(u16::MIN as u64),
-    //                 IntegerMetadataValue::U64(u16::MAX as u64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::I32 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::I64(i32::MIN as i64),
-    //                 IntegerMetadataValue::I64(i32::MAX as i64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::U32 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::U64(u32::MIN as u64),
-    //                 IntegerMetadataValue::U64(u32::MAX as u64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::I64 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::I64(i64::MIN),
-    //                 IntegerMetadataValue::I64(i64::MAX),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::U64 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::U64(u64::MIN),
-    //                 IntegerMetadataValue::U64(u64::MAX),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::I128 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::I128(i128::MIN),
-    //                 IntegerMetadataValue::I128(i128::MAX),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         // Would rather not hold "i128" plainly
-    //         BuiltinType::U128 => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::U128(u128::MIN),
-    //                 IntegerMetadataValue::U128(u128::MAX),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::IPtr => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::I64(isize::MIN as i64),
-    //                 IntegerMetadataValue::I64(isize::MAX as i64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::UPtr => {
-    //             let meta = IntegerMetadata::new(
-    //                 IntegerMetadataValue::U64(usize::MIN as u64),
-    //                 IntegerMetadataValue::U64(usize::MAX as u64),
-    //             );
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::F16 => {
-    //             let meta = FloatMetadata::new(
-    //                 FloatMetadataValue::F64(-65504.0),
-    //                 FloatMetadataValue::F64(65504.0),
-    //             );
-    //             BuiltinTypeMetadataKind::Float(meta)
-    //         }
-    //         BuiltinType::F32 => {
-    //             let meta = FloatMetadata::new(
-    //                 FloatMetadataValue::F64(f32::MIN as f64),
-    //                 FloatMetadataValue::F64(f32::MAX as f64),
-    //             );
-    //             BuiltinTypeMetadataKind::Float(meta)
-    //         }
-    //         BuiltinType::F64 => {
-    //             let meta = FloatMetadata::new(
-    //                 FloatMetadataValue::F64(f64::MIN),
-    //                 FloatMetadataValue::F64(f64::MAX),
-    //             );
-    //             BuiltinTypeMetadataKind::Float(meta)
-    //         }
-    //         //TODO:
-    //         BuiltinType::F128 => {
-    //             let significand = (1_i128 << 113) - 1;
-    //             let meta = FloatMetadata::new(
-    //                 FloatMetadataValue::Binary {
-    //                     significand: -significand,
-    //                     exponent: 16271,
-    //                 },
-    //                 FloatMetadataValue::Binary {
-    //                     significand,
-    //                     exponent: 16271,
-    //                 },
-    //             );
-    //             BuiltinTypeMetadataKind::Float(meta)
-    //         }
-    //         BuiltinType::BigInt => {
-    //             let meta =
-    //                 IntegerMetadata::new(IntegerMetadataValue::Inf, IntegerMetadataValue::Inf);
-    //             BuiltinTypeMetadataKind::Integer(meta)
-    //         }
-    //         BuiltinType::BigFloat => {
-    //             let meta = FloatMetadata::new(FloatMetadataValue::Inf, FloatMetadataValue::Inf);
-    //             BuiltinTypeMetadataKind::Float(meta)
-    //         }
-    //         BuiltinType::Str => BuiltinTypeMetadataKind::Str,
-    //         BuiltinType::Char => BuiltinTypeMetadataKind::Char,
-    //         BuiltinType::Nil => BuiltinTypeMetadataKind::Nil,
-    //         BuiltinType::Bool => BuiltinTypeMetadataKind::Bool,
-    //         BuiltinType::Runtime => BuiltinTypeMetadataKind::Runtime,
-    //         //TODO:
-    //         BuiltinType::List(type_id) => todo!(),
-    //         BuiltinType::Set(type_id) => BuiltinTypeMetadataKind::Set,
-    //         BuiltinType::Map(k, v) => BuiltinTypeMetadataKind::Map,
-    //         BuiltinType::Tuple(type_ids) => BuiltinTypeMetadataKind::Tuple,
-    //     }
-    // }
 
     /// Returns corresponding `BuiltinTypeKind`
     pub const fn kind(&self) -> BuiltinTypeKind {
@@ -326,6 +186,10 @@ impl ChrnClassifiable for BuiltinTypeKind {
 }
 
 impl BuiltinTypeKind {
+    pub const fn name_str(self) -> &'static str {
+        intern::index_interner(self.name_id().inner().id as usize)
+    }
+
     //TODO: Since type metadata needs to reflect more complicated type constraints, it may need to
     //naturally be the "bits: u32, signed,...." for numerics since we need to be able to return
     //metadata that extends to big values accurately
@@ -476,7 +340,7 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub fn name_id(self) -> InternedIdUTF8 {
+    pub const fn name_id(self) -> InternedIdUTF8 {
         let id = match self {
             BuiltinTypeKind::I8 => intern::INTERNED_I8,
             BuiltinTypeKind::U8 => intern::INTERNED_U8,

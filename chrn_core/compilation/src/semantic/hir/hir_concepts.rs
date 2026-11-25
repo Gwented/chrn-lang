@@ -7,13 +7,14 @@ use std::{collections::HashMap, ops::Range};
 use chrn_utils::{
     arena::Arena,
     id_types::{ModuleId, TypeId},
+    intern::Intern,
     loop_abort,
 };
 use lang::{
     chrn_classifier::{ChrnClassifiable, ChrnClassified},
     types::{
         boundaries::TypeBoundaryFlags,
-        builtins::{BuiltinType, BuiltinTypeKind},
+        builtins::{self, BuiltinType, BuiltinTypeKind},
     },
 };
 
@@ -70,6 +71,25 @@ impl TypeInfo {
     }
 }
 
+//TEST:
+/// Canonical representation of a chrn construct
+#[derive(Debug, Clone)]
+pub struct CanonicalRepre {
+    pub repre: String,
+}
+
+impl CanonicalRepre {
+    pub fn new(repre: String) -> Self {
+        Self { repre }
+    }
+}
+
+impl std::fmt::Display for CanonicalRepre {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.repre)
+    }
+}
+
 // Types are not given spans directly since it would over-complicate storing and add a net 12 byte
 // increase to all spans. Also, type spanning is entity symbol dependent anyways so it's likely the
 // better choice.
@@ -90,6 +110,121 @@ pub enum Type {
 }
 
 impl Type {
+    pub fn canonical_repre(
+        compiler: &ScriptCompiler,
+        interner: &Intern,
+        type_id: TypeId,
+    ) -> CanonicalRepre {
+        CanonicalRepre::new(Self::canonical_repre_str(compiler, interner, type_id))
+    }
+
+    pub fn canonical_repre_builtin(
+        compiler: &ScriptCompiler,
+        interner: &Intern,
+        builtin: &BuiltinType,
+    ) -> CanonicalRepre {
+        CanonicalRepre::new(Self::canonical_repre_builtin_str(
+            compiler, interner, builtin,
+        ))
+    }
+
+    //FIX: Getting the string and representation are two different tasks. We should instead define a
+    //ruling to get the identifier then have those be private where we simply return only the
+    //SyntacticRepre version which is just a wrapper.
+    /// `TypeDef` has it's identifier used rather than it's inner type
+    fn canonical_repre_str(
+        compiler: &ScriptCompiler,
+        interner: &Intern,
+        mut type_id: TypeId,
+    ) -> String {
+        let checked = walk_type_id_deferred!(&compiler.types, type_id);
+
+        let sym_id = match &compiler.types[checked.inner].ty {
+            Type::Struct(struct_def) => struct_def.self_id.inner(),
+            Type::Enum(enum_def) => enum_def.self_id.inner(),
+            Type::Alias(alias_def) => alias_def.self_id.inner(),
+            Type::Func(func_def) => func_def.self_id.inner(),
+            //TODO: Should this remove its name id since thats' what most others doooo?
+            //Probalydlaj
+            // Same here. They both get padded anyways though so maybe not
+            Type::TypeDef(type_def) => type_def.self_id.inner(),
+            Type::BuiltinTypeInfo(info) => {
+                return Self::canonical_repre_builtin_str(compiler, interner, &info.ty);
+            }
+            Type::Unknown => return "Unknown".to_string(),
+            Type::Boundaries(boundaries) => return boundaries.to_string(),
+            Type::Deferred(_) => unreachable!(),
+        };
+
+        let name_id = compiler.syms[sym_id].name_id;
+        interner.extract_utf8_str(name_id).to_string()
+    }
+
+    fn canonical_repre_builtin_str(
+        compiler: &ScriptCompiler,
+        interner: &Intern,
+        builtin: &BuiltinType,
+    ) -> String {
+        let mut needs_close = false;
+        let mut s = String::new();
+
+        match builtin {
+            BuiltinType::I8
+            | BuiltinType::U8
+            | BuiltinType::I16
+            | BuiltinType::U16
+            | BuiltinType::F16
+            | BuiltinType::I32
+            | BuiltinType::U32
+            | BuiltinType::I64
+            | BuiltinType::U64
+            | BuiltinType::I128
+            | BuiltinType::U128
+            | BuiltinType::BigInt => s.push_str(builtins::GENERAL_INTEGER_NAME),
+            BuiltinType::F32 | BuiltinType::F64 | BuiltinType::F128 | BuiltinType::BigFloat => {
+                s.push_str(builtins::GENERAL_FLOAT_NAME)
+            }
+            BuiltinType::IPtr
+            | BuiltinType::UPtr
+            | BuiltinType::Bool
+            | BuiltinType::Nil
+            | BuiltinType::Char
+            | BuiltinType::Str => s.push_str(builtin.kind().name_str()),
+            BuiltinType::List(type_id) | BuiltinType::Set(type_id) => {
+                needs_close = true;
+                let prefix = if let BuiltinType::List(_) = builtin {
+                    "List<"
+                } else {
+                    "Set<"
+                };
+                s.push_str(prefix);
+                s.push_str(&Self::canonical_repre_str(compiler, interner, *type_id));
+            }
+            BuiltinType::Map(k, v) => {
+                needs_close = true;
+                s.push_str("Map<");
+                s.push_str(&Self::canonical_repre_str(compiler, interner, *k));
+                s.push(',');
+                s.push_str(&Self::canonical_repre_str(compiler, interner, *v));
+            }
+            BuiltinType::Tuple(type_ids) => {
+                needs_close = true;
+                for (i, type_id) in type_ids.iter().enumerate() {
+                    s.push_str(&Self::canonical_repre_str(compiler, interner, *type_id));
+                    if i + 1 < type_ids.len() {
+                        s.push(',');
+                    }
+                }
+            }
+            BuiltinType::Runtime => s.push_str(BuiltinTypeKind::Runtime.name_str()),
+        }
+        if needs_close {
+            s.push('>');
+        }
+
+        s
+    }
+
     //TEST: The idea behind this is that oftentimes `TypeDef` is the odd one where it WANTS to be
     //treated like it's held `TypeId` but since it needs an explicit next step which may or may not
     //be wanted it's not as straightforwad and usually forces recursion.

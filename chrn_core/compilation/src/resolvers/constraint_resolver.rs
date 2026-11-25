@@ -450,7 +450,6 @@ impl<'a> ConstraintResolver<'a> {
         // 1. Match kind
         // 2. Check for the identifier of the option to ensure it aligns with something in the schema
         // 3. Check boundaries
-        //TODO: Give me the concrete type
         match schema_lookup::validate_opt(
             self.compiler,
             schema,
@@ -464,7 +463,27 @@ impl<'a> ConstraintResolver<'a> {
             res => {
                 let opt_name = self.interner.extract_utf8_str(opt_ctx.sp_opt_name_id.inner);
                 let src_diag = match res {
-                    SchemaResult::BoundaryMismatch {
+                    SchemaResult::TypeMismatch {
+                        err_idx,
+                        required_opt_ty,
+                        err_type_id,
+                    } => {
+                        //TODO: SyntaxRepre struct with the purpose of representing builtins in full
+                        //and something like a struct just as the struct's ident. It's a more descriptive
+                        //`ChrnClassified`.
+                        //The current issue is that if it were given something like a list, it'll
+                        //say "Expected List<List<str>> found List" because one side has the entire
+                        //representation while the other is just a kind.
+                        let err_ty = &self.compiler.types[err_type_id];
+                        let err_repre =
+                            Type::canonical_repre(self.compiler, self.interner, err_type_id);
+                        dbg!(err_repre);
+                        //typedef needs to be sorted somehow since we may want either.
+                        dbg!(err_ty);
+                        dbg!(required_opt_ty.canonical_repre());
+                        todo!()
+                    }
+                    SchemaResult::BoundariesMismatch {
                         err_idx,
                         required_boundaries,
                         err_boundaries: _,

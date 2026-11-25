@@ -23,8 +23,8 @@ use crate::{
     walk_type_id_deferred,
 };
 //TODO: Typechecker helpers?
+/// Returns `true` if both types are the same
 pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: TypeId) -> bool {
-    // What if we had a macro that looped like a for loop? In C?
     for _ in 0..chrn_utils::MAX_LOOPS {
         let checked_a = walk_type_id_deferred!(types, a_id);
         let checked_b = walk_type_id_deferred!(types, b_id);

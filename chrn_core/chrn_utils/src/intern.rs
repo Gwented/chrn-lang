@@ -377,6 +377,11 @@ pub struct Intern {
     // There has to be a better way.
 }
 
+// Should this be typed?
+pub const fn index_interner(idx: usize) -> &'static str {
+    PRELOADED_STRINGS[idx].0
+}
+
 const fn preloaded_strings_total_bytes() -> usize {
     let mut i = 0;
     let mut bytes = 0;
