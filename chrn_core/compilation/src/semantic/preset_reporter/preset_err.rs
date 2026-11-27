@@ -1,5 +1,5 @@
 use chrn_utils::{
-    id_types::{ModuleId, SymbolId, TypeId, InternedIdUTF8},
+    id_types::{InternedIdUTF8, ModuleId, SymbolId, TypeId},
     source_utils::{source_diagnostic::SourceDiagnosticBuilder, source_span::SourceSpan},
     utils::containers::SpannedContainer,
 };
@@ -68,11 +68,13 @@ pub enum PresetErr {
     },
     /// Duplicate identiiers were found
     DuplicateIdents {
+        /// Original identifier
         sp_original: SpannedContainer<InternedIdUTF8>,
+        /// Duplicate identifier
         sp_dup: SpannedContainer<InternedIdUTF8>,
         /// What the duplicate actually was.
-        /// Like if it should output "duplicate field/variant/parameter" etsy
-        classifier: ChrnClassified,
+        /// If it were a field, then "field", variant then "variant", etc.
+        classification: ChrnClassified,
     },
     /// Currently inferred constraints, Conflicting other constraints, spans
     TypeBoundaryBoundConflict {

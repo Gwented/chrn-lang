@@ -30,10 +30,31 @@ pub enum SchemaResult {
     // How about "bounds"?
     /// Contains the index of the value that failed from the slice of values given
     TypeMismatch {
+        /// The index failed at
         err_idx: usize,
+        /// Option schema constraints that the given type did not satisfy
         required_opt_ty: &'static OptionSchemaType,
-        err_type_id: TypeId,
+        /// Type that failed the opt's constraints
+        invalid_type_id: TypeId,
     },
+    /// Expected a particular `OptionSchemaInputShape` but got something else
+    ShapeMismatch {
+        expected_shape: OptionSchemaInputShape,
+        found_shape: OptionSchemaInputShape,
+    },
+    /// An example of this is an option like `default_val` being used for something like an
+    /// enum variant "enum State { state }" where state doesn't actually have a type attached.
+    /// This would mean that `state` fundamentally has no boundaries so any option that may
+    /// require the config it's apart of to fulfill some form of boundary would be impossible,
+    /// since `state` cannot support boundaries.
+    CannotSupportBoundaries,
+    // A little too specific right now. Likely need to collapse this just like the arg constraints
+    // were where they have their to_string so that all of these cases are RO#$I@#O
+    /// Expected each value to be of the same as the config having it's properties defined.
+    SameTypeAsUserMismatch { err_idx: usize },
+    /// Identifier given doesn't exist for the particular schema
+    UnknownOptionName,
+    //TODO: Remove when ready
     /// Contains the index of the value that failed from the slice of values given
     BoundariesMismatch {
         err_idx: usize,
@@ -49,22 +70,6 @@ pub enum SchemaResult {
         err_idx: usize,
         required_boundaries: TypeBoundaryFlags,
     },
-    /// An example of this is an option like `default_val` being used for something like an
-    /// enum variant "enum State { state }" where state doesn't actually have a type attached.
-    /// This would mean that `state` fundamentally has no boundaries so any option that may
-    /// require the config it's apart of to fulfill some form of boundary would be impossible,
-    /// since `state` cannot support boundaries.
-    CannotSupportBoundaries,
-    // A little too specific right now. Likely need to collapse this just like the arg constraints
-    // were where they have their to_string so that all of these cases are RO#$I@#O
-    /// Expected each value to be of the same as the config having it's properties defined.
-    SameTypeAsUserMismatch {
-        err_idx: usize,
-        err_boundaries_opt: Option<TypeBoundaryFlags>,
-        user_boundaries: TypeBoundaryFlags,
-    },
-    /// Identifier given doesn't exist for the particular schema
-    UnknownOptionName,
 }
 
 /// Uses `TypeId` to search for if there is a schema available to match contents against
@@ -96,7 +101,7 @@ pub fn validate_opt(
     // User as in the config member/root's boundaries not an actual user
     //
     // This is more like, cfg_ty_boundaries
-    user_boundaries_opt: Option<TypeBoundaryFlags>,
+    // user_boundaries_opt: Option<TypeBoundaryFlags>,
     // Given like this so it doesn't matter if it's a root or member option
     opt_name_id: InternedIdUTF8,
     opt_array_type_id: TypeId,
@@ -149,78 +154,49 @@ pub fn validate_opt(
                 // [2]
                 OptionSchemaConstraint::SameTypeAsConfig => {
                     let ty_meta = type_metadata::get_type_metadata(&compiler.types, user_type_id);
-                    //TODO: Will have maybe "can_be_type" (horrible name) as a method where types
-                    //check if a value can be their type, which is derived from `TypeMetadata` which has the
-                    //bit range and signedness.
+                    let user_shape = OptionSchemaInputShape::from_ty(&compiler.types, user_type_id);
+
+                    match user_shape {
+                        OptionSchemaInputShape::Scalar => {
+                            if opt_val_infos.len() > 1 {
+                                return SchemaResult::ShapeMismatch {
+                                    expected_shape: user_shape,
+                                    found_shape: OptionSchemaInputShape::Composite,
+                                };
+                            }
+                        }
+                        OptionSchemaInputShape::Composite => (),
+                    }
+
                     for (i, val_info_id) in opt_val_infos.iter().enumerate() {
-                        //TODO: The question is more so, can the opt value fit in `user_type_id` concretely.
                         let val_info = &compiler.val_infos[*val_info_id];
                         let val_id = val_info
                             .const_val_id
                             .expect("Must have be given const array");
                         let val = &compiler.vals[val_id];
 
-                        //TEST: Seems ok
-                        // let min = IntegerMetadataValue::U64(0);
-                        // let max = IntegerMetadataValue::Inf;
-                        // let int_meta = IntegerMetadata::new(min, max);
+                        // Want something like "The value given does not fit in type `type`"
                         if !constraints::can_be_type(&ty_meta, val) {
-                            todo!();
+                            return SchemaResult::SameTypeAsUserMismatch { err_idx: i };
                         }
-
-                        // Is matching all cases because this will have more cases, eventually.
-                        // let current_boundaries_opt = val.kind().boundaries();
-                        // match (current_boundaries_opt, user_boundaries_opt) {
-                        //     (Some(current), Some(user)) => {
-                        //         //TODO: Check concrete numerics?
-                        //         if !current.overlaps(user) {
-                        //             //TODO: This is an odd issue because `UnsignedInteger` & `SIgnedInteger`
-                        //             //ARE different, but
-                        //             // dbg!(user);
-                        //             // dbg!(current.overlaps(user), current, user);
-                        //             return SchemaResult::SameTypeAsUserMismatch {
-                        //                 err_idx: i,
-                        //                 err_boundaries_opt: current_boundaries_opt,
-                        //                 user_boundaries: user,
-                        //             };
-                        //         }
-                        //     }
-                        //     // None from user boundaries could mean something like an enum with no
-                        //     // type attached was used, where the user boundaries now reflect a None
-                        //     // boundary and is trying to be matched against say, numbers. Should
-                        //     // this get it's own variant since it's more so, this thing CANNOT
-                        //     // fulfill any boundaries and you gave it a value with boundaries.
-                        //     (Some(_), None) => {
-                        //         return SchemaResult::CannotSupportBoundaries;
-                        //     }
-                        //     // None from current means it blatantly isn't capable of fulfilling any
-                        //     // user boundaries, I believe.
-                        //     (None, Some(user)) => {
-                        //         return SchemaResult::SameTypeAsUserMismatch {
-                        //             err_idx: i,
-                        //             err_boundaries_opt: current_boundaries_opt,
-                        //             user_boundaries: user,
-                        //         };
-                        //     }
-                        //     // This isn't BAD it's just not something that exists right now since
-                        //     // the schema constraint itself wouldn't exist if it didn't have boundaries
-                        //     (None, None) => unreachable!(),
-                        // }
                     }
                 }
                 OptionSchemaConstraint::Type(opt_ty) => {
-                    // Needs this shape check so that we properly discard of the `List` type and
-                    // only account for the inner type.
                     let true_type_id = match opt_ty.input_shape() {
+                        // Needs this shape check so that we properly discard of the `List` type and
+                        // only account for the inner type.
                         OptionSchemaInputShape::Scalar => {
                             if opt_val_infos.len() > 1 {
-                                todo!("Error")
+                                return SchemaResult::ShapeMismatch {
+                                    expected_shape: opt_ty.input_shape(),
+                                    found_shape: OptionSchemaInputShape::Composite,
+                                };
                             }
 
                             compiler.val_infos[opt_val_infos[0]].type_id
                         }
                         OptionSchemaInputShape::Composite => {
-                            // No extra step since it's in list form innately
+                            // No extra step since it's `List` innately
                             opt_array_type_id
                         }
                     };
@@ -229,7 +205,7 @@ pub fn validate_opt(
                         return SchemaResult::TypeMismatch {
                             err_idx: 0,
                             required_opt_ty: opt_ty,
-                            err_type_id: true_type_id,
+                            invalid_type_id: true_type_id,
                         };
                     }
                 }

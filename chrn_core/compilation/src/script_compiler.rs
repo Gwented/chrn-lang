@@ -25,6 +25,7 @@ use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
 use crate::script_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
 };
+use crate::semantic::hir::hir_concepts::IdentOption;
 use crate::semantic::values::Value;
 use crate::{
     id_tag_decls::{
@@ -741,12 +742,15 @@ impl ScriptCompiler {
         }
     }
 
-    // TODO: Fix type metadata
     /// Returns `None` if type `TypeBoundaryFlags` is found and there's more
     /// than one boundary encoded, otherwise returns `Some`
     ///
     /// NOTE: `TypeDef` has it's `InternedId` taken rather than it's inner type.
-    pub(super) fn get_name_id_from_type_id(&self, mut type_id: TypeId) -> Option<InternedIdUTF8> {
+    pub(super) fn get_name_id_from_type_id_with_opts(
+        &self,
+        mut type_id: TypeId,
+        ident_opt: IdentOption,
+    ) -> Option<InternedIdUTF8> {
         let checked = walk_type_id_deferred!(&self.types, type_id);
 
         match &self.types[checked.inner].ty {
@@ -756,7 +760,12 @@ impl ScriptCompiler {
             // Functions can't be declared
             Type::Alias(alias_def) => self.syms[alias_def.self_id.inner()].name_id.into(),
             // WARN: Inconsistency
-            Type::TypeDef(type_def) => type_def.name_id.into(),
+            Type::TypeDef(type_def) => match ident_opt {
+                IdentOption::Outer => type_def.name_id.into(),
+                IdentOption::Inner => {
+                    self.get_name_id_from_type_id_with_opts(type_def.type_id, ident_opt)
+                }
+            },
             Type::Func(func) => func.name_id.into(),
             // Should the return type be String then?
             // This absolutely can't return a type id
@@ -772,6 +781,15 @@ impl ScriptCompiler {
                 .into(),
             Type::Deferred(_) => unreachable!(),
         }
+    }
+
+    // TODO: Fix type metadata
+    /// Returns `None` if type `TypeBoundaryFlags` is found and there's more
+    /// than one boundary encoded, otherwise returns `Some`
+    ///
+    /// NOTE: Uses `IdentOption::Default()`
+    pub(super) fn get_name_id_from_type_id(&self, mut type_id: TypeId) -> Option<InternedIdUTF8> {
+        self.get_name_id_from_type_id_with_opts(type_id, IdentOption::default())
     }
 
     pub(super) fn get_owner(&self, sym_id: SymbolId) -> ModuleId {

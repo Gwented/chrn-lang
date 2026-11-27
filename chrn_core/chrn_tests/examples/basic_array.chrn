@@ -30,7 +30,7 @@ print(x: i32, x: char)
 var->
 // What if these were called "RootDef" root definitions?
 ptr: u8
-capacity: uptr
+capacity: u32
 // The boundaries `Float` and `Integer` should also be usable as just a type that says,
 // whatever is in the schema should at most be integer, float, maybe even just `Number`,
 // as opposed to `Runtime` which makes all vague typing invisible too. Or maybe just 
@@ -67,9 +67,15 @@ for capacity {
     // List<List<str>>
     // idents = [["hi", "hi"]]
     // idents = ["hi", "hi"]
-    idents = [[2]]
-    default_val = [3]
-    serialize_as = "bin"
+    //
+    // We need map syntax and anything else missing since this requires expressing them
+    // Maybe just use [(k, v)]
+    default_val = [u32::MAX, 2, 8]
+    // Ensure
+    serialize_as = "2"
+    // Not sure if it's good that cfgs are innately arrays where "[2, "h"]" is invalid because it
+    // sees an invalid array. But maybe it's fine since we could just specify tuple syntax
+    idents = [2]
     // only_idents = "2"
     // panics
     // a {}

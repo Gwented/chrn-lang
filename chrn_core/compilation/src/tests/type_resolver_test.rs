@@ -869,7 +869,10 @@ fn standing_expr_rejects_nested_list_and_scalar_mismatch() {
     assert_eq!(resolution.ty.err_count(), 1);
     let diagnostic = &resolution.ty.diags[0];
     assert_eq!(diagnostic.level, DiagnosticLevel::Error);
-    assert_eq!(diagnostic.core_msg, "Expected `List`, found `i64`");
+    assert_eq!(
+        diagnostic.core_msg,
+        "Expected `List`, found `ArbitraryInteger`"
+    );
     assert_eq!(diagnostic.annotations.len(), 1);
     assert_eq!(diagnostic.annotations[0].kind, AnnotationKind::Primary);
     assert_eq!(

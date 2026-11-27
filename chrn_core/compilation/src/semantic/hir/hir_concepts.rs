@@ -71,7 +71,6 @@ impl TypeInfo {
     }
 }
 
-//TEST:
 /// Canonical representation of a chrn construct
 #[derive(Debug, Clone)]
 pub struct CanonicalRepre {
@@ -82,6 +81,45 @@ impl CanonicalRepre {
     pub fn new(repre: String) -> Self {
         Self { repre }
     }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct CanonicalRepreOptions {
+    ident_opt: IdentOption,
+    general_ident_opt: GeneralIdentOption,
+}
+
+impl CanonicalRepreOptions {
+    pub const fn new(ident_opt: IdentOption, general_ident_opt: GeneralIdentOption) -> Self {
+        Self {
+            ident_opt,
+            general_ident_opt,
+        }
+    }
+    pub fn only_ident_opt(ident_opt: IdentOption) -> Self {
+        Self::new(ident_opt, GeneralIdentOption::default())
+    }
+    pub fn only_general_ident_opt(general_ident_opt: GeneralIdentOption) -> Self {
+        Self::new(IdentOption::default(), general_ident_opt)
+    }
+}
+
+//TEST: Typedef usage sites may want it's actual identifier or type name
+#[derive(Debug, Default, Clone, Copy)]
+pub enum IdentOption {
+    // Hi
+    Outer,
+    #[default]
+    Inner,
+}
+
+//TEST: Depending on the scenario the identifier may need to be the specific type
+#[derive(Debug, Default, Clone, Copy)]
+pub enum GeneralIdentOption {
+    // Hi
+    #[default]
+    General,
+    Internal,
 }
 
 impl std::fmt::Display for CanonicalRepre {
@@ -115,7 +153,24 @@ impl Type {
         interner: &Intern,
         type_id: TypeId,
     ) -> CanonicalRepre {
-        CanonicalRepre::new(Self::canonical_repre_str(compiler, interner, type_id))
+        CanonicalRepre::new(Self::canonical_repre_str(
+            compiler,
+            interner,
+            type_id,
+            &CanonicalRepreOptions::default(),
+        ))
+    }
+
+    //TODO: Maybe this should be required since call sites are using invisible options
+    pub fn canonical_repre_with_opts(
+        compiler: &ScriptCompiler,
+        interner: &Intern,
+        type_id: TypeId,
+        opts: CanonicalRepreOptions,
+    ) -> CanonicalRepre {
+        CanonicalRepre::new(Self::canonical_repre_str(
+            compiler, interner, type_id, &opts,
+        ))
     }
 
     pub fn canonical_repre_builtin(
@@ -124,18 +179,31 @@ impl Type {
         builtin: &BuiltinType,
     ) -> CanonicalRepre {
         CanonicalRepre::new(Self::canonical_repre_builtin_str(
-            compiler, interner, builtin,
+            compiler,
+            interner,
+            builtin,
+            &CanonicalRepreOptions::default(),
         ))
     }
 
-    //FIX: Getting the string and representation are two different tasks. We should instead define a
-    //ruling to get the identifier then have those be private where we simply return only the
-    //SyntacticRepre version which is just a wrapper.
+    pub fn canonical_repre_builtin_with_opts(
+        compiler: &ScriptCompiler,
+        interner: &Intern,
+        builtin: &BuiltinType,
+        opts: &CanonicalRepreOptions,
+    ) -> CanonicalRepre {
+        CanonicalRepre::new(Self::canonical_repre_builtin_str(
+            compiler, interner, builtin, opts,
+        ))
+    }
+
     /// `TypeDef` has it's identifier used rather than it's inner type
     fn canonical_repre_str(
         compiler: &ScriptCompiler,
         interner: &Intern,
         mut type_id: TypeId,
+        //TODO: Maybe an option also for if general identifiers should be used orr not?
+        opts: &CanonicalRepreOptions,
     ) -> String {
         let checked = walk_type_id_deferred!(&compiler.types, type_id);
 
@@ -144,12 +212,14 @@ impl Type {
             Type::Enum(enum_def) => enum_def.self_id.inner(),
             Type::Alias(alias_def) => alias_def.self_id.inner(),
             Type::Func(func_def) => func_def.self_id.inner(),
-            //TODO: Should this remove its name id since thats' what most others doooo?
-            //Probalydlaj
-            // Same here. They both get padded anyways though so maybe not
-            Type::TypeDef(type_def) => type_def.self_id.inner(),
+            Type::TypeDef(type_def) => match opts.ident_opt {
+                IdentOption::Outer => type_def.self_id.inner(),
+                IdentOption::Inner => {
+                    return Self::canonical_repre_str(compiler, interner, type_def.type_id, opts);
+                }
+            },
             Type::BuiltinTypeInfo(info) => {
-                return Self::canonical_repre_builtin_str(compiler, interner, &info.ty);
+                return Self::canonical_repre_builtin_str(compiler, interner, &info.ty, opts);
             }
             Type::Unknown => return "Unknown".to_string(),
             Type::Boundaries(boundaries) => return boundaries.to_string(),
@@ -164,6 +234,7 @@ impl Type {
         compiler: &ScriptCompiler,
         interner: &Intern,
         builtin: &BuiltinType,
+        opts: &CanonicalRepreOptions,
     ) -> String {
         let mut needs_close = false;
         let mut s = String::new();
@@ -180,9 +251,19 @@ impl Type {
             | BuiltinType::U64
             | BuiltinType::I128
             | BuiltinType::U128
-            | BuiltinType::BigInt => s.push_str(builtins::GENERAL_INTEGER_NAME),
+            | BuiltinType::BigInt => {
+                let name = match opts.general_ident_opt {
+                    GeneralIdentOption::General => builtins::GENERAL_INTEGER_NAME,
+                    GeneralIdentOption::Internal => builtin.kind().name_str(),
+                };
+                s.push_str(name)
+            }
             BuiltinType::F32 | BuiltinType::F64 | BuiltinType::F128 | BuiltinType::BigFloat => {
-                s.push_str(builtins::GENERAL_FLOAT_NAME)
+                let name = match opts.general_ident_opt {
+                    GeneralIdentOption::General => builtins::GENERAL_FLOAT_NAME,
+                    GeneralIdentOption::Internal => builtin.kind().name_str(),
+                };
+                s.push_str(name)
             }
             BuiltinType::IPtr
             | BuiltinType::UPtr
@@ -198,19 +279,23 @@ impl Type {
                     "Set<"
                 };
                 s.push_str(prefix);
-                s.push_str(&Self::canonical_repre_str(compiler, interner, *type_id));
+                s.push_str(&Self::canonical_repre_str(
+                    compiler, interner, *type_id, opts,
+                ));
             }
             BuiltinType::Map(k, v) => {
                 needs_close = true;
                 s.push_str("Map<");
-                s.push_str(&Self::canonical_repre_str(compiler, interner, *k));
+                s.push_str(&Self::canonical_repre_str(compiler, interner, *k, opts));
                 s.push(',');
-                s.push_str(&Self::canonical_repre_str(compiler, interner, *v));
+                s.push_str(&Self::canonical_repre_str(compiler, interner, *v, opts));
             }
             BuiltinType::Tuple(type_ids) => {
                 needs_close = true;
                 for (i, type_id) in type_ids.iter().enumerate() {
-                    s.push_str(&Self::canonical_repre_str(compiler, interner, *type_id));
+                    s.push_str(&Self::canonical_repre_str(
+                        compiler, interner, *type_id, opts,
+                    ));
                     if i + 1 < type_ids.len() {
                         s.push(',');
                     }

@@ -146,6 +146,43 @@ const OPT_CASES: OptionSchema = OptionSchema::new(
     ))),
 );
 
+//TODO: Split modules
+/// Shape of input in relation to something like an integer, set, etc.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OptionSchemaInputShape {
+    Scalar,
+    Composite,
+}
+
+impl OptionSchemaInputShape {
+    /// Converts the given `TypeId` to `Self`
+    pub fn from_ty(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> Self {
+        let ground_type_id = Type::grind_type(types, type_id);
+        match &types[ground_type_id].ty {
+            Type::BuiltinTypeInfo(info) => Self::from_ty_builtin(info.ty.kind()),
+            // Shapes don't exist for these yet
+            // Maybe this should rely on type metadata instead?
+            Type::Struct(struct_def) => todo!(),
+            Type::Enum(enum_def) => todo!(),
+            Type::Func(func_def) => todo!(),
+            Type::Alias(alias_def) => todo!(),
+            Type::TypeDef(type_def) => todo!(),
+            Type::Boundaries(type_boundary_flags) => todo!(),
+            Type::Unknown => todo!(),
+            Type::Deferred(type_id) => unreachable!(),
+        }
+    }
+
+    /// Converts the given `BuiltinTypeKind` to `Self`
+    pub const fn from_ty_builtin(kind: BuiltinTypeKind) -> Self {
+        if kind.is_data_structure() {
+            Self::Composite
+        } else {
+            Self::Scalar
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum OptionSchemaType {
     Integer(IntegerMetadata),
@@ -156,12 +193,6 @@ pub enum OptionSchemaType {
     // Maybe
     Boundaries(TypeBoundaryFlags),
     List(&'static OptionSchemaType),
-}
-
-/// Shape of input in relation to something like an integer, set, etc.
-pub enum OptionSchemaInputShape {
-    Scalar,
-    Composite,
 }
 
 // static DOUBLE: &OptionSchemaType = &new_list(&new_list(&new_list(&OptionSchemaType::Str)));
@@ -199,7 +230,7 @@ impl OptionSchemaType {
     //something, meaning we need to later check if the schema is internally expecting an array of
     //something or not so that it can remove the outer list type at it's own discretion
     /// Expected shape of input to be checked against
-    pub fn input_shape(&self) -> OptionSchemaInputShape {
+    pub const fn input_shape(&self) -> OptionSchemaInputShape {
         match self {
             OptionSchemaType::Integer(_)
             | OptionSchemaType::Float(_)

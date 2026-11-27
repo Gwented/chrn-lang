@@ -167,12 +167,11 @@ pub const fn get_type_metadata_builtin(ty: &BuiltinType) -> BuiltinTypeMetadataK
         BuiltinType::Bool => BuiltinTypeMetadataKind::Bool,
         BuiltinType::Runtime => BuiltinTypeMetadataKind::Runtime,
         //TODO:
-        BuiltinType::List(type_id) => {
-            todo!()
-        }
-        BuiltinType::Set(type_id) => todo!(),
-        BuiltinType::Map(k, v) => todo!(),
-        BuiltinType::Tuple(type_ids) => todo!(),
+        BuiltinType::List(_) => BuiltinTypeMetadataKind::List,
+
+        BuiltinType::Set(_) => BuiltinTypeMetadataKind::Set,
+        BuiltinType::Map(_, _) => BuiltinTypeMetadataKind::Map,
+        BuiltinType::Tuple(_) => BuiltinTypeMetadataKind::Tuple,
     }
 }
 

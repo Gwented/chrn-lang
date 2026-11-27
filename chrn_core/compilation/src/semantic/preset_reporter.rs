@@ -542,6 +542,7 @@ pub(crate) fn create_diag_builder_preset(
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_found_sym_id.span, AnnotationKind::Primary, None)
         }
+        //TODO: Canonical
         PresetErr::TypeMismatch {
             expected_kind,
             sp_found_type_id,
@@ -551,7 +552,7 @@ pub(crate) fn create_diag_builder_preset(
             let core_msg = format!(
                 "Expected `{}`, found `{}`",
                 expected_kind.to_string(),
-                Type::to_classified(&compiler.types, sp_found_type_id.inner)
+                Type::canonical_repre(&compiler, interner, sp_found_type_id.inner)
             );
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_found_type_id.span, AnnotationKind::Primary, None)
@@ -597,10 +598,10 @@ pub(crate) fn create_diag_builder_preset(
         PresetErr::DuplicateIdents {
             sp_original,
             sp_dup,
-            classifier,
+            classification,
         } => {
             let dup_name = interner.extract_utf8_str(sp_original.inner);
-            let core_msg = format!("Duplicate {classifier} identifier `{dup_name}`");
+            let core_msg = format!("Duplicate {classification} identifier `{dup_name}`");
 
             // Maybe give `None` here..
             SourceDiagnostic::builder(

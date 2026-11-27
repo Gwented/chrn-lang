@@ -1051,7 +1051,7 @@ impl<'res> TypeResolver<'res> {
             let preset_err = PresetErr::DuplicateIdents {
                 sp_original: found.original,
                 sp_dup: found.dup,
-                classifier: ChrnClassified::Parameter,
+                classification: ChrnClassified::Parameter,
             };
 
             let builder = preset_reporter::create_diag_builder_preset(
@@ -1379,7 +1379,7 @@ impl<'res> TypeResolver<'res> {
             let preset_err = PresetErr::DuplicateIdents {
                 sp_original: found.original,
                 sp_dup: found.dup,
-                classifier: ChrnClassified::ConfigOption,
+                classification: ChrnClassified::ConfigOption,
             };
 
             let builder = preset_reporter::create_diag_builder_preset(
@@ -2215,7 +2215,7 @@ impl<'res> TypeResolver<'res> {
             let preset_err = PresetErr::DuplicateIdents {
                 sp_original: found.original,
                 sp_dup: found.dup,
-                classifier: ChrnClassified::ConfigOption,
+                classification: ChrnClassified::ConfigOption,
             };
 
             let builder = preset_reporter::create_diag_builder_preset(
@@ -2660,7 +2660,7 @@ impl<'res> TypeResolver<'res> {
             let preset_err = PresetErr::DuplicateIdents {
                 sp_original,
                 sp_dup,
-                classifier: ChrnClassified::ConfigRoot,
+                classification: ChrnClassified::ConfigRoot,
             };
 
             let builder = preset_reporter::create_diag_builder_preset(

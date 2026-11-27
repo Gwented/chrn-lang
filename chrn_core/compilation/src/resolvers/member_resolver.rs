@@ -214,7 +214,7 @@ impl MemberResolver<'_> {
             let preset_err = PresetErr::DuplicateIdents {
                 sp_original: found.original,
                 sp_dup: found.dup,
-                classifier: ChrnClassified::Field,
+                classification: ChrnClassified::Field,
             };
 
             let builder = preset_reporter::create_diag_builder_preset(
@@ -343,7 +343,7 @@ impl MemberResolver<'_> {
             let preset_err = PresetErr::DuplicateIdents {
                 sp_original: found.original,
                 sp_dup: found.dup,
-                classifier: ChrnClassified::Variant,
+                classification: ChrnClassified::Variant,
             };
 
             let builder = preset_reporter::create_diag_builder_preset(

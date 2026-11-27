@@ -497,7 +497,16 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub fn metadata(&self) {}
+    /// Returns `true` if `Self` is a data structure
+    pub const fn is_data_structure(self) -> bool {
+        match self {
+            BuiltinTypeKind::List
+            | BuiltinTypeKind::Set
+            | BuiltinTypeKind::Map
+            | BuiltinTypeKind::Tuple => true,
+            _ => false,
+        }
+    }
 
     pub fn is_numeric(&self) -> bool {
         match self {
