@@ -184,7 +184,7 @@ fn lex_compound_tokens_with_exact_spans() {
         .toks;
 
     let expected = [
-        (TokenKind::Walrus, 0, 2),
+        (TokenKind::ColonEq, 0, 2),
         (TokenKind::StaticAccess, 3, 5),
         (TokenKind::SlimArrow, 6, 8),
         (TokenKind::NotSlimArrow, 9, 11),

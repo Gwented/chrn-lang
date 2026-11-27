@@ -14,7 +14,10 @@ use std::fmt::Display;
 
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
-use crate::semantic::hir::hir_concepts::{CanonicalRepre, Type, TypeInfo};
+use crate::semantic::{
+    canonical_repre::CanonicalRepre,
+    hir::hir_concepts::{Type, TypeInfo},
+};
 
 /// Represent a configurataion description that must be followed,
 #[derive(Debug)]

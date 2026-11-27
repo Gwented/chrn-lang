@@ -164,7 +164,7 @@ impl Lexer<'_> {
                     // :=
                     let tok = if self.peek_ahead(1) == b'=' {
                         self.cursor.skip(2);
-                        Token::Walrus
+                        Token::ColonEq
                     } else if self.peek_ahead(1) == b':' {
                         // ::
                         self.cursor.skip(2);

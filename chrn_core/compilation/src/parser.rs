@@ -86,8 +86,19 @@ pub fn parse(
             Err(_) => continue,
         };
 
-        let tok = ctx.peek_tok();
+        match ctx.peek_ahead(1).tok {
+            Token::ColonEq => {
+                //WARN: Will remove let or := eventually
+                if let Ok(abs_var) = parse_var(&mut ctx, is_priv, &budget, interner) {
+                    let item = Item::Decl(AbstractDecl::Var(abs_var));
+                    ast_info.push_item(SectionKind::Neutral, item);
+                }
+                continue;
+            }
+            _ => (),
+        }
 
+        let tok = ctx.peek_tok();
         match tok {
             Token::Keyword(kw) => match kw {
                 Keyword::Bind => {
@@ -345,6 +356,9 @@ pub fn parse(
                                 None
                                 // handle it here?
                             }
+                            // I forgot why this was here but I believe it's related to the parsing
+                            // control flow
+                            //
                             // Not entirely sure about this abstraction because if we are in
                             // override, then we don't use the lookup pattern, otherwise we just use
                             // the lookup pattern. That means the pattern field itself is mutually
@@ -828,7 +842,7 @@ fn parse_nest_sect(
 //
 // Maybe, separate config and override structures. Maybe.
 // We'll see :(
-/// `root_meta_opt`: Is &mut so that cfg exprs can
+/// `current_root_meta_opt` is `mut` so that complex and override transitions can be tracked
 fn parse_cfg_expr(
     ctx: &mut ParserContext,
     budget: &ParserBudget,
@@ -858,16 +872,6 @@ fn parse_cfg_expr(
 
     let (lookup_pat, kind) =
         handle_cfg_metadata(ctx, budget, &mut current_root_meta_opt, is_root, interner)?;
-    // May be a little too much of a "hack" but this is just, if `override` is used then all later
-    // config metadata will be overidden. This is done because override needs to be inherited.
-    // let root_meta_opt = if matches!(
-    //     current_root_meta_opt,
-    //     Some(ConfigRootMetadataKind::Override)
-    // ) {
-    //     ConfigRootMetadataKind::Override.into()
-    // } else {
-    //     None
-    // };
 
     // Allows for "=>" to notify that
     if ctx.peek_tok() != Token::OCurlyBracket && ctx.peek_tok() != Token::NotSlimArrow {
@@ -876,8 +880,6 @@ fn parse_cfg_expr(
         } else {
             (" or '=>'", "member")
         };
-        // Ok what about options buddy?
-        // No.
         ctx.report_verbose(
             format!("Use a '{{' block{or_msg} to define the config {type_msg}"),
             InitialEvidence::new(
@@ -1212,6 +1214,47 @@ fn parse_override_sect(ctx: &mut ParserContext, interner: &Intern) -> Result<(),
     todo!()
 }
 
+/// Parses: ident := Expr
+fn parse_var(
+    ctx: &mut ParserContext,
+    is_priv: bool,
+    budget: &ParserBudget,
+    interner: &Intern,
+) -> Result<AbstractVar, Token> {
+    let name_span = ctx.peek_span();
+
+    let name_id = ctx.expect_id_verbose(
+        TokenKind::Id,
+        "Expected identifier for variable, found ",
+        "",
+        InitialEvidence::new(
+            SemanticEnv::Let,
+            SemanticSituation::IdentBinding,
+            //TODO: Tag
+            Branch::Neutral(NeutralBranch::Let),
+        ),
+        interner,
+    )?;
+
+    ctx.expect_verbose(
+        TokenKind::ColonEq,
+        "Expected ':=' to declare value, found ",
+        "",
+        InitialEvidence::new(
+            SemanticEnv::Let,
+            SemanticSituation::ValueBinding,
+            //TODO: PASS IN
+            Branch::Neutral(NeutralBranch::Let),
+        ),
+        interner,
+    )?;
+
+    let sp_expr = parse_expr(ctx, 0, budget, interner)?;
+    let abs_var = AbstractVar::new(name_id, name_span, sp_expr, is_priv);
+
+    Ok(abs_var)
+}
+
 fn parse_let(
     ctx: &mut ParserContext,
     is_priv: bool,
@@ -1253,9 +1296,8 @@ fn parse_let(
         interner,
     )?;
 
-    let spanned_expr = parse_expr(ctx, 0, budget, interner)?;
-
-    let abs_var = AbstractVar::new(name_id, name_span, spanned_expr, is_priv);
+    let sp_expr = parse_expr(ctx, 0, budget, interner)?;
+    let abs_var = AbstractVar::new(name_id, name_span, sp_expr, is_priv);
 
     Ok(abs_var)
 }

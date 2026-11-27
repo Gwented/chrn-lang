@@ -9,10 +9,9 @@
 //let x = [] + 2
 //let y = []
 
+
 // Fix meee
-/*let cap_idents = ["__cap", "_capacity", "_capacity"] let x = 4 let y = 3
-let x=3 let y=2
-x:=3y:=2*/
+cap_idents := [["__cap", "_capacity", "capacity"]]x:=4y:=3
 //let x = iptr::BITS
 
 /* Why does this not report the duplicate xs but reports the print values?
@@ -24,10 +23,23 @@ print(x: i32, x: char)
 // What if we allowed for front-facing definitions to just be a single nested structure?
 // Declaration in nest then just put that one nest structure in front which expands into
 // a proper front->. Maybe not since it would be more than one way to do something, which is BAD
+
+// Need this
+// let x = f128::MAX
+// Error handling is worse because ":="
+// let x: List<ArbitraryInteger> = [[24]]
+
+// Should have a note to put keywords that can only be used in a particular section to be put in
+// said section.
+/*override JAVA {
+    
+}*/
+
 front->
-// What if these were called "RootDef" root definitions?
+// I like how this example makes no sense because why are we storing an address that likely
+// won't be there. This doesn't make sense until there exists *u8 or something alike
 ptr: u8
-capacity: u32
+capacity: uptr
 // The boundaries `Float` and `Integer` should also be usable as just a type that says,
 // whatever is in the schema should at most be integer, float, maybe even just `Number`,
 // as opposed to `Runtime` which makes all vague typing invisible too. Or maybe just 
@@ -48,7 +60,7 @@ complex->
 
 // Front defined types fail as config roots
 // Brings the concern of if #bin,#scient,etsy., should be schema opts
-for capacity {
+for nest capacity {
     // Fix non-const functions like IsEmpty being let through.
     // default_val = [IsEmpty]
     // It thinks it's getting a lists of lists as input, but it's supposed to just be one list.
@@ -67,12 +79,16 @@ for capacity {
     //
     // We need map syntax and anything else missing since this requires expressing them
     // Maybe just use [(k, v)]
-    default_val = [u32::MAX, 2, 8]
-    // Ensure
-    serialize_as = "2"
-    // Not sure if it's good that cfgs are innately arrays where "[2, "h"]" is invalid because it
-    // sees an invalid array. But maybe it's fine since we could just specify tuple syntax
-    idents = [2]
+    default_val = [u32::MAX, ]
+    // This should fail later so that the type & opt can get semantic analysis
+    serialize_as = [A, A]
+    // The original is "List<List<T>> but here says "List<List<List<T>>>
+    // and it's also invalid for variables by default since it always interprets it as
+    // a variable. Would need a note of structure from the parser to keep this the same.
+    //
+    // Remove the formatting need and just consume val,sym and array
+    // At that point it would be best to say "[]" usage is the only way to insert `List`
+    idents = cap_idents
     // only_idents = "2"
     // panics
     // a {}

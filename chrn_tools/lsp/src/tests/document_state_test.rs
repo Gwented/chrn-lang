@@ -67,7 +67,7 @@ async fn test_preprocess_directive_hover_uses_context_and_absolute_utf16_range()
             .hover(&uri, position_of(text, "max_numeric_bits", occurrence))
             .await
             .expect("the ordinary binding still has semantic hover");
-        assert!(hover_text(&hover).contains("Arbitrary Integer"));
+        assert!(hover_text(&hover).contains("ArbitraryInteger"));
         assert!(!hover_text(&hover).contains("Sets the compiler's numeric bit limit"));
     }
     for occurrence in [0, 4] {
@@ -159,7 +159,7 @@ async fn test_entry_preprocess_directive_controls_imports_and_resets_after_edits
         .hover(&uri, position_of(&malformed, "boundary", 0))
         .await
         .expect("malformed directive syntax preserves analysis of valid declarations");
-    assert!(hover_text(&hover).contains("Arbitrary Integer"));
+    assert!(hover_text(&hover).contains("ArbitraryInteger"));
 }
 
 #[tokio::test(start_paused = true)]
@@ -292,7 +292,7 @@ async fn test_import_resolution_uses_unsaved_open_dependency_text_during_debounc
         .await
         .expect("the imported symbol hovers");
     assert!(
-        hover_text(&hover).contains("Arbitrary Integer"),
+        hover_text(&hover).contains("ArbitraryInteger"),
         "import analysis must use the unsaved open text, got `{}`",
         hover_text(&hover)
     );
@@ -510,7 +510,7 @@ async fn test_hover_reports_the_inferred_type_of_a_binding() {
         .expect("hovering a known binding returns contents");
 
     assert!(
-        hover_text(&hover).contains("value: Arbitrary Integer"),
+        hover_text(&hover).contains("value: ArbitraryInteger"),
         "hover reports the binding and its inferred type, got `{}`",
         hover_text(&hover)
     );
@@ -526,11 +526,11 @@ async fn test_hover_reports_array_type_and_limits_displayed_elements() {
     session.open(&uri, text).await;
 
     for (name, expected) in [
-        ("short", "short: List<i64> = \\[2, 3, 4, 7\\]"),
-        ("five", "five: List<i64> = \\[1, 2, 3, 4, 5\\]"),
-        ("long", "long: List<i64> = \\[1, 2, 3, 4, 5, ..\\]"),
+        ("short", "short: List<ArbitraryInteger> = \\[2, 3, 4, 7\\]"),
+        ("five", "five: List<ArbitraryInteger> = \\[1, 2, 3, 4, 5\\]"),
+        ("long", "long: List<ArbitraryInteger> = \\[1, 2, 3, 4, 5, ..\\]"),
         ("empty", "empty: Unknown = \\[\\]"),
-        ("scalar", "scalar: Arbitrary Integer = 9"),
+        ("scalar", "scalar: ArbitraryInteger = 9"),
     ] {
         let hover = session
             .hover(&uri, position_of(text, name, 2))

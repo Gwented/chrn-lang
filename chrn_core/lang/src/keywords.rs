@@ -42,31 +42,9 @@ pub enum Keyword {
     Virtual = 15,
 }
 
-impl ChrnClassifiable for Keyword {
-    fn to_classified(&self) -> chrn_classifier::ChrnClassified {
-        match self {
-            Keyword::Struct => ChrnClassified::Struct,
-            Keyword::Enum => ChrnClassified::Enum,
-            Keyword::Import => ChrnClassified::Import,
-            Keyword::Export => ChrnClassified::Export,
-            Keyword::Bind => ChrnClassified::Bind,
-            Keyword::Alias => ChrnClassified::Alias,
-            Keyword::Let => ChrnClassified::Let,
-            Keyword::Change => ChrnClassified::Change,
-            Keyword::Front => ChrnClassified::SectFront,
-            Keyword::Nest => ChrnClassified::SectNest,
-            Keyword::Complex => ChrnClassified::SectComplex,
-            Keyword::Override => ChrnClassified::Override,
-            Keyword::As => ChrnClassified::As,
-            Keyword::In => ChrnClassified::In,
-            Keyword::For => ChrnClassified::For,
-            Keyword::Virtual => ChrnClassified::Virtual,
-        }
-    }
-}
-
 impl Keyword {
-    pub fn name_id(self) -> InternedIdUTF8 {
+    /// Returns the `InternedIdUTF8` associated with `Self`
+    pub const fn name_id(self) -> InternedIdUTF8 {
         let id = match self {
             Keyword::Struct => intern::INTERNED_STRUCT,
             Keyword::Enum => intern::INTERNED_ENUM,
@@ -86,6 +64,11 @@ impl Keyword {
             Keyword::Virtual => intern::INTERNED_VIRTUAL,
         };
         InternedId::new(id).into_tagged::<UTF8Tag>()
+    }
+
+    /// `name_id()` returned as `&'static str`
+    pub const fn name_str(self) -> &'static str {
+        intern::index_interner_typed(self.name_id())
     }
 
     pub fn is_sect(self) -> bool {
@@ -125,6 +108,29 @@ impl Keyword {
             return None;
         }
         Keyword::try_from_interned_id(interned_id)
+    }
+}
+
+impl ChrnClassifiable for Keyword {
+    fn to_classified(&self) -> chrn_classifier::ChrnClassified {
+        match self {
+            Keyword::Struct => ChrnClassified::Struct,
+            Keyword::Enum => ChrnClassified::Enum,
+            Keyword::Import => ChrnClassified::Import,
+            Keyword::Export => ChrnClassified::Export,
+            Keyword::Bind => ChrnClassified::Bind,
+            Keyword::Alias => ChrnClassified::Alias,
+            Keyword::Let => ChrnClassified::Let,
+            Keyword::Change => ChrnClassified::Change,
+            Keyword::Front => ChrnClassified::SectFront,
+            Keyword::Nest => ChrnClassified::SectNest,
+            Keyword::Complex => ChrnClassified::SectComplex,
+            Keyword::Override => ChrnClassified::Override,
+            Keyword::As => ChrnClassified::As,
+            Keyword::In => ChrnClassified::In,
+            Keyword::For => ChrnClassified::For,
+            Keyword::Virtual => ChrnClassified::Virtual,
+        }
     }
 }
 

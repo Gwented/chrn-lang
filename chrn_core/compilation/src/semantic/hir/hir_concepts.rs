@@ -21,6 +21,7 @@ use lang::{
 use crate::{
     script_compiler::ScriptCompiler,
     semantic::{
+        canonical_repre::{CanonicalRepre, CanonicalRepreOptions, GeneralIdentOption, IdentOption},
         hir::hir_symbols::{AliasDef, EnumDef, FuncDef, StructDef, TypeDef},
         values::Value,
     },
@@ -71,67 +72,11 @@ impl TypeInfo {
     }
 }
 
-/// Canonical representation of a chrn construct
-#[derive(Debug, Clone)]
-pub struct CanonicalRepre {
-    pub repre: String,
-}
-
-impl CanonicalRepre {
-    pub fn new(repre: String) -> Self {
-        Self { repre }
-    }
-}
-
-#[derive(Debug, Default, Clone)]
-pub struct CanonicalRepreOptions {
-    ident_opt: IdentOption,
-    general_ident_opt: GeneralIdentOption,
-}
-
-impl CanonicalRepreOptions {
-    pub const fn new(ident_opt: IdentOption, general_ident_opt: GeneralIdentOption) -> Self {
-        Self {
-            ident_opt,
-            general_ident_opt,
-        }
-    }
-    pub fn only_ident_opt(ident_opt: IdentOption) -> Self {
-        Self::new(ident_opt, GeneralIdentOption::default())
-    }
-    pub fn only_general_ident_opt(general_ident_opt: GeneralIdentOption) -> Self {
-        Self::new(IdentOption::default(), general_ident_opt)
-    }
-}
-
-//TEST: Typedef usage sites may want it's actual identifier or type name
-#[derive(Debug, Default, Clone, Copy)]
-pub enum IdentOption {
-    // Hi
-    Outer,
-    #[default]
-    Inner,
-}
-
-//TEST: Depending on the scenario the identifier may need to be the specific type
-#[derive(Debug, Default, Clone, Copy)]
-pub enum GeneralIdentOption {
-    // Hi
-    #[default]
-    General,
-    Internal,
-}
-
-impl std::fmt::Display for CanonicalRepre {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.repre)
-    }
-}
-
 // Types are not given spans directly since it would over-complicate storing and add a net 12 byte
 // increase to all spans. Also, type spanning is entity symbol dependent anyways so it's likely the
 // better choice.
 //NOTE: Should be in lang?
+/// HIR for types
 #[derive(Debug)]
 pub enum Type {
     BuiltinTypeInfo(BuiltinTypeInfo),
@@ -206,7 +151,6 @@ impl Type {
         opts: &CanonicalRepreOptions,
     ) -> String {
         let checked = walk_type_id_deferred!(&compiler.types, type_id);
-
         let sym_id = match &compiler.types[checked.inner].ty {
             Type::Struct(struct_def) => struct_def.self_id.inner(),
             Type::Enum(enum_def) => enum_def.self_id.inner(),
@@ -236,7 +180,6 @@ impl Type {
         builtin: &BuiltinType,
         opts: &CanonicalRepreOptions,
     ) -> String {
-        let mut needs_close = false;
         let mut s = String::new();
 
         match builtin {
@@ -244,7 +187,6 @@ impl Type {
             | BuiltinType::U8
             | BuiltinType::I16
             | BuiltinType::U16
-            | BuiltinType::F16
             | BuiltinType::I32
             | BuiltinType::U32
             | BuiltinType::I64
@@ -258,7 +200,11 @@ impl Type {
                 };
                 s.push_str(name)
             }
-            BuiltinType::F32 | BuiltinType::F64 | BuiltinType::F128 | BuiltinType::BigFloat => {
+            BuiltinType::F16
+            | BuiltinType::F32
+            | BuiltinType::F64
+            | BuiltinType::F128
+            | BuiltinType::BigFloat => {
                 let name = match opts.general_ident_opt {
                     GeneralIdentOption::General => builtins::GENERAL_FLOAT_NAME,
                     GeneralIdentOption::Internal => builtin.kind().name_str(),
@@ -272,7 +218,6 @@ impl Type {
             | BuiltinType::Char
             | BuiltinType::Str => s.push_str(builtin.kind().name_str()),
             BuiltinType::List(type_id) | BuiltinType::Set(type_id) => {
-                needs_close = true;
                 let prefix = if let BuiltinType::List(_) = builtin {
                     "List<"
                 } else {
@@ -284,14 +229,13 @@ impl Type {
                 ));
             }
             BuiltinType::Map(k, v) => {
-                needs_close = true;
                 s.push_str("Map<");
                 s.push_str(&Self::canonical_repre_str(compiler, interner, *k, opts));
                 s.push(',');
                 s.push_str(&Self::canonical_repre_str(compiler, interner, *v, opts));
             }
             BuiltinType::Tuple(type_ids) => {
-                needs_close = true;
+                s.push_str("Tuple<");
                 for (i, type_id) in type_ids.iter().enumerate() {
                     s.push_str(&Self::canonical_repre_str(
                         compiler, interner, *type_id, opts,
@@ -303,7 +247,7 @@ impl Type {
             }
             BuiltinType::Runtime => s.push_str(BuiltinTypeKind::Runtime.name_str()),
         }
-        if needs_close {
+        if builtin.kind().is_data_structure() {
             s.push('>');
         }
 

@@ -826,7 +826,7 @@ impl<'a> ParserContext<'a> {
     //
     pub(super) fn peek_behind(&self, dest: usize) -> TokenInfo {
         // The caller must establish that the requested token precedes the current position.
-        assert!(dest <= self.cursor.pos(), "cursor position underflow");
+        debug_assert!(dest <= self.cursor.pos(), "cursor position underflow");
         self.cursor
             .peek_behind_owned_checked(dest)
             .unwrap_or_else(|| self.cursor.items[self.cursor.len() - 1].clone())

@@ -34,10 +34,11 @@ use crate::{
     },
     script_compiler::ScriptCompiler,
     semantic::{
+        canonical_repre::{CanonicalRepreOptions, GeneralIdentOption},
         compilation_unit::CompilationUnit,
         config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaInputShape},
         hir::{
-            hir_concepts::{CanonicalRepreOptions, GeneralIdentOption, IdentOption, Type},
+            hir_concepts::Type,
             hir_directives::{
                 Directive, DirectivePreprocessExpectInput, DirectivePreprocessSchema,
                 DirectiveUnparameterized,
@@ -654,11 +655,6 @@ impl<'a> ConstraintResolver<'a> {
                             AnnotationKind::Secondary,
                             "Required by this option".to_string().into(),
                         )
-                        // .add_annotation(
-                        //     err_span,
-                        //     AnnotationKind::Secondary,
-                        //     format!("Enforces `{}`").into(),
-                        // )
                     }
                     SchemaResult::UnknownOptionName => {
                         let opt_name = self.interner.extract_utf8_str(opt_ctx.sp_opt_name_id.inner);

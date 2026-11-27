@@ -36,22 +36,22 @@
 //! A name-based fallback for modules and a builtin-type fallback are applied when
 //! the semantic entity lookup yields no result.
 
-use chrn_utils::id_types::ModuleId;
+use chrn_utils::id_types::{ModuleId, TypeId};
 use chrn_utils::intern::Intern;
 use compilation::id_tag_decls::{ConfigMemberTag, EnumTag, StructTag};
 use compilation::lexer::token::Token as ScriptToken;
 use compilation::lookup::scopes::scopes_concepts::AssociatedScopeKind;
 use compilation::module::module_concepts::ModuleKind;
 use compilation::script_compiler::ScriptCompiler;
-use compilation::semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind};
+use compilation::semantic::canonical_repre::{CanonicalRepreOptions, GeneralIdentOption};
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::DirectivePreprocessSchema;
 use compilation::semantic::hir::hir_impls::{ConfigMemberMetadataKind, ImplMemberKind};
 use compilation::semantic::hir::hir_symbols::{
-    FuncForm, MemberSymbolKind, SymbolKind, SymbolOrigin, VariableState,
+    MemberSymbolKind, SymbolKind, SymbolOrigin, VariableState,
 };
 use compilation::semantic::values::Value;
-use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
+use lang::types::builtins::BuiltinTypeKind;
 use lang::types::externs::{
     CharacterEncoding, ExternPlatformType, ExternTypeRepresentation, Signedness, TypeWidth,
 };
@@ -287,7 +287,12 @@ fn symbol_hover(
         SymbolKind::Variable(var_id) => match compiler.vars[var_id].state {
             VariableState::Known(val_info_id) => {
                 let val_info = &compiler.val_infos[val_info_id];
-                let type_str = variable_type_label(compiler, val_info, interner);
+                let type_str = format_type(
+                    compiler,
+                    interner,
+                    val_info.type_id,
+                    GeneralIdentOption::General,
+                );
                 let val_str = match val_info.const_val_id {
                     Some(id) => format_value(&compiler.vals[id], compiler, interner),
                     None => "unknown".to_string(),
@@ -414,8 +419,7 @@ fn type_symbol_hover(
     let ty_info = &compiler.types[type_id];
     match &ty_info.ty {
         Type::TypeDef(type_def) => {
-            let inner = &compiler.types[type_def.type_id].ty;
-            let shallow = format_type(inner, compiler, interner, TypeDisplay::Reference);
+            let shallow = format_declared_type(compiler, interner, type_def.type_id);
             format!("**typedef**: {}", shallow)
         }
         Type::BuiltinTypeInfo(builtin_info) => {
@@ -423,7 +427,7 @@ fn type_symbol_hover(
         }
         Type::Func(func_def) => Document::func_docs(func_def.kind).compose(),
         _ => {
-            let t = format_type(&ty_info.ty, compiler, interner, TypeDisplay::Declaration);
+            let t = format_type_declaration(compiler, interner, type_id);
             let is_named_decl =
                 matches!(ty_info.ty, Type::Struct(_) | Type::Enum(_) | Type::Alias(_));
             if !is_named_decl {
@@ -461,12 +465,7 @@ fn field_hover(
 
     let struct_def = compiler.get_struct(owner_sym_id.into_tagged::<StructTag>());
     let field_repre = compiler.get_field(struct_def.fields[field_idx]);
-    let type_str = format_type(
-        &compiler.types[field_repre.type_id].ty,
-        compiler,
-        &state.interner,
-        TypeDisplay::Reference,
-    );
+    let type_str = format_declared_type(compiler, &state.interner, field_repre.type_id);
     format!("{}: {}", field_name, type_str)
 }
 
@@ -487,12 +486,7 @@ fn variant_hover(
     let enum_def = compiler.get_enum(owner_sym_id.into_tagged::<EnumTag>());
     let variant_repre = compiler.get_variant(enum_def.variants[variant_idx]);
     if let Some(vty_id) = variant_repre.type_id {
-        let type_str = format_type(
-            &compiler.types[vty_id].ty,
-            compiler,
-            &state.interner,
-            TypeDisplay::Reference,
-        );
+        let type_str = format_declared_type(compiler, &state.interner, vty_id);
         format!("{}: {}", variant_name, type_str)
     } else {
         variant_name.to_string()
@@ -567,14 +561,7 @@ fn config_member_hover(
 ) -> String {
     let cfg_member = compiler.get_cfg_member(memb_id.into_tagged::<ConfigMemberTag>());
     let name = state.interner.extract_utf8_str(cfg_member.common.name_id);
-    let type_of = |type_id| {
-        format_type(
-            &compiler.types[type_id].ty,
-            compiler,
-            &state.interner,
-            TypeDisplay::Reference,
-        )
-    };
+    let type_of = |type_id| format_declared_type(compiler, &state.interner, type_id);
 
     // Only `complex` members link to a struct/enum field or variant. `override`
     // members link to an intrinsic symbol, which carries no member to describe.
@@ -616,125 +603,31 @@ fn config_option_hover(
         .unwrap_or_else(|| format!("**{}**\n\nUnknown option", name))
 }
 
-#[derive(Clone, Copy)]
-enum TypeDisplay {
-    Declaration,
-    Reference,
-}
-
-/// Render a declaration at the top level and names in nested type positions.
-/// Nested structs, enums and aliases stay compact and do not expand recursively.
-/// Variable type label for hover.
-///
-/// Variables holding numeric literals are arbitrary internally (`i64`/`u64`/`bigint`
-/// and `f64`/`bigfloat` are implementation details of the literal). Hover shows only
-/// the generic `Arbitrary Integer` or `Arbitrary Float` labels, never the concrete
-/// arbitrary kind.
-fn variable_type_label(
-    compiler: &ScriptCompiler,
-    val_info: &compilation::semantic::values::ValueInfo,
-    interner: &Intern,
-) -> String {
-    if let Some(label) =
-        arbitrary_label_for_value(val_info.const_val_id.map(|id| &compiler.vals[id]))
-    {
-        return label.to_string();
-    }
-    if let Some(label) = arbitrary_label_for_type(compiler, val_info.type_id) {
-        return label.to_string();
-    }
-    format_type(
-        &compiler.types[val_info.type_id].ty,
-        compiler,
-        interner,
-        TypeDisplay::Reference,
-    )
-}
-
-/// Generic label from a known constant value, if it is an arbitrary numeric.
-fn arbitrary_label_for_value(val: Option<&Value>) -> Option<&'static str> {
-    match val {
-        Some(Value::ArbitraryInt(_)) => Some("Arbitrary Integer"),
-        Some(Value::ArbitraryFloat(_)) => Some("Arbitrary Float"),
-        _ => None,
-    }
-}
-
-/// Generic label from a type id that resolves to an arbitrary builtin,
-/// following `Deferred`/`TypeDef` chains. Returns `None` for concrete types.
-fn arbitrary_label_for_type(
-    compiler: &ScriptCompiler,
-    mut type_id: chrn_utils::id_types::TypeId,
-) -> Option<&'static str> {
-    for _ in 0..chrn_utils::MAX_LOOPS {
-        match &compiler.types[type_id].ty {
-            Type::BuiltinTypeInfo(builtin_info) => {
-                return match builtin_info.ty.kind() {
-                    BuiltinTypeKind::I64 | BuiltinTypeKind::U64 | BuiltinTypeKind::BigInt => {
-                        Some("Arbitrary Integer")
-                    }
-                    BuiltinTypeKind::F64 | BuiltinTypeKind::BigFloat => Some("Arbitrary Float"),
-                    _ => None,
-                };
-            }
-            Type::TypeDef(type_def) => type_id = type_def.type_id,
-            Type::Deferred(inner) => type_id = *inner,
-            _ => return None,
-        }
-    }
-    None
+fn format_declared_type(compiler: &ScriptCompiler, interner: &Intern, type_id: TypeId) -> String {
+    format_type(compiler, interner, type_id, GeneralIdentOption::Internal)
 }
 
 fn format_type(
-    ty: &Type,
     compiler: &ScriptCompiler,
     interner: &Intern,
-    style: TypeDisplay,
+    type_id: TypeId,
+    general_ident_opt: GeneralIdentOption,
 ) -> String {
-    match ty {
-        Type::BuiltinTypeInfo(builtin_info) => match &builtin_info.ty {
-            BuiltinType::List(type_id) => {
-                let inner = &compiler.types[*type_id].ty;
-                format!(
-                    "List<{}>",
-                    format_type(inner, compiler, interner, TypeDisplay::Reference)
-                )
-            }
-            BuiltinType::Set(type_id) => {
-                let inner = &compiler.types[*type_id].ty;
-                format!(
-                    "Set<{}>",
-                    format_type(inner, compiler, interner, TypeDisplay::Reference)
-                )
-            }
-            BuiltinType::Map(kid, vid) => {
-                let k = &compiler.types[*kid].ty;
-                let v = &compiler.types[*vid].ty;
-                format!(
-                    "Map<{}, {}>",
-                    format_type(k, compiler, interner, TypeDisplay::Reference),
-                    format_type(v, compiler, interner, TypeDisplay::Reference)
-                )
-            }
-            BuiltinType::Tuple(type_ids) => {
-                let elems: Vec<String> = type_ids
-                    .iter()
-                    .map(|type_id| {
-                        let ty = &compiler.types[*type_id].ty;
-                        format_type(ty, compiler, interner, TypeDisplay::Reference)
-                    })
-                    .collect();
-                format!("Tuple<{}>", elems.join(", "))
-            }
-            BuiltinType::Runtime => "Runtime".into(),
-            b => interner.extract_utf8_str(b.kind().name_id()).to_string(),
-        },
+    let opts = CanonicalRepreOptions::only_general_ident_opt(general_ident_opt);
+    Type::canonical_repre_with_opts(compiler, interner, type_id, opts).repre
+}
+
+/// Expand the hovered declaration while keeping its referenced types compact.
+fn format_type_declaration(
+    compiler: &ScriptCompiler,
+    interner: &Intern,
+    mut type_id: TypeId,
+) -> String {
+    let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
+    let type_id = checked.inner;
+    match &compiler.types[type_id].ty {
         Type::Struct(struct_def) => {
             let name = interner.extract_utf8_str(compiler.syms[struct_def.self_id.inner()].name_id);
-
-            if matches!(style, TypeDisplay::Reference) {
-                return name.to_string();
-            }
 
             if struct_def.fields.is_empty() {
                 format!("struct {} {{}}", name)
@@ -745,9 +638,7 @@ fn format_type(
                     .map(|memb_id| {
                         let field = compiler.get_field(*memb_id);
                         let field_name = interner.extract_utf8_str(field.name_id);
-                        let field_ty = &compiler.types[field.type_id].ty;
-                        let field_ty_str =
-                            format_type(field_ty, compiler, interner, TypeDisplay::Reference);
+                        let field_ty_str = format_declared_type(compiler, interner, field.type_id);
                         format!("\t{}: {}", field_name, field_ty_str)
                     })
                     .collect();
@@ -756,10 +647,6 @@ fn format_type(
         }
         Type::Enum(enum_def) => {
             let name = interner.extract_utf8_str(compiler.syms[enum_def.self_id.inner()].name_id);
-
-            if matches!(style, TypeDisplay::Reference) {
-                return name.to_string();
-            }
 
             if enum_def.variants.is_empty() {
                 format!("enum {} {{}}", name)
@@ -772,9 +659,7 @@ fn format_type(
                         let variant_name = interner.extract_utf8_str(variant.name_id);
 
                         if let Some(type_id) = variant.type_id {
-                            let variant_ty = &compiler.types[type_id].ty;
-                            let variant_ty_str =
-                                format_type(variant_ty, compiler, interner, TypeDisplay::Reference);
+                            let variant_ty_str = format_declared_type(compiler, interner, type_id);
                             format!("\t{}: {}", variant_name, variant_ty_str)
                         } else {
                             format!("\t{}", variant_name)
@@ -784,54 +669,22 @@ fn format_type(
                 format!("enum {} {{\n{}\n}}", name, variants.join("\n"))
             }
         }
-        Type::Func(func) => {
-            let name = interner.extract_utf8_str(func.name_id);
-            let prefix = match func.kind.form() {
-                FuncForm::Call => "function",
-                FuncForm::Predicate => "predicate",
-            };
-
-            format!("{prefix} {name}")
-        }
         Type::Alias(alias_def) => {
             let name = interner.extract_utf8_str(compiler.syms[alias_def.self_id.inner()].name_id);
-
-            if matches!(style, TypeDisplay::Reference) {
-                return name.to_string();
-            }
 
             let params: Vec<String> = alias_def
                 .params
                 .iter()
                 .map(|p| {
                     let p_name = interner.extract_utf8_str(compiler.syms[p.sym_id].name_id);
-                    let p_constraint = format_type(
-                        &compiler.types[p.type_id].ty,
-                        compiler,
-                        interner,
-                        TypeDisplay::Reference,
-                    );
+                    let p_constraint = format_declared_type(compiler, interner, p.type_id);
                     format!("{}: {}", p_name, p_constraint)
                 })
                 .collect();
 
             format!("alias {}({})", name, params.join(", "))
         }
-        Type::TypeDef(type_def) => {
-            let inner = &compiler.types[type_def.type_id].ty;
-            format_type(inner, compiler, interner, style)
-        }
-        Type::Boundaries(flags) => flags
-            .to_fmt_vec()
-            .iter()
-            .map(|f| f.to_string())
-            .collect::<Vec<_>>()
-            .join(" + "),
-        Type::Deferred(type_id) => {
-            let inner = &compiler.types[*type_id].ty;
-            format_type(inner, compiler, interner, style)
-        }
-        Type::Unknown => "Unknown".into(),
+        _ => format_declared_type(compiler, interner, type_id),
     }
 }
 

@@ -25,7 +25,7 @@ use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
 use crate::script_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
 };
-use crate::semantic::hir::hir_concepts::IdentOption;
+use crate::semantic::canonical_repre::IdentOption;
 use crate::semantic::values::Value;
 use crate::{
     id_tag_decls::{

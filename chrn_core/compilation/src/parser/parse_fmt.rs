@@ -3,9 +3,9 @@ use lang::chrn_classifier::ChrnClassifiable;
 
 use crate::lexer::token::{Token, TokenFloat, TokenInt, TokenString};
 
-/// Helper to reduce boiler-plate of formatting a given token
+/// Formats `Token`
 pub(super) fn fmt_tok(tok: Token, interner: &Intern) -> String {
-    let fmtted = match tok {
+    match tok {
         Token::Def => "`@def`".to_string(),
         Token::End => "`@end`".to_string(),
         Token::Id(name_id)
@@ -24,7 +24,7 @@ pub(super) fn fmt_tok(tok: Token, interner: &Intern) -> String {
             let ident = interner.extract_utf8_str(name_id);
             format!("\"{ident}\"")
         }
-        Token::Keyword(kw) => format!("keyword `{}`", kw.to_classified().to_string()),
+        Token::Keyword(kw) => format!("keyword `{}`", kw.to_classified()),
         Token::Invalid(name_id) => {
             let invalid_msg = interner.extract_utf8_str(name_id);
             let new_msg = format!("invalid token \"{invalid_msg}\"");
@@ -33,7 +33,5 @@ pub(super) fn fmt_tok(tok: Token, interner: &Intern) -> String {
         Token::Char(ch) => format!("'{ch}'"),
         Token::BoolLiteral(boolean) => format!("bool literal `{}`", boolean),
         t => format!("`{}`", t.kind()),
-    };
-
-    fmtted
+    }
 }

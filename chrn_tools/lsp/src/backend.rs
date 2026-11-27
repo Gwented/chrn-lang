@@ -1951,7 +1951,7 @@ impl LanguageServer for Backend {
                     ScriptToken::HashSymbol => SemanticTokenType::Regexp.as_u32(),
                     ScriptToken::Assign
                     | ScriptToken::EqualTo
-                    | ScriptToken::Walrus
+                    | ScriptToken::ColonEq
                     | ScriptToken::Comma
                     | ScriptToken::DotRangeInclusive
                     | ScriptToken::Slash

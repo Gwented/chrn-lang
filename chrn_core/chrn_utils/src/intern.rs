@@ -377,7 +377,9 @@ pub struct Intern {
     // There has to be a better way.
 }
 
-// Should this be typed?
+pub const fn index_interner_typed(interned_id: InternedIdUTF8) -> &'static str {
+    PRELOADED_STRINGS[interned_id.inner().id as usize].0
+}
 pub const fn index_interner(idx: usize) -> &'static str {
     PRELOADED_STRINGS[idx].0
 }

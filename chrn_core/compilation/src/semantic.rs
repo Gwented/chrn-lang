@@ -1,5 +1,6 @@
 pub mod algo;
 pub mod arbitraries;
+pub mod canonical_repre;
 pub mod checker_helpers;
 pub mod compilation_unit;
 pub mod config_schemas;

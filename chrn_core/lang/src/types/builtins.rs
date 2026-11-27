@@ -186,8 +186,9 @@ impl ChrnClassifiable for BuiltinTypeKind {
 }
 
 impl BuiltinTypeKind {
+    /// `name_id()` returned as `&'static str`
     pub const fn name_str(self) -> &'static str {
-        intern::index_interner(self.name_id().inner().id as usize)
+        intern::index_interner_typed(self.name_id())
     }
 
     //TODO: Since type metadata needs to reflect more complicated type constraints, it may need to
@@ -340,6 +341,7 @@ impl BuiltinTypeKind {
         }
     }
 
+    /// Returns the `InternedIdUTF8` associated with `Self`
     pub const fn name_id(self) -> InternedIdUTF8 {
         let id = match self {
             BuiltinTypeKind::I8 => intern::INTERNED_I8,

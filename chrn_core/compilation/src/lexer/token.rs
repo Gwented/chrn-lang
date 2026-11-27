@@ -89,9 +89,9 @@ pub enum StringForm {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Token {
     // To help with error messages
-    /// Represents @def
+    /// @def
     Def,
-    /// Represents @end
+    /// @end
     End,
     Keyword(Keyword),
     BoolLiteral(bool),
@@ -110,19 +110,20 @@ pub enum Token {
     CParen,
     OBracket,
     CBracket,
+    /// ::
     StaticAccess,
     OCurlyBracket,
     CCurlyBracket,
     OAngleBracket,
     CAngleBracket,
     QuestionMark,
+    /// =
     Assign,
     EqualTo,
     Semicolon,
     Colon,
-    // This name NEEDS to be changed
-    // Maybe change to DefinedAs since that is it's mathematical purpose.
-    Walrus,
+    /// :=
+    ColonEq,
     Comma,
     SlimArrow,
     // Ignore this name
@@ -167,7 +168,7 @@ impl Token {
             Token::Assign => TokenKind::Assign,
             Token::EqualTo => TokenKind::EqualTo,
             Token::Poison => TokenKind::Poison,
-            Token::Walrus => TokenKind::Walrus,
+            Token::ColonEq => TokenKind::ColonEq,
             Token::OAngleBracket => TokenKind::OAngleBracket,
             Token::CAngleBracket => TokenKind::CAngleBracket,
             Token::Comma => TokenKind::Comma,
@@ -247,7 +248,7 @@ pub enum TokenKind {
     EqualTo,
     GreaterOrEq,
     LessOrEq,
-    Walrus,
+    ColonEq,
     OAngleBracket,
     CAngleBracket,
     Comma,
@@ -331,7 +332,7 @@ impl Display for TokenKind {
             TokenKind::Ampersand => write!(f, "&"),
             TokenKind::ExclamationPoint => write!(f, "!"),
             TokenKind::Asterisk => write!(f, "*"),
-            TokenKind::Walrus => write!(f, ":="),
+            TokenKind::ColonEq => write!(f, ":="),
             TokenKind::Tilde => write!(f, "~"),
             TokenKind::Semicolon => write!(f, ";"),
             TokenKind::Dot => write!(f, "."),
@@ -365,7 +366,7 @@ pub(crate) const C_CURLY_BRACKET: u64 = 1 << 8;
 pub(crate) const QUESTION_MARK: u64 = 1 << 9;
 pub(crate) const ASSIGN: u64 = 1 << 10;
 pub(crate) const EQUAL_TO: u64 = 1 << 11;
-pub(crate) const WALRUS: u64 = 1 << 12;
+pub(crate) const COLON_EQ: u64 = 1 << 12;
 pub(crate) const O_ANGLE_BRACKET: u64 = 1 << 13;
 pub(crate) const C_ANGLE_BRACKET: u64 = 1 << 14;
 pub(crate) const COMMA: u64 = 1 << 15;
@@ -420,7 +421,7 @@ impl TokenKind {
             TokenKind::QuestionMark => QUESTION_MARK,
             TokenKind::Assign => ASSIGN,
             TokenKind::EqualTo => EQUAL_TO,
-            TokenKind::Walrus => WALRUS,
+            TokenKind::ColonEq => COLON_EQ,
             TokenKind::OAngleBracket => O_ANGLE_BRACKET,
             TokenKind::CAngleBracket => C_ANGLE_BRACKET,
             TokenKind::Comma => COMMA,
