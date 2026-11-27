@@ -2458,15 +2458,15 @@ fn trivia_with_embedding_def_and_end() {
     let mut interner = Intern::init();
     let mut cfg = ChrnConfig::default();
 
-    let src: &[u8] = b"@def\n  var x = 1\n@end";
+    let src: &[u8] = b"@def\n  front x = 1\n@end";
     let output = Lexer::new(SourceRegionId::new(0), SourceId::new(0), src, 0, &mut cfg)
         .tokenize(&mut interner);
 
-    // Tokens: Def, var, x, =, 1, End
+    // Tokens: Def, front, x, =, 1, End
     assert_eq!(output.toks[0].tok, Token::Def);
     assert_eq!(output.toks[0].leading_trivia_indices, 0..0);
 
-    assert!(matches!(output.toks[1].tok, Token::Keyword(Keyword::Var)));
+    assert!(matches!(output.toks[1].tok, Token::Keyword(Keyword::Front)));
     assert_eq!(output.toks[1].leading_trivia_indices, 0..2); // \n, "  "
     assert_eq!(output.trivia[0].kind, TriviaKind::Newline);
     assert_eq!(output.trivia[1].kind, TriviaKind::Whitespace);

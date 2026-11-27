@@ -10,7 +10,7 @@ use chrn_utils::{
 
 use crate::{
     lookup::scopes::scopes_concepts::{
-        AssociatedScopeKind, SCOPE_NEST_ONLY, SCOPE_VAR_ONLY, ScopeInfo, ScopeLookupPattern,
+        AssociatedScopeKind, SCOPE_FRONT_ONLY, SCOPE_NEST_ONLY, ScopeInfo, ScopeLookupPattern,
         ScopeLookupPreferenceFlags, ScopeType, SymbolLookupOutput,
     },
     module::module_concepts::ModuleKind,
@@ -520,7 +520,7 @@ fn compute_accessible_scopes<'a>(
         ScopeLookupPattern::NoRestrictions
         // | ScopeLookupPattern::InNamespaceNoRestrictions
         | ScopeLookupPattern::NamespaceOnly => accessible_scopes,
-        ScopeLookupPattern::OnlyVar => &SCOPE_VAR_ONLY,
+        ScopeLookupPattern::OnlyFront => &SCOPE_FRONT_ONLY,
         ScopeLookupPattern::OnlyNest => &SCOPE_NEST_ONLY,
     }
 }

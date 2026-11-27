@@ -62,8 +62,8 @@ impl TextBuilder<'_> {
         //                 self.fmt_sect_neutral(ast_ids, &mut all_text_hirs);
         //                 self.decrease_indent();
         //             }
-        //             AbstractSection::Var(ast_ids) => {
-        //                 // "var"
+        //             AbstractSection::Front(ast_ids) => {
+        //                 // "front"
         //                 self.append_leading_trivia(&mut all_text_hirs);
         //                 let span = self.advance_spanned().span;
         //                 dbg!(self.peek_tok());

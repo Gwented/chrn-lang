@@ -31,7 +31,7 @@ impl ScopeInfo {
 
 pub const SCOPE_CORE: u8 = 1 << 0;
 pub const SCOPE_NEUTRAL: u8 = 1 << 1;
-pub const SCOPE_VAR: u8 = 1 << 2;
+pub const SCOPE_FRONT: u8 = 1 << 2;
 pub const SCOPE_NEST: u8 = 1 << 3;
 pub const SCOPE_COMPLEX: u8 = 1 << 4;
 pub const SCOPE_OVERRIDE: u8 = 1 << 5;
@@ -47,8 +47,8 @@ pub static SCOPE_CORE_ENCODED_SCOPES: [ScopeType; 1] = [ScopeType::Core];
 pub static SCOPE_NEUTRAL_ENCODED_SCOPES: [ScopeType; 3] =
     [ScopeType::Neutral, ScopeType::Compiler, ScopeType::Core];
 
-/// Elements ordered to fit the languages rules of section `var`
-pub static SCOPE_VAR_ENCODED_SCOPES: [ScopeType; 4] = [
+/// Elements ordered to fit the languages rules of section `front`
+pub static SCOPE_FRONT_ENCODED_SCOPES: [ScopeType; 4] = [
     ScopeType::Nest,
     ScopeType::Neutral,
     ScopeType::Compiler,
@@ -57,7 +57,7 @@ pub static SCOPE_VAR_ENCODED_SCOPES: [ScopeType; 4] = [
 
 /// Elements ordered to fit the languages rules of section `nest`
 pub static SCOPE_NEST_ENCODED_SCOPES: [ScopeType; 5] = [
-    ScopeType::Var,
+    ScopeType::Front,
     ScopeType::Nest,
     ScopeType::Neutral,
     ScopeType::Compiler,
@@ -67,7 +67,7 @@ pub static SCOPE_NEST_ENCODED_SCOPES: [ScopeType; 5] = [
 // Doesn't have itself because complex assigns properties for types, nothing more.
 /// Elements ordered to fit the needs of scope `complex`
 pub static SCOPE_COMPLEX_ENCODED_SCOPES: [ScopeType; 6] = [
-    ScopeType::Var,
+    ScopeType::Front,
     ScopeType::Nest,
     ScopeType::Neutral,
     ScopeType::Compiler,
@@ -78,7 +78,7 @@ pub static SCOPE_COMPLEX_ENCODED_SCOPES: [ScopeType; 6] = [
 // /// Elements ordered to fit the needs of scope `override`
 // pub static SCOPE_OVERRIDE_ENCODED_SCOPES: [ScopeType; 6] = [
 //     ScopeType::Override,
-//     ScopeType::Var,
+//     ScopeType::Front,
 //     ScopeType::Nest,
 //     ScopeType::Neutral,
 //     ScopeType::Compiler,
@@ -87,10 +87,10 @@ pub static SCOPE_COMPLEX_ENCODED_SCOPES: [ScopeType; 6] = [
 
 //WARN: Suspicious accessibility
 pub static SCOPE_LOCAL_ENCODED_SCOPES: [ScopeType; 1] = [ScopeType::Local];
-pub static SCOPE_VAR_ONLY: [ScopeType; 1] = [ScopeType::Var];
+pub static SCOPE_FRONT_ONLY: [ScopeType; 1] = [ScopeType::Front];
 pub static SCOPE_NEST_ONLY: [ScopeType; 1] = [ScopeType::Nest];
 
-// Neutral, var, nest, and complex scopes can only access variables from neutral and nest.
+// Neutral, front, nest, and complex scopes can only access variables from neutral and nest.
 // Override is unsure
 #[derive(Debug)]
 pub struct Scope {
@@ -169,7 +169,7 @@ pub enum ScopeType {
     Core,
     Local,
     Neutral,
-    Var,
+    Front,
     Nest,
     Complex,
     // Override,
@@ -185,7 +185,7 @@ impl ScopeType {
             // Neutral can only access neutral because this section is purely for declaring and
             // using in other sections
             ScopeType::Neutral => &SCOPE_NEUTRAL_ENCODED_SCOPES,
-            ScopeType::Var => &SCOPE_VAR_ENCODED_SCOPES,
+            ScopeType::Front => &SCOPE_FRONT_ENCODED_SCOPES,
             // ScopeType::Override => &SCOPE_OVERRIDE_ENCODED_SCOPES,
             ScopeType::Nest => &SCOPE_NEST_ENCODED_SCOPES,
             ScopeType::Complex => &SCOPE_COMPLEX_ENCODED_SCOPES,
@@ -199,7 +199,7 @@ impl ScopeType {
         match self {
             ScopeType::Core => SCOPE_CORE,
             ScopeType::Neutral => SCOPE_NEUTRAL,
-            ScopeType::Var => SCOPE_VAR,
+            ScopeType::Front => SCOPE_FRONT,
             ScopeType::Nest => SCOPE_NEST,
             ScopeType::Complex => SCOPE_COMPLEX,
             // ScopeType::Override => SCOPE_OVERRIDE,
@@ -218,7 +218,7 @@ impl ScopeType {
             | ScopeType::Nest
             // I don't know does it?
             | ScopeType::Compiler
-            | ScopeType::Var => false,
+            | ScopeType::Front => false,
         }
     }
 }
@@ -244,9 +244,9 @@ pub enum ScopeLookupPattern {
     /// Lookup that only allows `nest` to be searched and enforces it's the only section
     /// that can be searched
     OnlyNest,
-    /// Lookup that only allows `var` to be searched and enforces it's the only section
+    /// Lookup that only allows `front` to be searched and enforces it's the only section
     /// that can be searched
-    OnlyVar,
+    OnlyFront,
 }
 
 // TODO: Formattable
@@ -255,7 +255,7 @@ impl std::fmt::Display for ScopeType {
         match self {
             ScopeType::Core => write!(f, "core"),
             ScopeType::Neutral => write!(f, "neutral"),
-            ScopeType::Var => write!(f, "var"),
+            ScopeType::Front => write!(f, "front"),
             ScopeType::Nest => write!(f, "nest"),
             ScopeType::Complex => write!(f, "complex"),
             ScopeType::Local => write!(f, "local"),

@@ -22,7 +22,7 @@ pub const INTERNED_ALIAS: u32 = 6;
 pub const INTERNED_LET: u32 = 7;
 pub const INTERNED_CHANGE: u32 = 8;
 pub const INTERNED_AS: u32 = 9;
-pub const INTERNED_VAR: u32 = 10;
+pub const INTERNED_FRONT: u32 = 10;
 pub const INTERNED_NEST: u32 = 11;
 pub const INTERNED_COMPLEX: u32 = 12;
 pub const INTERNED_OVERRIDE: u32 = 13;
@@ -200,7 +200,7 @@ pub static PRELOADED_STRINGS: [(&str, u32); INTERNER_PRELOAD_LEN] = [
     ("let", INTERNED_LET),
     ("change", INTERNED_CHANGE),
     ("as", INTERNED_AS),
-    ("var", INTERNED_VAR),
+    ("front", INTERNED_FRONT),
     ("nest", INTERNED_NEST),
     ("complex", INTERNED_COMPLEX),
     ("override", INTERNED_OVERRIDE),

@@ -33,9 +33,9 @@ fn nameresolver_duplicate_simple_test() {
         diags
     );
 
-    // -- VAR --
+    // -- FRONT --
     let wrong = "
-            var->
+            front->
                 duplicate: i32
                 duplicate: i8
             ";
@@ -50,7 +50,7 @@ fn nameresolver_duplicate_simple_test() {
     );
 
     let correct = "
-            var->
+            front->
                 original: u32
                 new: i8
             ";
@@ -104,7 +104,7 @@ export let export_var = 1
 alias priv_alias() = [true]
 export alias export_alias() = [true]
 
-var->
+front->
     priv_typedef: i32
     export export_typedef: i32
 

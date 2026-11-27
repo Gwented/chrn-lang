@@ -59,9 +59,9 @@ fn keyword_intern_alignment() {
         "INTERNED_AS (8) should be 'as'"
     );
     assert_eq!(
-        "var",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_VAR).into_tagged::<UTF8Tag>()),
-        "INTERNED_VAR (9) should be 'var'"
+        "front",
+        interner.extract_utf8_str(InternedId::new(intern::INTERNED_FRONT).into_tagged::<UTF8Tag>()),
+        "INTERNED_FRONT (9) should be 'front'"
     );
     assert_eq!(
         "nest",

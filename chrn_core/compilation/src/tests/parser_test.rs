@@ -1,5 +1,6 @@
 use super::helpers::*;
 use crate::lexer::notations::{FloatNotation, IntegerNotation};
+use crate::lookup::scopes::scopes_concepts::ScopeLookupPattern;
 use crate::parser::ast::ast_concepts::{
     AbstractConfig, AbstractConfigKind, AbstractImpl, BinaryOp, Item, SectionKind, UnaryOp,
 };
@@ -369,43 +370,43 @@ fn parse_alias_with_directives() {
 }
 
 // =============================================================================
-// Var section tests
+// Front section tests
 // =============================================================================
 
 #[test]
-fn parse_var_section_single_typedef() {
-    let text = "var->\n    x: i32";
-    // var = 0..3, -> = 3..5, \n = 5, spaces = 6..9, x = 10, : = 11, space = 12, i32 = 13..16
+fn parse_front_section_single_typedef() {
+    let text = "front->\n    x: i32";
+    // front = 0..5, -> = 5..7, \n = 7, spaces = 8..12, x = 12, : = 13, space = 14, i32 = 15..18
     let (ast, interner) = parse_text(text);
 
-    let sect = ast.sections[SectionKind::Var as usize]
+    let sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected a var section");
+        .expect("expected a front section");
     assert_eq!(sect.nodes.len(), 1);
 
     let typedef = ast.get_typedef(sect.nodes[0]);
     assert_eq!(interner.extract_utf8_str(typedef.name_id), "x");
-    // name_span: "x" at byte 10..11
-    assert_eq!(typedef.name_span.start, 10);
-    assert_eq!(typedef.name_span.end, 11);
+    // name_span: "x" at byte 12..13
+    assert_eq!(typedef.name_span.start, 12);
+    assert_eq!(typedef.name_span.end, 13);
 
     match &typedef.sp_ty_expr.inner {
         TypeExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "i32"),
         other => panic!("expected TypeExpr::Var, got {other:?}"),
     }
-    // Type span: "i32" at bytes 13..16
-    assert_eq!(typedef.sp_ty_expr.span.start, 13);
-    assert_eq!(typedef.sp_ty_expr.span.end, 16);
+    // Type span: "i32" at bytes 15..18
+    assert_eq!(typedef.sp_ty_expr.span.start, 15);
+    assert_eq!(typedef.sp_ty_expr.span.end, 18);
 }
 
 #[test]
-fn parse_var_section_multiple_typedefs() {
-    let text = "var->\n    x: i32\n    y: string";
+fn parse_front_section_multiple_typedefs() {
+    let text = "front->\n    x: i32\n    y: string";
     let (ast, interner) = parse_text(text);
 
-    let sect = ast.sections[SectionKind::Var as usize]
+    let sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected a var section");
+        .expect("expected a front section");
     assert_eq!(sect.nodes.len(), 2);
 
     let td0 = ast.get_typedef(sect.nodes[0]);
@@ -424,11 +425,11 @@ fn parse_var_section_multiple_typedefs() {
 }
 
 #[test]
-fn parse_var_typedef_with_conditions() {
-    let text = "var->\n    x: i32 [x > 0]";
+fn parse_front_typedef_with_conditions() {
+    let text = "front->\n    x: i32 [x > 0]";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     assert_eq!(td.conds.len(), 1, "expected one condition");
     match &td.conds[0].inner {
         AstExpr::BinaryExpr {
@@ -440,11 +441,11 @@ fn parse_var_typedef_with_conditions() {
 }
 
 #[test]
-fn parse_var_typedef_with_directives() {
-    let text = "var->\n    x: i32 #warn";
+fn parse_front_typedef_with_directives() {
+    let text = "front->\n    x: i32 #warn";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     assert_eq!(td.directives.len(), 1);
     assert_eq!(
         interner.extract_utf8_str(td.directives[0].sp_name_id.inner),
@@ -453,24 +454,24 @@ fn parse_var_typedef_with_directives() {
 }
 
 #[test]
-fn parse_var_typedef_with_trailing_comma() {
-    let text = "var->\n    x: i32,";
+fn parse_front_typedef_with_trailing_comma() {
+    let text = "front->\n    x: i32,";
     let (ast, interner) = parse_text(text);
 
-    let sect = ast.sections[SectionKind::Var as usize]
+    let sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected a var section");
+        .expect("expected a front section");
     assert_eq!(sect.nodes.len(), 1);
     let td = ast.get_typedef(sect.nodes[0]);
     assert_eq!(interner.extract_utf8_str(td.name_id), "x");
 }
 
 #[test]
-fn parse_var_export_typedef() {
-    let text = "var->\n    export x: i32";
+fn parse_front_export_typedef() {
+    let text = "front->\n    export x: i32";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     assert_eq!(interner.extract_utf8_str(td.name_id), "x");
     assert!(!td.is_priv, "export typedef should be public");
     match &td.sp_ty_expr.inner {
@@ -652,19 +653,17 @@ fn parse_complex_config_root() {
 }
 
 #[test]
-fn parse_complex_config_var_prefix() {
-    let text = "complex->\n    var MyConfig { opt = [1] }";
-    // var prefix at byte 14..17
+fn parse_complex_config_front_prefix() {
+    let text = "complex->\n    front MyConfig { opt = [1] }";
     let (ast, interner) = parse_text(text);
 
     let cfg = ast.get_cfg_root(section_items(&ast, SectionKind::Complex)[0]);
     assert_eq!(interner.extract_utf8_str(cfg_name_id(cfg)), "MyConfig");
     assert!(matches!(cfg.kind, AbstractConfigKind::Root(_, _)));
-    // The lookup pattern was changed by the `var` keyword — we can verify it was consumed
-    // correctly because the span starts at the name, not at `var`.
-    // `var` is at bytes 14..17, then space, then "MyConfig" spans 18..26
-    assert_eq!(cfg_name_span(cfg).start, 18);
-    assert_eq!(cfg_name_span(cfg).end, 26);
+    assert_eq!(cfg.lookup_pat, ScopeLookupPattern::OnlyFront);
+    // `front` is at bytes 14..19, then space, then "MyConfig" spans 20..28
+    assert_eq!(cfg_name_span(cfg).start, 20);
+    assert_eq!(cfg_name_span(cfg).end, 28);
 }
 
 #[test]
@@ -1018,10 +1017,10 @@ fn parse_expr_call_with_args() {
 
 #[test]
 fn parse_predicate_call_preserves_conditions_and_following_declarations() {
-    let text = "var->\nfield: i8 [Range(i8::MIN, i8::MAX), !IsEmpty()]\nafter: bool";
+    let text = "front->\nfield: i8 [Range(i8::MIN, i8::MAX), !IsEmpty()]\nafter: bool";
     let (ast, diags, interner) = parse_text_with_diags(text);
     assert!(diags.is_empty(), "{diags:?}");
-    let items = section_items(&ast, SectionKind::Var);
+    let items = section_items(&ast, SectionKind::Front);
     assert_eq!(items.len(), 2);
     let field = ast.get_typedef(items[0]);
     assert_eq!(interner.extract_utf8_str(field.name_id), "field");
@@ -1280,10 +1279,10 @@ fn parse_expr_default() {
 
 #[test]
 fn parse_type_expr_simple() {
-    let text = "var->\n    t: i32";
+    let text = "front->\n    t: i32";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     match &td.sp_ty_expr.inner {
         TypeExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "i32"),
         other => panic!("expected TypeExpr::Var, got {other:?}"),
@@ -1292,10 +1291,10 @@ fn parse_type_expr_simple() {
 
 #[test]
 fn parse_type_expr_generic() {
-    let text = "var->\n    t: List<i32>";
+    let text = "front->\n    t: List<i32>";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     match &td.sp_ty_expr.inner {
         TypeExpr::Generic(g) => {
             assert_eq!(interner.extract_utf8_str(g.base), "List");
@@ -1311,10 +1310,10 @@ fn parse_type_expr_generic() {
 
 #[test]
 fn parse_type_expr_path() {
-    let text = "var->\n    t: module::Type";
+    let text = "front->\n    t: module::Type";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     match &td.sp_ty_expr.inner {
         TypeExpr::Path(path) => {
             assert_eq!(path.len(), 2);
@@ -1337,10 +1336,10 @@ fn parse_type_expr_path() {
 
 #[test]
 fn parse_type_expr_generic_path() {
-    let text = "var->\n    t: module::List<i32>";
+    let text = "front->\n    t: module::List<i32>";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     match &td.sp_ty_expr.inner {
         TypeExpr::Path(path) => {
             assert_eq!(path.len(), 2);
@@ -1458,14 +1457,20 @@ fn parse_missing_expr_yields_diagnostics() {
 }
 
 #[test]
-fn parse_var_section_missing_arrow_yields_diagnostics() {
-    let text = "var\n    x: i32";
+fn parse_front_section_missing_arrow_yields_diagnostics() {
+    let text = "front\n    x: i32";
     let (_, diags, _interner) = parse_text_with_diags(text);
     assert!(!diags.is_empty(), "expected diagnostics for missing '->'");
     assert_eq!(
         diags[0].level,
         DiagnosticLevel::Error,
         "missing-arrow diagnostic should be an error"
+    );
+    assert!(
+        diags[0]
+            .core_msg
+            .starts_with("Expected '->' after section `front`, found "),
+        "expected the front section's missing-arrow diagnostic, got {diags:?}"
     );
 }
 
@@ -1486,17 +1491,18 @@ fn parse_nest_missing_struct_enum_yields_diagnostics() {
 
 #[test]
 fn parse_duplicate_section_yields_diagnostics() {
-    let text = "var->\n    x: i32\nvar->\n    y: string";
+    let text = "front->\n    x: i32\nfront->\n    y: string";
     let (_, diags, _interner) = parse_text_with_diags(text);
     assert!(
         !diags.is_empty(),
-        "expected diagnostics for duplicate var section"
+        "expected diagnostics for duplicate front section"
     );
     assert_eq!(
         diags[0].level,
         DiagnosticLevel::Error,
         "duplicate-section diagnostic should be an error"
     );
+    assert_eq!(diags[0].core_msg, "Duplicate `front` section");
 }
 
 #[test]
@@ -1525,7 +1531,7 @@ fn parse_full_script_with_all_sections() {
         let x = 42
         alias twice(a: i32) = [a * 2]
 
-        var->
+        front->
             name: string
             age: i32
 
@@ -1545,11 +1551,11 @@ fn parse_full_script_with_all_sections() {
         .expect("expected neutral section");
     assert_eq!(neutral.nodes.len(), 2); // let x, alias twice
 
-    // Var section
-    let var_sect = ast.sections[SectionKind::Var as usize]
+    // Front section
+    let front_sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected var section");
-    assert_eq!(var_sect.nodes.len(), 2); // name, age
+        .expect("expected front section");
+    assert_eq!(front_sect.nodes.len(), 2); // name, age
 
     // Nest section
     let nest_sect = ast.sections[SectionKind::Nest as usize]
@@ -1573,9 +1579,9 @@ fn parse_full_script_with_all_sections() {
     assert_eq!(alias_item.params.len(), 1);
 
     // Verify typedefs
-    let name_td = ast.get_typedef(var_sect.nodes[0]);
+    let name_td = ast.get_typedef(front_sect.nodes[0]);
     assert_eq!(interner.extract_utf8_str(name_td.name_id), "name");
-    let age_td = ast.get_typedef(var_sect.nodes[1]);
+    let age_td = ast.get_typedef(front_sect.nodes[1]);
     assert_eq!(interner.extract_utf8_str(age_td.name_id), "age");
 
     // Verify struct
@@ -1853,11 +1859,11 @@ fn parse_let_scientific_notation() {
 }
 
 #[test]
-fn parse_var_section_generic_typedef() {
-    let text = "var->\n    list: List<string>";
+fn parse_front_section_generic_typedef() {
+    let text = "front->\n    list: List<string>";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     match &td.sp_ty_expr.inner {
         TypeExpr::Generic(g) => {
             assert_eq!(interner.extract_utf8_str(g.base), "List");
@@ -1989,7 +1995,7 @@ fn all_spans_are_non_empty() {
     let text = r#"
         let x = 42
         alias f() = [true]
-        var->
+        front->
             a: i32
             b: string
         nest->
@@ -2099,10 +2105,10 @@ fn parse_let_var_escaped_keyword() {
 }
 
 #[test]
-fn parse_var_type_escaped_keyword() {
-    let text = "var->\n    e#let: i32";
+fn parse_front_type_escaped_keyword() {
+    let text = "front->\n    e#let: i32";
     let (ast, interner) = parse_text(text);
 
-    let td = ast.get_typedef(section_items(&ast, SectionKind::Var)[0]);
+    let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     assert_eq!(interner.extract_utf8_str(td.name_id), "let");
 }

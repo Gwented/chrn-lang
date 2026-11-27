@@ -93,7 +93,7 @@ This can be applied to [`struct`](#structural-types), [`enum`](#structural-types
 
 `change`: Allows for type assignment exprs which look like "change Type, Type, Type = Type". Also infers when just "change = Type" is used.
 
-`var`, `nest`, `complex`, `override`: Section keywords (more later)
+`front`, `nest`, `complex`, `override`: Section keywords (more later)
 
 // Maybe putting this first isn't the best idea..
 ```chrn
@@ -102,7 +102,7 @@ alias ShortDefault() = [IsWhitespace]
 
 alias LongDefault(x: UnsignedInteger, y: UnsignedInteger) = [!IsEmpty, Range(x, y), StartsW("ch") EndsW("ern") Contains("chrn")] #warn
 
-var->
+front->
     special_string: str [LongDefault(0, 5)]
     some_str: str [ShortDefault()]
 ```
@@ -115,7 +115,7 @@ import "invalid_utf8_name.chrn" as valid_name
 
 export let VALUE = defs::MAGIC_NUMBER + valid_name::OTHER_MAGICAL_NUMBER
 
-var->
+front->
     thing: defs::Thingy
 ```
 
@@ -167,7 +167,7 @@ var->
 Example:
 ```chrn
 nest->
-// Commas are optional when defining in `var->` and `nest->`
+// Commas are optional when defining in `front->` and `nest->`
 struct Book {
     title: str,
     chapters: u16
@@ -303,8 +303,8 @@ Example:
 ```chrn
 
 let e#export = 9
-var->
-    e#var: e#let
+front->
+    e#front: e#let
 nest->
     struct e#let {
         letness: u8
@@ -365,21 +365,21 @@ Contains("chrn") | Contains(1xF)
 Searchable sections: `neutral`
 
 ```chrn
-// Everything above var-> is neutral
+// Everything above front-> is neutral
 import "definitions.chrn"
 
 let fact = 2 + 2 == 3
 export alias default() = [IsEmpty]
 
 // Neutral cannot be used after this
-var->
+front->
     name: str
 ```
 
 
-`var`: Front facing definitions of the data to be serialized or deserialized.
+`front`: Front facing definitions of the data to be serialized or deserialized.
 
-`var` allows for:
+`front` allows for:
 - Defining serialized data
 - Using [conditions](#predicate-keywords) ([[IsWhitespace, Regex("a-zA-Z")]])
 - Using [directives](#directives) (#warn/#octal)
@@ -388,7 +388,7 @@ Searchable sections: `nest` and `neutral`
 
 ```chrn
 // Given struct Person
-var->
+front->
     name: str
     age: u8
 
@@ -406,10 +406,10 @@ var->
 - Expressing [type boundaries](#predicate-keywords) ([[IsWhitespace, Equals("Hi")]])
 - Using [directives](#directives) (#warn/#octal)
 
-Searchable sections: `var`, `nest` and `neutral`
+Searchable sections: `front`, `nest` and `neutral`
 
 ```chrn
-var->
+front->
     id: u64
     account: Account
     state: State
@@ -427,7 +427,7 @@ nest->
 
 `complex`: Define complex rules associated with an already defined type. This is where settings attributes like what casing to look for or default values to assign would be set. This also allows for `override` keyword embedding. Defining a config root, which is the main structural type used in `complex`, you use `for` when defining a type-based config, and `override` for overriding language defaults.
 
-Searchable sections: `var`, `nest`, `neutral` (and intrinsic scopes when using `override`)
+Searchable sections: `front`, `nest`, `neutral` (and intrinsic scopes when using `override`)
 
 `complex` can have at most two nesting levels. Which is "Thing { inner {} }" where "Thing { inner { inner_inner {} } }" would be an error at inner_inner.
 
@@ -571,18 +571,18 @@ NOTE: What if there was a way to give specified values to the options? Like, "se
 
 NOT DONE YET NOR FINAL
 
-### Searching var/nest scopes specifically
+### Searching front/nest scopes specifically
 
-The section keyword `var` or `nest` can be used before a config root to narrow the search range, and most notably remove same identifier conflicts.
+The section keyword `front` or `nest` can be used before a config root to narrow the search range, and most notably remove same identifier conflicts.
 
 ```chrn
-var->
+front->
     same: i32
 nest->
     struct same {}
 complex->
     // Avoids any form of conflict
-    var same {}
+    front same {}
     nest same {}
 ```
 
@@ -636,17 +636,17 @@ complex->
 
 ##### Scope narrowing
 
-To avoid possible name collision in rare scenarios, `var` and `nest` can be used after `for` to specifically choose which scope to search.
-// Maybe also allow for var enum/for nest struct, etc, to avoid same name structure issues.
+To avoid possible name collision in rare scenarios, `front` and `nest` can be used after `for` to specifically choose which scope to search.
+// Maybe also allow for front enum/for nest struct, etc, to avoid same name structure issues.
 
 ```chrn
-var->
+front->
     same: i32
 nest->
     struct same {}
 complex->
     // No collision
-    for var same {}
+    for front same {}
     for nest same {}
 ```
 
@@ -679,7 +679,7 @@ complex->
 - Directives can be applied to all types within a `struct` or `enum` if put directly after declaration within a nest.
 
 ```
-    var->
+    front->
         name: str #warn
         age: u8
         // #warn is only applied to this particular field.
@@ -697,7 +697,7 @@ complex->
 
 Important examples:
 ```chrn
-var->
+front->
     // This is fine because #bin expects numeric
     num: i32 #bin
 
@@ -729,7 +729,7 @@ Directives can even further enhance conditions where (NOT DONE YET BUT WOULD REF
 alias gopher(x: Numeric, y: Numeric) =
     [!IsEmpty, Range(x = 0, y = 5), StartsW("ch") EndsW("ern") Contains("chrn")] #warn
 
-var->
+front->
     special_stir: str [gopher(2, _)] // defaults to (2, 5)
 
     stirring: str [gopher(3, 15)] // Works as normal
@@ -744,7 +744,7 @@ import "definitions.chrn"
 
 let stuff = cherning::MAGIC_NUMBER * 2
 
-var->
+front->
 name: str
 age: u8 #warn #bin
 pets: List<Pet> [!IsEmpty, Range(5, 15)]
@@ -768,7 +768,7 @@ complex->
 ```chrn
 bind "serialized_data.chrn"
 
-var->
+front->
     ptr: Runtime #ignore
     capacity: Runtime #ignore
     len: Runtime #ignore

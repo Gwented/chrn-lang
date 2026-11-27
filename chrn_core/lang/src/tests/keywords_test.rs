@@ -51,7 +51,7 @@ keyword_cases! {
     Let => "let",
     Change => "change",
     As => "as",
-    Var => "var",
+    Front => "front",
     Nest => "nest",
     Complex => "complex",
     Override => "override",

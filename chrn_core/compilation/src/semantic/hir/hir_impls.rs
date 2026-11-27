@@ -81,7 +81,7 @@ pub struct ConfigRootCommon {
     /// `ConfigRootId` of `self`
     pub self_id: ConfigRootId,
     /// Lookup pattern that needs to be used to properly discern if
-    /// `ScopeLookupPattern::Namespace/OnlyVar` should be used to search for the symbol associated with
+    /// `ScopeLookupPattern::Namespace/OnlyFront` should be used to search for the symbol associated with
     /// thie config
     pub lookup_pat: ScopeLookupPattern,
     /// `ConfigMembers` held
@@ -184,7 +184,7 @@ pub struct ConfigMember {
     //because it may be used in the future (was used in the past)
     //
     /// Lookup pattern that needs to be used to properly discern if
-    /// `ScopeLookupPattern::Namespace/OnlyVar` should be used to search for the member associacted with
+    /// `ScopeLookupPattern::Namespace/OnlyFront` should be used to search for the member associacted with
     /// this config member
     pub lookup_pat: ScopeLookupPattern,
     /// `ConfigMember`s held

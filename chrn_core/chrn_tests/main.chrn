@@ -59,7 +59,7 @@ let as = n
 // load the module
 import "../chrn_core/chrn_tests/def.chrn" as defs
 // alias x(y: i32, z: Comparable) =
-var->
+front->
     x: State1
     y: i32
 // Should warn
@@ -113,7 +113,7 @@ var->
         // already been defined
 
         // Emergently, if there is no conflicting x struct, x is treated as the root innately
-        // from the actual var section. May or may not leave this to where it requires the `var`
+        // from the actual front section. May or may not leave this to where it requires the `front`
         // pre-tense or not
         /*State1 {
             // Maybe just use colons
@@ -133,7 +133,7 @@ var->
 
         // x {}
 
-        /*var x {
+        /*front x {
             stable {
             cases = "9"
             idents = "snake_case"
@@ -206,7 +206,7 @@ let zooper = 3
 let b = zooper::zoony let zup = zooper::i
 
 let c = 3
-var->
+front->
     x: main::def::core::str
     // Ok this should probably be a hard error
     // x: core::CharacterMappable
@@ -215,7 +215,7 @@ nest->
 
 @end
 // @def
-var->
+front->
     // Conds need shallow checks too so should err if struct or enum is used
     // again suggesting that it needs to be applied to the struct directly
 

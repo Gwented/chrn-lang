@@ -190,7 +190,7 @@ export struct Item { name: str }
 ```chrn
 import "definitions.chrn"
 let limit = definitions::LIMIT
-var->
+front->
     item: definitions::Item
 ```
 Without `as`, the file name before its first extension is the local module name.
@@ -199,7 +199,7 @@ Without `as`, the file name before its first extension is the local module name.
 ```chrn
 import "definitions.chrn" as defs
 let limit = defs::LIMIT
-var->
+front->
     item: defs::Item
 ```
 Use `::` to access exported declarations."#,
@@ -235,14 +235,14 @@ Import the file and use `module_name::declaration_name` to access an export."#,
 **Standalone configuration:**
 ```chrn
 bind "data.json"
-var->
+front->
     name: str
 ```
 
 **Chrn embedding:**
 ```chrn
 @def
-var->
+front->
     name: str
 @end
 {"name": "Ada"}
@@ -261,14 +261,14 @@ Declare aliases in the neutral section and call them inside a condition block. P
 **Reusable predicates:**
 ```chrn
 alias NonBlank() = [!IsEmpty, !IsWhitespace]
-var->
+front->
     name: str [NonBlank()]
 ```
 
 **Conditions with a directive:**
 ```chrn
 alias WarnIfEmpty() = [!IsEmpty] #warn
-var->
+front->
     tag: str [WarnIfEmpty()]
 ```
 The condition requires a nonempty value; `#warn` selects a warning if it fails.
@@ -276,21 +276,21 @@ The condition requires a nonempty value; `#warn` selects a warning if it fails.
 **Directive only:**
 ```chrn
 alias WarnOnly() = #warn
-var->
+front->
     name: str [WarnOnly()]
 ```
 
 **Typed parameters:**
 ```chrn
 alias Enabled(enabled: bool) = [enabled]
-var->
+front->
     name: str [Enabled(true)]
 ```
 
 **Boundary parameters:**
 ```chrn
 alias Ordered(min: Integer, max: Integer) = [min < max]
-var->
+front->
     name: str [Ordered(1, 10)]
 ```
 Typed and boundary parameters let aliases constrain their arguments."#,
@@ -375,7 +375,7 @@ export struct Item { name: str }
 ```chrn
 import "definitions.chrn"
 let limit = definitions::LIMIT
-var->
+front->
     item: definitions::Item
 ```
 Without `as`, the file name before its first extension is the local module name.
@@ -384,21 +384,21 @@ Without `as`, the file name before its first extension is the local module name.
 ```chrn
 import "definitions.chrn" as defs
 let limit = defs::LIMIT
-var->
+front->
     item: defs::Item
 ```
 Use `::` to access exported declarations."#,
         ),
     },
     Document {
-        key: "var->",
+        key: "front->",
         description: "Starts the section declaring front-facing serialized values",
         example: Some(
             r#"Each declaration has a name and a type. This section searches `nest->`, then the neutral section, for definitions.
 
 **Values and structural types:**
 ```chrn
-var->
+front->
     name: str
     address: Address
 nest->
@@ -407,7 +407,7 @@ struct Address { city: str }
 
 **Conditions and directives (condition analysis unfinished):**
 ```chrn
-var->
+front->
     name: str [!IsEmpty]
     separator: str [IsWhitespace] #warn
 ```
@@ -418,11 +418,11 @@ Conditions constrain serialized data. Directives select diagnostic or serializat
         key: "nest->",
         description: "Starts the section declaring struct and enum types",
         example: Some(
-            r#"Declarations here can refer to definitions in `var->`, `nest->`, and the neutral section, in that search order.
+            r#"Declarations here can refer to definitions in `front->`, `nest->`, and the neutral section, in that search order.
 
 **Struct used by a front-facing value:**
 ```chrn
-var->
+front->
     address: Address
 nest->
 struct Address { city: str zip: u32 }
@@ -430,7 +430,7 @@ struct Address { city: str zip: u32 }
 
 **Enum used by a front-facing value:**
 ```chrn
-var->
+front->
     color: Color
 nest->
 enum Color { Red Green Blue }
@@ -531,15 +531,15 @@ for Person {
 
 **Select a section explicitly:**
 ```chrn
-var->
+front->
     Person: Person
 nest->
 struct Person { name: str }
 complex->
-for var Person {}
+for front Person {}
 for nest Person { idents = "Human" }
 ```
-`var` selects the front-facing declaration; `nest` selects the structural type.
+`front` selects the front-facing declaration; `nest` selects the structural type.
 
 **Shortened member block:**
 ```chrn
@@ -608,7 +608,7 @@ The file path is resolved from the working directory.
 The application supplies a source named `payload` containing `{"name": "Ada"}`. Select it in the neutral section, before any section keyword:
 ```chrn
 bind virtual "payload"
-var->
+front->
     name: str
 ```
 
@@ -742,27 +742,27 @@ pub static BUILTIN_TYPE_DOCS: [Document; 27] = [
     Document {
         key: "List",
         description: "Ordered collection with one element type",
-        example: Some("```chrn\nvar->\n    names: List<str>\n```"),
+        example: Some("```chrn\nfront->\n    names: List<str>\n```"),
     },
     Document {
         key: "Set",
         description: "Collection of unique values with one element type",
-        example: Some("```chrn\nvar->\n    tags: Set<str>\n```"),
+        example: Some("```chrn\nfront->\n    tags: Set<str>\n```"),
     },
     Document {
         key: "Map",
         description: "Key-value collection with key and value types",
-        example: Some("```chrn\nvar->\n    scores: Map<str, i32>\n```"),
+        example: Some("```chrn\nfront->\n    scores: Map<str, i32>\n```"),
     },
     Document {
         key: "Tuple",
         description: "Fixed-position collection with any number of element types",
-        example: Some("```chrn\nvar->\n    coordinate: Tuple<f64, f64>\n```"),
+        example: Some("```chrn\nfront->\n    coordinate: Tuple<f64, f64>\n```"),
     },
     Document {
         key: "Runtime",
         description: "Defers the value's type to runtime",
-        example: Some("```chrn\nvar->\n    payload: Runtime\n```"),
+        example: Some("```chrn\nfront->\n    payload: Runtime\n```"),
     },
 ];
 
@@ -782,14 +782,14 @@ pub static FUNC_DOCS: [Document; 7] = [
 
 **String:**
 ```chrn
-var->
+front->
     placeholder: str [IsEmpty]
     name: str [!IsEmpty]
 ```
 
 **Collections:**
 ```chrn
-var->
+front->
     names: List<str> [!IsEmpty]
     tags: Set<str> [!IsEmpty]
     scores: Map<str, i32> [!IsEmpty]
@@ -805,13 +805,13 @@ var->
 
 **Whitespace-only string:**
 ```chrn
-var->
+front->
     separator: str [IsWhitespace]
 ```
 
 **Nonblank string:**
 ```chrn
-var->
+front->
     name: str [!IsEmpty, !IsWhitespace]
 ```"#,
         ),
@@ -820,35 +820,35 @@ var->
         key: "Contains",
         description: "Planned predicate for checking whether a value contains an argument; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nvar->\n    project: str [Contains(\"chrn\")]\n```",
+            "**Planned syntax:**\n```chrn\nfront->\n    project: str [Contains(\"chrn\")]\n```",
         ),
     },
     Document {
         key: "Range",
         description: "Planned predicate for checking a value or length against a range; not implemented",
         example: Some(
-            "The lower bound is inclusive; the upper bound is exclusive. Numbers use their value; strings and collections use their length.\n\n**Planned number check:**\n```chrn\nvar->\n    percentage: f64 [Range(0.0, 100.0)]\n```\n\n**Planned string length check:**\n```chrn\nvar->\n    username: str [Range(1, 25)]\n```",
+            "The lower bound is inclusive; the upper bound is exclusive. Numbers use their value; strings and collections use their length.\n\n**Planned number check:**\n```chrn\nfront->\n    percentage: f64 [Range(0.0, 100.0)]\n```\n\n**Planned string length check:**\n```chrn\nfront->\n    username: str [Range(1, 25)]\n```",
         ),
     },
     Document {
         key: "StartsW",
         description: "Planned predicate for checking a value's prefix; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nvar->\n    resource: str [StartsW(\"chrn:\")]\n```",
+            "**Planned syntax:**\n```chrn\nfront->\n    resource: str [StartsW(\"chrn:\")]\n```",
         ),
     },
     Document {
         key: "EndsW",
         description: "Planned predicate for checking a value's suffix; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nvar->\n    config_file: str [EndsW(\".chrn\")]\n```",
+            "**Planned syntax:**\n```chrn\nfront->\n    config_file: str [EndsW(\".chrn\")]\n```",
         ),
     },
     Document {
         key: "Equals",
         description: "Planned predicate for equality with an argument; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nlet required_version = 2\nvar->\n    version: u32 [Equals(required_version)]\n```",
+            "**Planned syntax:**\n```chrn\nlet required_version = 2\nfront->\n    version: u32 [Equals(required_version)]\n```",
         ),
     },
 ];
@@ -866,7 +866,7 @@ pub static DIRECTIVE_DOCS: [Document; 7] = [
         example: Some(
             r#"**One value:**
 ```chrn
-var->
+front->
     name: str [!IsEmpty] #warn
 ```
 
@@ -886,7 +886,7 @@ enum Choice { First: str Second: str } #warn
 **Reusable directive (alias analysis unfinished):**
 ```chrn
 alias ApplyDirective() = #warn
-var->
+front->
     name: str [!IsEmpty, ApplyDirective()]
 ```"#,
         ),
@@ -897,7 +897,7 @@ var->
         example: Some(
             r#"**One value:**
 ```chrn
-var->
+front->
     payload: Runtime #ignore
 ```
 
@@ -917,7 +917,7 @@ enum Choice { First: str Second: str } #ignore
 **Reusable directive (alias analysis unfinished):**
 ```chrn
 alias ApplyDirective() = #ignore
-var->
+front->
     payload: Runtime [ApplyDirective()]
 ```"#,
         ),
@@ -928,7 +928,7 @@ var->
         example: Some(
             r#"**One value:**
 ```chrn
-var->
+front->
     amount: f64 #scient
 ```
 
@@ -948,7 +948,7 @@ enum Choice { First: f64 Second: f64 } #scient
 **Reusable directive (alias analysis unfinished):**
 ```chrn
 alias ApplyDirective() = #scient
-var->
+front->
     amount: f64 [ApplyDirective()]
 ```"#,
         ),
@@ -959,7 +959,7 @@ var->
         example: Some(
             r#"**One value:**
 ```chrn
-var->
+front->
     color: u32 #hex
 ```
 
@@ -979,7 +979,7 @@ enum Choice { First: u32 Second: u32 } #hex
 **Reusable directive (alias analysis unfinished):**
 ```chrn
 alias ApplyDirective() = #hex
-var->
+front->
     color: u32 [ApplyDirective()]
 ```"#,
         ),
@@ -990,7 +990,7 @@ var->
         example: Some(
             r#"**One value:**
 ```chrn
-var->
+front->
     flags: u8 #bin
 ```
 
@@ -1010,7 +1010,7 @@ enum Choice { First: u8 Second: u8 } #bin
 **Reusable directive (alias analysis unfinished):**
 ```chrn
 alias ApplyDirective() = #bin
-var->
+front->
     flags: u8 [ApplyDirective()]
 ```"#,
         ),
@@ -1021,7 +1021,7 @@ var->
         example: Some(
             r#"**One value:**
 ```chrn
-var->
+front->
     permissions: u32 #octal
 ```
 
@@ -1041,7 +1041,7 @@ enum Choice { First: u32 Second: u32 } #octal
 **Reusable directive (alias analysis unfinished):**
 ```chrn
 alias ApplyDirective() = #octal
-var->
+front->
     permissions: u32 [ApplyDirective()]
 ```"#,
         ),

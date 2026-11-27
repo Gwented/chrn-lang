@@ -27,7 +27,7 @@ let e = 5
 // KNOWS both strings are const, there's no reason to make it runtime.
 let string = "4" + "8"
 
-var->
+front->
 nest->
     export struct Person {
         l: core::bool

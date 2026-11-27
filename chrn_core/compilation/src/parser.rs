@@ -156,11 +156,11 @@ pub fn parse(
 
                     _ = check_import(&mut ctx, interner);
                 }
-                Keyword::Var => {
+                Keyword::Front => {
                     if !is_priv {
                         report_export(
                             &mut ctx,
-                            ChrnClassified::SectVar,
+                            ChrnClassified::SectFront,
                             Branch::Section(SectionBranch::Searching),
                             interner,
                         );
@@ -170,9 +170,9 @@ pub fn parse(
 
                     //WARN: This was moved which is FINE but A_BASE_EXIT_SET must NOT change or this breaks
                     //Could lead to less detailed error messages so may put back in its place.
-                    if state.has_var() {
+                    if state.has_front() {
                         ctx.report_verbose(
-                            "Duplicate `var` section",
+                            "Duplicate `front` section",
                             InitialEvidence::new(
                                 SemanticEnv::SearchingSection,
                                 SemanticSituation::UnexpectedToken,
@@ -185,13 +185,13 @@ pub fn parse(
                     } else {
                         // For metadata purposes in case it's empty and we still need to know if it was
                         // used or not
-                        state.flip_var();
-                        ast_info.push_sect(SectionKind::Var);
+                        state.flip_front();
+                        ast_info.push_sect(SectionKind::Front);
                     }
 
                     _ = ctx.expect_verbose(
                         TokenKind::SlimArrow,
-                        "Expected '->' after section `var`, found ",
+                        "Expected '->' after section `front`, found ",
                         "",
                         InitialEvidence::new(
                             SemanticEnv::SearchingSection,
@@ -201,8 +201,8 @@ pub fn parse(
                         interner,
                     );
 
-                    let env = SemanticEnv::SectVar;
-                    let branch = SectionBranch::Var;
+                    let env = SemanticEnv::SectFront;
+                    let branch = SectionBranch::Front;
                     while !ctx.peek_kind().is_terminator() {
                         if let Token::Keyword(kw) = ctx.peek_tok()
                             && kw.is_sect()
@@ -219,7 +219,7 @@ pub fn parse(
                             parse_typedef(&mut ctx, &budget, env, branch.into(), is_priv, interner)
                         {
                             let item = Item::Decl(AbstractDecl::TypeDef(type_def));
-                            ast_info.push_item(SectionKind::Var, item);
+                            ast_info.push_item(SectionKind::Front, item);
                         }
                     }
                 }
@@ -326,7 +326,7 @@ pub fn parse(
                         if let Token::Keyword(kw) = ctx.peek_tok()
                             && kw.is_sect()
                                 // Deciding to use `in` just because it conflicts with breaks seems
-                                // like a flaw internally where var SHOULD be able to be used
+                                // like a flaw internally where front SHOULD be able to be used
                                 // outside of sections, even if it is integral...or at least
                                 // probably should be able to
                             && ctx.peek_ahead(1).tok == Token::SlimArrow
@@ -612,14 +612,13 @@ fn parse_typedef(
         TokenKind::Id,
         "Expected identifier to define type, found ",
         "",
-        // Not exactly true that var is being used, just that the type definition flow already
+        // Not exactly true that front is being used, just that the type definition flow already
         // exists, so...
         InitialEvidence::new(
-            SemanticEnv::SectVar,
+            SemanticEnv::SectFront,
             SemanticSituation::IdentBinding,
             //TODO: Tag this
-            //No
-            Branch::Section(SectionBranch::Var),
+            Branch::Section(SectionBranch::Front),
         ),
         interner,
     )?;
@@ -628,13 +627,13 @@ fn parse_typedef(
 
     ctx.expect_verbose(
         TokenKind::Colon,
-        //TODO: Not var specific
+        //TODO: Not front specific
         &format!("Expected ':' after `{err_name}` to define a type, found "),
         "",
         InitialEvidence::new(
             SemanticEnv::SectNeutral,
             SemanticSituation::UnexpectedToken,
-            Branch::Section(SectionBranch::Var),
+            Branch::Section(SectionBranch::Front),
         ),
         interner,
     )?;
@@ -918,10 +917,10 @@ fn parse_cfg_expr(
             let opt = parse_option_assignment(ctx, budget, interner)?;
             stmts.push(AstStmt::OptAssignment(opt));
         } else if matches!(
-            // "var/nest/override {ident} {}" can be used so we need to catch those semantic identifiers
+            // "front/nest/override {ident} {}" can be used so we need to catch those semantic identifiers
             ctx.peek_tok(),
             Token::Id(_)
-                | Token::Keyword(Keyword::Var)
+                | Token::Keyword(Keyword::Front)
                 | Token::Keyword(Keyword::Nest)
                 | Token::Keyword(Keyword::Override)
         ) {
@@ -1048,9 +1047,9 @@ fn handle_cfg_metadata(
 
         // If we were explicitly given an override then @*)*$)%)#(0000) it takes priority.
         // Override is taken care of at the call-site
-        let pat = if ctx.peek_tok() == Token::Keyword(Keyword::Var) {
+        let pat = if ctx.peek_tok() == Token::Keyword(Keyword::Front) {
             ctx.advance_tok();
-            ScopeLookupPattern::OnlyVar
+            ScopeLookupPattern::OnlyFront
         } else if ctx.peek_tok() == Token::Keyword(Keyword::Nest) {
             ctx.advance_tok();
             ScopeLookupPattern::OnlyNest

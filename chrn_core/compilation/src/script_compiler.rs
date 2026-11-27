@@ -842,7 +842,7 @@ impl ScriptCompiler {
             ScopeType::Complex => self.load_complex_symbols().into(),
             ScopeType::Local
             | ScopeType::Neutral
-            | ScopeType::Var
+            | ScopeType::Front
             | ScopeType::Nest
             | ScopeType::Compiler
             | ScopeType::Core => None,

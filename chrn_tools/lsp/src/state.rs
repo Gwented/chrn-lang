@@ -1260,7 +1260,7 @@ pub(crate) fn visible_module(
     compiler: &ScriptCompiler,
     name_id: InternedIdUTF8,
 ) -> Option<ModuleId> {
-    let sym_id = [ScopeType::Neutral, ScopeType::Var]
+    let sym_id = [ScopeType::Neutral, ScopeType::Front]
         .into_iter()
         .find_map(|scope_type| {
             scopes::find_sym_id(
@@ -2008,7 +2008,7 @@ impl RefCollector<'_> {
         match &type_expr.inner {
             TypeExpr::Var(name_id) => {
                 if let Some(sym_id) =
-                    self.lookup_visible(*name_id, [ScopeType::Var, ScopeType::Neutral])
+                    self.lookup_visible(*name_id, [ScopeType::Front, ScopeType::Neutral])
                 {
                     self.map
                         .push((type_expr.span, SemanticEntity::Symbol(sym_id)));
@@ -2068,7 +2068,7 @@ impl RefCollector<'_> {
                     if let Some(sym_id) = self.lookup_in_module(
                         found_mod,
                         acc.field,
-                        [ScopeType::Var, ScopeType::Neutral],
+                        [ScopeType::Front, ScopeType::Neutral],
                     ) {
                         self.map.push((field_span, SemanticEntity::Symbol(sym_id)));
                     }
@@ -2124,7 +2124,7 @@ impl RefCollector<'_> {
         span: SourceSpan,
         name_id: InternedIdUTF8,
     ) -> Option<PathCursor> {
-        let sym_id = self.lookup_visible(name_id, [ScopeType::Neutral, ScopeType::Var])?;
+        let sym_id = self.lookup_visible(name_id, [ScopeType::Neutral, ScopeType::Front])?;
         Some(self.cursor_for_symbol(span, sym_id))
     }
 
@@ -2136,7 +2136,7 @@ impl RefCollector<'_> {
         mod_id: ModuleId,
     ) -> PathCursor {
         let Some(sym_id) =
-            self.lookup_in_module(mod_id, name_id, [ScopeType::Var, ScopeType::Neutral])
+            self.lookup_in_module(mod_id, name_id, [ScopeType::Front, ScopeType::Neutral])
         else {
             return PathCursor::Opaque;
         };

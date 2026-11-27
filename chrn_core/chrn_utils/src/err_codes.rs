@@ -58,7 +58,7 @@ const PRIVACY_ERR: isize = 0006;
 // Only List, Map, Tuple, and Set exist
 // Cannot use "Generic<T>::namespace"
 const GENERICS_ERR: isize = 0007;
-// `nest` and `var` prefix as well as default scope searching behavior
+// `nest` and `front` prefix as well as default scope searching behavior
 // Config roots and config members
 // How far `complex` and `override` nesting levels can go
 // Embedding `override` in `complex`

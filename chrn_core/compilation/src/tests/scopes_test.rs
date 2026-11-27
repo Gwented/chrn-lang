@@ -85,9 +85,9 @@ fn scope_simple_test() {
         ScopeType::Compiler
     );
 
-    // -- VAR --
+    // -- FRONT --
     let text = "
-            var->
+            front->
                 variable: i32
             ";
 
@@ -98,7 +98,7 @@ fn scope_simple_test() {
     assert_eq!(module.scopes.len(), 3);
     assert_eq!(
         compiler.get_scope(module.scopes[2]).scope.scope_type,
-        ScopeType::Var
+        ScopeType::Front
     );
 
     // -- NEST --
@@ -123,8 +123,8 @@ fn scope_simple_test() {
     //TODO: Complex and Override
     let text = "
             let NEUTRAL = 3
-            var->
-                e#var: Nest
+            front->
+                e#front: Nest
             nest->
                 struct Nest {}
             ";
@@ -144,13 +144,13 @@ fn scope_simple_test() {
     );
     assert_eq!(
         compiler.get_scope(module.scopes[3]).scope.scope_type,
-        ScopeType::Var
+        ScopeType::Front
     );
 }
 
 #[test]
 fn scope_lookup_pref_found_test() {
-    // From `var` the scope order is Nest -> Neutral -> Compiler -> Core, so the struct is
+    // From `front` the scope order is Nest -> Neutral -> Compiler -> Core, so the struct is
     // seen before the variable.
     let text = "
             let Thing = 3
@@ -167,7 +167,7 @@ fn scope_lookup_pref_found_test() {
         &compiler,
         AssociatedScopeKind::Module(ModuleId::new(0)),
         thing_id,
-        ScopeType::Var,
+        ScopeType::Front,
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into()),
     )
@@ -187,7 +187,7 @@ fn scope_lookup_pref_found_test() {
         &compiler,
         AssociatedScopeKind::Module(ModuleId::new(0)),
         thing_id,
-        ScopeType::Var,
+        ScopeType::Front,
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::TYPE.into()),
     )
@@ -256,7 +256,7 @@ fn scope_lookup_pref_fallback_test() {
 
 #[test]
 fn scope_lookup_no_preference_test() {
-    // From `var` the scope order is Nest -> Neutral -> Compiler -> Core, so with no
+    // From `front` the scope order is Nest -> Neutral -> Compiler -> Core, so with no
     // preference the struct is returned since `nest` is searched first.
     let text = "
             let Thing = 3
@@ -271,7 +271,7 @@ fn scope_lookup_no_preference_test() {
         &compiler,
         AssociatedScopeKind::Module(ModuleId::new(0)),
         thing_id,
-        ScopeType::Var,
+        ScopeType::Front,
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::none(),
     )
@@ -629,7 +629,7 @@ fn static_access_preserves_module_and_symbol_scope_permissions() {
 
 #[test]
 fn implicit_and_explicit_builtin_paths_resolve_same_value() {
-    let result = resolve_single_module("let BARE = i8::MAX\nlet QUALIFIED = core::types::i8::MAX\nvar->\n first: i8\n second: core::types::i8", Stage::Constraint).expect_ok();
+    let result = resolve_single_module("let BARE = i8::MAX\nlet QUALIFIED = core::types::i8::MAX\nfront->\n first: i8\n second: core::types::i8", Stage::Constraint).expect_ok();
     for name in ["BARE", "QUALIFIED"] {
         assert!(
             matches!(
@@ -665,9 +665,5 @@ fn qualified_user_module_does_not_gain_implicit_builtin_values() {
 
 #[test]
 fn qualified_core_predicate_functions_resolve() {
-    resolve_single_module(
-        "var->\n field: str [core::funcs::IsEmpty]",
-        Stage::Type,
-    )
-    .expect_ok();
+    resolve_single_module("front->\n field: str [core::funcs::IsEmpty]", Stage::Type).expect_ok();
 }

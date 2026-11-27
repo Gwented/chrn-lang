@@ -206,7 +206,7 @@ fn cfg_empty_file_test() {
 /// A standalone configuration starts at the beginning of the file, regardless of its EOF position.
 #[test]
 fn cfg_markerless_region_start_metadata_test() {
-    let input = "var->\nvalue: i32";
+    let input = "front->\nvalue: i32";
     let region = load_cfg(input).expect_success();
 
     assert_eq!(region.src_bytes, input.as_bytes());
@@ -393,7 +393,7 @@ fn multi_line_comment_test() {
 
 #[test]
 fn start_and_serial_offset_test() {
-    let text = format!("adwh@def var-> int: i32 @endhi");
+    let text = format!("adwh@def front-> int: i32 @endhi");
     let region_id = SourceRegionId::new(0);
 
     let metadata = ConfigLoader::new(
@@ -407,7 +407,7 @@ fn start_and_serial_offset_test() {
 
     assert_eq!(&text[4..], &text[metadata.script_start..]);
     assert_eq!("hi", &text[metadata.serial_start.unwrap()..]);
-    assert_eq!(28, metadata.serial_start.unwrap());
+    assert_eq!(30, metadata.serial_start.unwrap());
 }
 
 /// An escape sequence that reaches the region limit must not let scanning exceed the cap.

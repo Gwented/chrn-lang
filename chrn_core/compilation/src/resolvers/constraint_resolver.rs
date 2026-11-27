@@ -273,11 +273,11 @@ impl<'a> ConstraintResolver<'a> {
                     .get_span_from_type_id(initial_linked_type_id)
                     .expect("Should be user defined");
 
-                // If this isn't done it will for a var defined type "len: uptr" in error
+                // If this isn't done it will for a front defined type "len: uptr" in error
                 // messages say `is type len` when the type is actually `uptr`"
                 //
-                // These variables are marked as "initial" and "usable" because var-defined
-                // types must extract their inner `TypeDef.type_id` if present. No var-defined
+                // These variables are marked as "initial" and "usable" because front-defined
+                // types must extract their inner `TypeDef.type_id` if present. No front-defined
                 // type means initial stays the same.
                 // The collected `usable_linked_type_id` may or may not be used.
                 let (ty_name_id_opt, usable_linked_type_id) =
@@ -709,10 +709,10 @@ impl<'a> ConstraintResolver<'a> {
                 Type::Struct(_) | Type::Enum(_) => {
                     //NOTE: Would be better as a note
                     // The issue with allowing this is if it were not restricted, and p: Person was
-                    // typed, that would mean that "other_p: Person" inside the same var-> would
+                    // typed, that would mean that "other_p: Person" inside the same front-> would
                     // need to align with whatever conditions or arguments given, which would be
                     // problematic. Hence, it just has to be a shallowly applied directive instead.
-                    let core_msg = "Cannot give a `var->` defined type a condition when it has a `struct` or `enum` type, define\nthis within `nest->`".to_string();
+                    let core_msg = "Cannot give a `front->` defined type a condition when it has a `struct` or `enum` type, define\nthis within `nest->`".to_string();
 
                     //TODO: Maybe add an error code but this isn't a final decision so not yet
                     let src_diag = SourceDiagnostic::basic(

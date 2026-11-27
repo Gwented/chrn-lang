@@ -1,5 +1,5 @@
 @def
-    var->
+    front->
         name: str [!IsEmpty]
         age: u8
         failed_startups: Set<str>

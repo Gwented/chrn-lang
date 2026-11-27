@@ -119,7 +119,7 @@ pub(super) enum SemanticEnv {
     Type,
     ArgList,
     SectNeutral,
-    SectVar,
+    SectFront,
     SectNest,
     SectComplex,
     SectOverride,

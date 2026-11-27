@@ -16,7 +16,7 @@ pub const END_CLAUSE_STR: &str = "@end";
 // To add a keyword, it must be added as a Keyword enum. The interner must intern it's identifier.
 /// All keywords for `chrn`
 pub static KEYWORDS_ARRAY: [&str; 16] = [
-    "struct", "enum", "import", "export", "bind", "alias", "let", "change", "as", "in", "var",
+    "struct", "enum", "import", "export", "bind", "alias", "let", "change", "as", "in", "front",
     "nest", "complex", "override", "for", "virtual",
 ];
 
@@ -33,7 +33,7 @@ pub enum Keyword {
     Let = 6,
     Change = 7,
     As = 8,
-    Var = 9,
+    Front = 9,
     Nest = 10,
     Complex = 11,
     Override = 12,
@@ -53,7 +53,7 @@ impl ChrnClassifiable for Keyword {
             Keyword::Alias => ChrnClassified::Alias,
             Keyword::Let => ChrnClassified::Let,
             Keyword::Change => ChrnClassified::Change,
-            Keyword::Var => ChrnClassified::SectVar,
+            Keyword::Front => ChrnClassified::SectFront,
             Keyword::Nest => ChrnClassified::SectNest,
             Keyword::Complex => ChrnClassified::SectComplex,
             Keyword::Override => ChrnClassified::Override,
@@ -77,7 +77,7 @@ impl Keyword {
             Keyword::Let => intern::INTERNED_LET,
             Keyword::Change => intern::INTERNED_CHANGE,
             Keyword::As => intern::INTERNED_AS,
-            Keyword::Var => intern::INTERNED_VAR,
+            Keyword::Front => intern::INTERNED_FRONT,
             Keyword::Nest => intern::INTERNED_NEST,
             Keyword::Complex => intern::INTERNED_COMPLEX,
             Keyword::Override => intern::INTERNED_OVERRIDE,
@@ -90,7 +90,7 @@ impl Keyword {
 
     pub fn is_sect(self) -> bool {
         match self {
-            Keyword::Var | Keyword::Nest | Keyword::Complex => true,
+            Keyword::Front | Keyword::Nest | Keyword::Complex => true,
             _ => false,
         }
     }
@@ -108,7 +108,7 @@ impl Keyword {
             intern::INTERNED_LET => Some(Keyword::Let),
             intern::INTERNED_CHANGE => Some(Keyword::Change),
             intern::INTERNED_AS => Some(Keyword::As),
-            intern::INTERNED_VAR => Some(Keyword::Var),
+            intern::INTERNED_FRONT => Some(Keyword::Front),
             intern::INTERNED_NEST => Some(Keyword::Nest),
             intern::INTERNED_COMPLEX => Some(Keyword::Complex),
             intern::INTERNED_OVERRIDE => Some(Keyword::Override),

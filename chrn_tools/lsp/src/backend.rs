@@ -709,14 +709,14 @@ fn completion_context(
         }
         match token.tok {
             ScriptToken::Keyword(keyword)
-                if matches!(keyword, Keyword::Var | Keyword::Nest | Keyword::Complex)
+                if matches!(keyword, Keyword::Front | Keyword::Nest | Keyword::Complex)
                     && state.tokens.get(index + 1).is_some_and(|next| {
                         next.span.start < relative_offset
                             && matches!(next.tok, ScriptToken::SlimArrow)
                     }) =>
             {
                 section = match keyword {
-                    Keyword::Var => scopes_concepts::ScopeType::Var,
+                    Keyword::Front => scopes_concepts::ScopeType::Front,
                     Keyword::Nest => scopes_concepts::ScopeType::Nest,
                     Keyword::Complex => scopes_concepts::ScopeType::Complex,
                     _ => unreachable!(),
@@ -760,7 +760,7 @@ fn namespace_scope_of_visible_symbol(
     name_id: InternedIdUTF8,
 ) -> Option<ScopeId> {
     for scope_type in [
-        scopes_concepts::ScopeType::Var,
+        scopes_concepts::ScopeType::Front,
         scopes_concepts::ScopeType::Neutral,
     ] {
         let sym_id = scopes::find_sym_id(
@@ -859,7 +859,7 @@ fn module_symbol_for_completion(
 ) -> Option<SymbolId> {
     if mod_id == ModuleId::new(0) {
         return [
-            scopes_concepts::ScopeType::Var,
+            scopes_concepts::ScopeType::Front,
             scopes_concepts::ScopeType::Neutral,
         ]
         .into_iter()
@@ -2237,7 +2237,7 @@ impl LanguageServer for Backend {
                         CompletionNamespace::Module(mod_id) if mod_id == ModuleId::new(0) => {
                             for sym_id in reachable_module_symbols(compiler, mod_id) {
                                 let sym = &compiler.syms[sym_id];
-                                if sym.scope_origin == scopes_concepts::ScopeType::Var {
+                                if sym.scope_origin == scopes_concepts::ScopeType::Front {
                                     continue;
                                 }
                                 push_symbol(sym_id);
@@ -2277,7 +2277,7 @@ impl LanguageServer for Backend {
                         // in builtin-type namespace scopes) are never offered here.
                         for sym_id in reachable_module_symbols(compiler, module.self_id) {
                             let sym = &compiler.syms[sym_id];
-                            if sym.scope_origin == scopes_concepts::ScopeType::Var {
+                            if sym.scope_origin == scopes_concepts::ScopeType::Front {
                                 continue;
                             }
                             let sym_name = state.interner.extract_utf8_str(sym.name_id);
@@ -2407,7 +2407,7 @@ impl LanguageServer for Backend {
             ("let", CompletionItemKind::KEYWORD),
             ("in", CompletionItemKind::KEYWORD),
             ("as", CompletionItemKind::KEYWORD),
-            ("var->", CompletionItemKind::KEYWORD),
+            ("front->", CompletionItemKind::KEYWORD),
             ("nest->", CompletionItemKind::KEYWORD),
             ("complex->", CompletionItemKind::KEYWORD),
             ("override", CompletionItemKind::KEYWORD),

@@ -23,7 +23,7 @@ pub fn page() -> ErrorDoc {
                 .code("@end"),
         )
         .summary("@def with @end")
-        .chrn("@def\nvar->\n    x: i32\n    y: i32\n@end")
+        .chrn("@def\nfront->\n    x: i32\n    y: i32\n@end")
         .divider()
         .summary("Only @end")
         .chrn("let chrn = \"ch\" + \"rn\"\nlet super_chrn = \"super \" + chrn\n@end")

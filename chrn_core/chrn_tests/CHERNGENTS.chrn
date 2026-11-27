@@ -4,7 +4,7 @@ import "../chrn_core/chrn_tests/chrn.chrn"
 #max_numeric_bits(256)
 // Add this?
 // let e#$ = 4
-var->
+front->
     // Emit help
     // expo x: char
     // Emit help

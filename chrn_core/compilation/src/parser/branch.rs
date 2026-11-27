@@ -52,7 +52,7 @@ impl From<NeutralBranch> for Branch {
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(super) enum SectionBranch {
     Searching,
-    Var,
+    Front,
     Nest(NestBranch),
     Complex,
     Override,
@@ -87,7 +87,7 @@ impl Display for Branch {
             },
             Branch::Section(sect_branch) => match sect_branch {
                 SectionBranch::Searching => write!(f, "searching [section]"),
-                SectionBranch::Var => write!(f, "var"),
+                SectionBranch::Front => write!(f, "front"),
                 SectionBranch::Nest(inner) => match inner {
                     NestBranch::NestStart => write!(f, "[nest]"),
                     NestBranch::EnumType => write!(f, "[type]"),

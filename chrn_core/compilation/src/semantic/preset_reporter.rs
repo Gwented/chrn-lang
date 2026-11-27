@@ -153,7 +153,7 @@ pub(crate) fn create_diag_builder_preset(
         PresetErr::VagueDirective(sp_directive) => {
             let core_msg = format!(
                 //FIXME: Still vague
-                "\"#{}\" cannot be used for a `var->` defined variable that holds a `struct` or `enum`",
+                "\"#{}\" cannot be used for a `front->` defined variable that holds a `struct` or `enum`",
                 sp_directive.inner.to_classified()
             );
 
@@ -296,7 +296,7 @@ pub(crate) fn create_diag_builder_preset(
                         let err_mod = &compiler.mods[mod_id];
                         let err_mod_name = interner.extract_utf8_str(err_mod.name_id);
 
-                        //WARN: If we have "var State {}" in complex or override, and it's not in that
+                        //WARN: If we have "front State {}" in complex or override, and it's not in that
                         //scope solely, this will say that the ENTIRE module does not contain the given
                         //type, but that's not true. Maybe we need a little more info given or at least
                         //acknkowledgement of the scope question mark.
@@ -894,7 +894,7 @@ pub fn static_access_result_to_preset_err(
 //                     AnnotationKind::Secondary,
 //                     "member searched for".to_string().into(),
 //                 )
-//                 .add_help(format!("If this was meant to reference a `var` defined variable, prefix with \"var {found_name}\""))
+//                 .add_help(format!("If this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
 //                 .build()
 //             }
 //             MemberLookupResult::MemberNotFoundInType(type_id) => {

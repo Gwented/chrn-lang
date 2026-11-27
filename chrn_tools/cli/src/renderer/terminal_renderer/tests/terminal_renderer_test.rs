@@ -10,8 +10,8 @@ use crate::renderer::terminal_renderer::{
 
 #[test]
 fn single_line_span_underlines_its_columns() {
-    let src = "var->\nbad: notatype\n";
-    let rendered = render(src, diag("no such type", vec![primary(11, 19, None)]));
+    let src = "front->\nbad: notatype\n";
+    let rendered = render(src, diag("no such type", vec![primary(13, 21, None)]));
 
     assert_eq!(
         body(&rendered),
@@ -63,16 +63,16 @@ fn interior_lines_of_a_multi_line_span_are_elided() {
 
 #[test]
 fn eof_span_still_draws_a_pointer() {
-    let src = "var->\nname: str [\n";
-    // Byte 17 is the trailing newline, which the renderer strips from the printed line. The
+    let src = "front->\nname: str [\n";
+    // Byte 19 is the trailing newline, which the renderer strips from the printed line. The
     // pointer used to vanish entirely here; it now sits one column past the '['.
     let rendered = render(
         src,
         diag(
             "expected expression, found <eof>",
             vec![
-                primary(17, 18, Some("Unexpected <eof>")),
-                secondary(16, 17, Some("Token before <eof>")),
+                primary(19, 20, Some("Unexpected <eof>")),
+                secondary(18, 19, Some("Token before <eof>")),
             ],
         ),
     );
@@ -168,10 +168,10 @@ fn non_adjacent_annotated_lines_get_a_gap_separator() {
 
 #[test]
 fn region_start_offsets_line_numbers_and_widens_the_column() {
-    let src = "var->\nbad: notatype\n";
+    let src = "front->\nbad: notatype\n";
     // What `@def` extraction produces: the region's first line is line 15 of the data file, so
     // the annotated line prints as 16 and the number column grows to two.
-    let rendered = render_at(src, diag("no such type", vec![primary(11, 19, None)]), 15);
+    let rendered = render_at(src, diag("no such type", vec![primary(13, 21, None)]), 15);
 
     assert_eq!(
         body(&rendered),

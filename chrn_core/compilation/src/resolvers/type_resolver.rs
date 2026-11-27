@@ -637,10 +637,11 @@ impl<'res> TypeResolver<'res> {
             env,
         ) {
             Ok(type_id) => {
-                // Can use this since var defined types use the same semantics
+                // Can use this since front defined types use the same semantics
                 if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
                     let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
-                    let core_msg = format!("Cannot use type `{fmtted_ty}` for a var defined type");
+                    let core_msg =
+                        format!("Cannot use type `{fmtted_ty}` for a front defined type");
 
                     let builder = SourceDiagnostic::builder(
                         None,
@@ -730,7 +731,7 @@ impl<'res> TypeResolver<'res> {
         let abs_struct = env.ast_info.get_struct(ast_id);
         // Not sure of if this should stay a Field type or just be a TypeDef since their intent
         // somewhat conflicts. For now, typedef is just consumed differently depending on if it's a
-        // field declared in var-> or not since var-> fields may be made possible to reference, but
+        // field declared in front-> or not since front-> fields may be made possible to reference, but
         // fields in structures can't. Will possibly just be unified in the future.
 
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
@@ -1558,7 +1559,7 @@ impl<'res> TypeResolver<'res> {
                                             AnnotationKind::Secondary,
                                             "member searched for".to_string().into(),
                                         )
-                                        .add_help(format!("If this was meant to reference a `var` defined variable, prefix with \"var {found_name}\""))
+                                        .add_help(format!("If this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
                                         .build()
                                 }
                                 MemberLookupResult::MemberNotFoundInType(type_id) => {
@@ -1826,7 +1827,7 @@ impl<'res> TypeResolver<'res> {
         debug_assert!(matches!(
             cfg_root.common.lookup_pat,
             ScopeLookupPattern::NamespaceOnly
-                | ScopeLookupPattern::OnlyVar
+                | ScopeLookupPattern::OnlyFront
                 | ScopeLookupPattern::OnlyNest
         ));
 
@@ -3311,7 +3312,7 @@ impl<'res> TypeResolver<'res> {
         parent_sym_id_opt: Option<SymbolId>,
         spanned_expr: &SpannedContainer<AstExpr>,
         // Only usable with something like, alias(x) where x is local, not section local overall
-        // like var->
+        // like front->
         local_scope_id: Option<ScopeId>,
         associated_scope: AssociatedScopeKind,
         lookup_pat: ScopeLookupPattern,

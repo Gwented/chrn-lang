@@ -229,7 +229,7 @@ fn type_resolver_enforces_numeric_limit_for_float_remainder_by_zero() {
 #[test]
 fn type_resolver_simple_test() {
     let wrong = "
-            var->
+            front->
                 primitive: i32
                 undeclared_type: Thing
             ";
@@ -296,7 +296,7 @@ fn type_resolver_simple_test() {
     }
 
     let correct = "
-            var->
+            front->
                 primitive: i32
                 declared_type: Thing
             nest->
@@ -900,7 +900,8 @@ fn named_comparison_type(resolution: &Resolution, name: &str) -> TypeId {
 
 #[test]
 fn is_same_ty_accepts_identical_map_id() {
-    let resolution = resolve_single_module("var-> mapping: Map<str, i32>", Stage::Type).expect_ok();
+    let resolution =
+        resolve_single_module("front-> mapping: Map<str, i32>", Stage::Type).expect_ok();
     let mapping = named_comparison_type(&resolution, "mapping");
 
     assert!(
@@ -912,7 +913,7 @@ fn is_same_ty_accepts_identical_map_id() {
 #[test]
 fn is_same_ty_accepts_separately_resolved_matching_maps() {
     let resolution = resolve_single_module(
-        "var-> first: Map<str, i32> second: Map<str, i32>",
+        "front-> first: Map<str, i32> second: Map<str, i32>",
         Stage::Type,
     )
     .expect_ok();
@@ -929,7 +930,7 @@ fn is_same_ty_accepts_separately_resolved_matching_maps() {
 #[test]
 fn is_same_ty_rejects_maps_with_both_parameters_different() {
     let resolution = resolve_single_module(
-        "var->
+        "front->
             first: Map<str, i32>
             second: Map<i32, str>
             different_key: Map<i32, i32>
@@ -966,7 +967,7 @@ fn is_same_ty_rejects_maps_with_both_parameters_different() {
 #[test]
 fn is_same_ty_accepts_identical_and_matching_tuples() {
     let resolution = resolve_single_module(
-        "var->
+        "front->
             first: Tuple<i32, str, Tuple<List<i32>, Map<str, i32>>>
             second: Tuple<i32, str, Tuple<List<i32>, Map<str, i32>>>",
         Stage::Type,
@@ -987,7 +988,7 @@ fn is_same_ty_accepts_identical_and_matching_tuples() {
 #[test]
 fn is_same_ty_rejects_tuple_length_order_and_element_mismatches() {
     let resolution = resolve_single_module(
-        "var->
+        "front->
             first: Tuple<i32, str, Tuple<List<i32>, Map<str, i32>>>
             shorter: Tuple<i32, str>
             swapped: Tuple<str, i32, Tuple<List<i32>, Map<str, i32>>>
@@ -1018,7 +1019,7 @@ fn is_same_ty_preserves_nominal_identity_inside_collections() {
         "nest->
             struct Item {}
             enum Color { Red Blue }
-         var->
+         front->
             items: List<Item>
             more_items: List<Item>
             colors: List<Color>

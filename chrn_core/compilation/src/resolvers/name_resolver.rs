@@ -201,10 +201,10 @@ impl NamespaceResolver<'_> {
             matches!(
                 abs_cfg.lookup_pat,
                 ScopeLookupPattern::NamespaceOnly
-                    | ScopeLookupPattern::OnlyVar
+                    | ScopeLookupPattern::OnlyFront
                     | ScopeLookupPattern::OnlyNest
             ),
-            "Either config of `abs_cfg` was done wrong or a core language change did not update this assertion.\nExpected `ScopeLookupPattern::NoRestrictions/OnlyVar`, found {:?}",
+            "Either config of `abs_cfg` was done wrong or a core language change did not update this assertion.\nExpected `ScopeLookupPattern::NoRestrictions/OnlyFront`, found {:?}",
             abs_cfg.lookup_pat
         );
         debug_assert!(matches!(abs_cfg.kind, AbstractConfigKind::Root(_, _)));

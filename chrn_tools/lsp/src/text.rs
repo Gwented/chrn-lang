@@ -17,7 +17,7 @@
 //! The functions [`extract_word_at`] and [`find_word_bounds`] use an extended
 //! definition of "word character" that includes `_`, `#`, `@`, `<`, `>`, and `-`
 //! in addition to alphanumeric characters.  This matches how the Chern lexer
-//! tokenises identifiers and directives such as `@def`, `#warn`, and `var->`.
+//! tokenises identifiers and directives such as `@def`, `#warn`, and `front->`.
 
 use chrn_utils::source_utils::source_span::SourceSpan;
 use std::collections::HashMap;

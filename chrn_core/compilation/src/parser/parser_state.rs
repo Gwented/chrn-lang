@@ -3,7 +3,7 @@ const DEFAULT_FLAG: u16 = 1 << 0;
 const BIND_FLAG: u16 = 1 << 1;
 const ALIAS_FLAG: u16 = 1 << 2;
 // Sections
-const VAR_FLAG: u16 = 1 << 3;
+const FRONT_FLAG: u16 = 1 << 3;
 const NEST_FLAG: u16 = 1 << 4;
 const COMPLEX_FLAG: u16 = 1 << 5;
 const OVERRIDE_FLAG: u16 = 1 << 6;
@@ -46,12 +46,12 @@ impl ParserState {
         (self.flag & ALIAS_FLAG) != 0
     }
 
-    pub(super) fn flip_var(&mut self) {
-        self.flag |= VAR_FLAG;
+    pub(super) fn flip_front(&mut self) {
+        self.flag |= FRONT_FLAG;
     }
 
-    pub(super) fn has_var(&self) -> bool {
-        (self.flag & VAR_FLAG) != 0
+    pub(super) fn has_front(&self) -> bool {
+        (self.flag & FRONT_FLAG) != 0
     }
 
     pub(super) fn flip_nest(&mut self) {

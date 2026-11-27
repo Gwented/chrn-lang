@@ -86,7 +86,7 @@ async fn completion_in_the_script_section_offers_keywords() {
         "non-module completions keep their default insertion"
     );
     assert!(
-        labels.contains(&"var->"),
+        labels.contains(&"front->"),
         "section markers are offered, got {labels:?}"
     );
     for (name, kind) in [
@@ -620,15 +620,15 @@ fn keyword_completion_offers_all_keywords_in_each_section() {
         .block_on(async {
             let workspace = TempWorkspace::new("section_keywords");
             let mut session = Session::new().await;
-            let all_keywords = &["alias", "as", "bind", "change", "complex->", "enum", "export", "for", "import", "in", "let", "nest->", "override", "struct", "var->", "virtual"][..];
+            let all_keywords = &["alias", "as", "bind", "change", "complex->", "enum", "export", "for", "front->", "import", "in", "let", "nest->", "override", "struct", "virtual"][..];
             for (name, marked, expected) in [
                 ("neutral", "~\n", all_keywords),
-                ("var", "var->\n~\n", all_keywords),
+                ("front", "front->\n~\n", all_keywords),
                 ("nest", "nest->\n~\n", all_keywords),
                 ("complex", "complex->\n~\n", all_keywords),
-                ("later_sections", "~\nvar->\nnest->\ncomplex->\n", all_keywords),
-                ("reordered", "complex->\nvar->\n~\nnest->\n", all_keywords),
-                ("embedded", "header: data\n@def\nlet text = \"complex->\"\n// nest->\nvar->\n~\n@end\nserialized: data\n", all_keywords),
+                ("later_sections", "~\nfront->\nnest->\ncomplex->\n", all_keywords),
+                ("reordered", "complex->\nfront->\n~\nnest->\n", all_keywords),
+                ("embedded", "header: data\n@def\nlet text = \"complex->\"\n// nest->\nfront->\n~\n@end\nserialized: data\n", all_keywords),
                 ("current_marker", "ne~st->\n", &["nest->"][..]),
                 ("partial_declaration", "nest->\nst~", &["struct"][..]),
             ] {
@@ -728,7 +728,7 @@ fn keyword_completion_separates_words_without_changing_markers_or_snippets() {
                 else {
                     panic!("neutral completion returns the ordinary symbols and markers");
                 };
-                for name in ["var->", "nest->", "complex->", "true", "false", "i32"] {
+                for name in ["front->", "nest->", "complex->", "true", "false", "i32"] {
                     let item = items.iter().find(|item| item.label == name).unwrap();
                     assert_eq!(item.insert_text, None, "{name}: retain default insertion");
                     assert_eq!(item.text_edit, None, "{name}: do not add a space");
@@ -1029,9 +1029,9 @@ async fn general_completion_uses_visible_symbols_without_raw_token_duplicates() 
 }
 
 #[tokio::test(start_paused = true)]
-async fn neutral_completion_excludes_declared_var_section_symbols() {
+async fn neutral_completion_excludes_declared_front_section_symbols() {
     let workspace = TempWorkspace::new("general_scope_filter");
-    let text = "let visible = 1\nlet answer = vis\nvar->\nvisible_var: i32\nnest->\nvis\n";
+    let text = "let visible = 1\nlet answer = vis\nfront->\nvisible_var: i32\nnest->\nvis\n";
     let uri = workspace.uri("main.chrn");
     let mut session = Session::new().await;
     session.open(&uri, text).await;
@@ -1054,7 +1054,7 @@ async fn neutral_completion_excludes_declared_var_section_symbols() {
     assert_eq!(visible[0].kind, Some(CompletionItemKind::VARIABLE));
     assert!(
         items.iter().all(|item| item.label != "visible_var"),
-        "a var-section declaration is not visible in the neutral section: {items:?}"
+        "a front-section declaration is not visible in the neutral section: {items:?}"
     );
 
     let mut position = position_of(text, "vis", 3);
@@ -1065,7 +1065,7 @@ async fn neutral_completion_excludes_declared_var_section_symbols() {
     };
     assert!(
         items.iter().any(|item| item.label == "visible_var"),
-        "the var-section declaration is registered and visible from nest: {items:?}"
+        "the front-section declaration is registered and visible from nest: {items:?}"
     );
 }
 

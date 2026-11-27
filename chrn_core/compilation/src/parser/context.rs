@@ -341,7 +341,7 @@ impl<'a> ParserContext<'a> {
             },
             Branch::Section(sect_branch) => match sect_branch {
                 SectionBranch::Searching => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
-                SectionBranch::Var => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
+                SectionBranch::Front => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
                 SectionBranch::Nest(_) => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
                 SectionBranch::Complex => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
                 SectionBranch::Override => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
@@ -606,7 +606,7 @@ impl<'a> ParserContext<'a> {
                 _ => builder,
             },
             Branch::Section(sect_branch) => match sect_branch {
-                SectionBranch::Var => match found.tok {
+                SectionBranch::Front => match found.tok {
                     // ident: core.i32
                     Token::Dot
                         if expected == TokenKind::Id

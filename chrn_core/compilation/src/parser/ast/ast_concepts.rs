@@ -23,7 +23,7 @@ use crate::{
 #[derive(Debug)]
 pub struct AstInfo {
     /// Array that holds all 4 `chrn` sections.
-    /// order: `neutral`, `var`, `nest`, `complex`, `override`
+    /// order: `neutral`, `front`, `nest`, `complex`
     pub sections: [Option<AbstractSection>; 4],
     pub items: Arena<Item, AstId>,
     pub param_directives: Vec<AbstractDirectiveParameterized>,
@@ -240,7 +240,7 @@ impl AbstractSection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SectionKind {
     Neutral = 0,
-    Var = 1,
+    Front = 1,
     Nest = 2,
     Complex = 3,
 }
@@ -249,7 +249,7 @@ impl SectionKind {
     pub fn to_scope_type(self) -> ScopeType {
         match self {
             SectionKind::Neutral => ScopeType::Neutral,
-            SectionKind::Var => ScopeType::Var,
+            SectionKind::Front => ScopeType::Front,
             SectionKind::Nest => ScopeType::Nest,
             SectionKind::Complex => ScopeType::Complex,
         }
@@ -260,7 +260,7 @@ impl ChrnClassifiable for SectionKind {
     fn to_classified(&self) -> ChrnClassified {
         match self {
             SectionKind::Neutral => ChrnClassified::SectNeutral,
-            SectionKind::Var => ChrnClassified::SectVar,
+            SectionKind::Front => ChrnClassified::SectFront,
             SectionKind::Nest => ChrnClassified::SectNest,
             SectionKind::Complex => ChrnClassified::SectComplex,
         }
@@ -599,7 +599,7 @@ impl AbstractFuncDecl {
 
 #[derive(Debug)]
 pub struct AbstractConfig {
-    // In regards to "var->" defined variables, I think just allowing for, "var::inner" would be the
+    // In regards to "front->" defined variables, I think just allowing for, "front::inner" would be the
     // best in regards to accessing and changing fields
     // Could be a "Outer.a { }" where it is defining it's fields config specifically
     /// Name of assumed struct/enum type to configure
@@ -611,7 +611,7 @@ pub struct AbstractConfig {
     /// Configuration options for the current parent to apply
     pub ast_stmts: Vec<AstStmt>,
     /// `ScopeType` that should be looked within for the given identifier
-    /// Can only be `ScopeLookupPattern::OnlyVar/NamespaceOnly`
+    /// Can only be `ScopeLookupPattern::OnlyFront/NamespaceOnly`
     pub lookup_pat: ScopeLookupPattern,
     /// Configuration for inner fields to define recursively
     pub cfg_members: Vec<AbstractConfig>,

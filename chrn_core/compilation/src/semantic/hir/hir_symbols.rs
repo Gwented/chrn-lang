@@ -407,7 +407,7 @@ impl VariantRepre {
     }
 }
 
-/// Typedefs are: "var-> name: str" meaning the typedef type has types so it has a type id
+/// Typedefs are: "front-> name: str" meaning the typedef type has types so it has a type id
 #[derive(Debug)]
 pub struct TypeDef {
     pub self_id: TaggedId<SymbolId, TypeDefTag>,
@@ -415,7 +415,7 @@ pub struct TypeDef {
     // reduce lookup
     pub name_id: InternedIdUTF8,
     pub name_span: SourceSpan,
-    /// Represents the str in "var-> name: str"
+    /// Represents the str in "front-> name: str"
     pub type_id: TypeId,
     pub conds: Vec<ExprId>,
     pub directives: Vec<SpannedContainer<DirectiveId>>,

@@ -105,7 +105,7 @@ pub fn compute_hover(
     let (hover_text, hover_range): (String, Option<(usize, usize)>) = match tok {
         ScriptToken::Def => {
             let msg = format!(
-                "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nvar->\n    value: str [!IsEmpty]\n@end\n{{ \"value\": \"configured\" }}\n```",
+                "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nfront->\n    value: str [!IsEmpty]\n@end\n{{ \"value\": \"configured\" }}\n```",
                 document::HOVER_DASHES
             );
 
@@ -113,7 +113,7 @@ pub fn compute_hover(
         }
         ScriptToken::End => {
             let msg = format!(
-                "**@end** — Ends a chrn config inside a data file\n\n{}\n\nEverything after `@end` is data. You may leave out `@def` when the config starts at the beginning of the file.\n\n**With `@def`:**\n```chrn\n@def\nvar->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```\n\n**Config at the start of the file:**\n```chrn\nvar->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```",
+                "**@end** — Ends a chrn config inside a data file\n\n{}\n\nEverything after `@end` is data. You may leave out `@def` when the config starts at the beginning of the file.\n\n**With `@def`:**\n```chrn\n@def\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```\n\n**Config at the start of the file:**\n```chrn\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```",
                 document::HOVER_DASHES
             );
 
@@ -181,7 +181,8 @@ pub fn compute_hover(
             Some((span_start, span_end)),
         ),
         ScriptToken::SlimArrow => (
-            "**->** — Starts a `var`, `nest`, or `complex` section (for example, `nest->`)".into(),
+            "**->** — Starts a `front`, `nest`, or `complex` section (for example, `nest->`)"
+                .into(),
             Some((span_start, span_end)),
         ),
         _ => (String::new(), Some((span_start, span_end))),

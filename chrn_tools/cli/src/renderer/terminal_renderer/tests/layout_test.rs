@@ -144,14 +144,14 @@ fn unicode_width_drives_columns_not_byte_length() {
 
 #[test]
 fn span_over_the_stripped_newline_keeps_one_column() {
-    let src = "var->\nname: str [\n";
+    let src = "front->\nname: str [\n";
     let view = ln_view(src, full_span(src));
-    let ln = line_at(&view, 16);
+    let ln = line_at(&view, 18);
     let ln_end = layout::visual_ln_end(ln, src.as_bytes());
 
     // The `<eof>` pointer every parser error uses: a one-byte span over the trailing newline,
     // which `visual_ln_end` strips. It must still be drawn, one column past the line's text.
-    let ann = primary(17, 18, None);
+    let ann = primary(19, 20, None);
     let placement = layout::place_annotation(&ann, ln, ln_end, src.as_bytes());
 
     assert_eq!(placement.start, 11);

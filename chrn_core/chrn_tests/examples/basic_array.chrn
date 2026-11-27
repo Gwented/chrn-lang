@@ -24,10 +24,7 @@ print(x: i32, x: char)
 // What if we allowed for front-facing definitions to just be a single nested structure?
 // Declaration in nest then just put that one nest structure in front which expands into
 // a proper front->. Maybe not since it would be more than one way to do something, which is BAD
-//
-// var sounds misleading as the section name, `neutral` is more var than var.
-// Possible: front, root
-var->
+front->
 // What if these were called "RootDef" root definitions?
 ptr: u8
 capacity: u32
@@ -49,7 +46,7 @@ nest->
 struct A { a: i32}
 complex->
 
-// Var defined types fail as config roots
+// Front defined types fail as config roots
 // Brings the concern of if #bin,#scient,etsy., should be schema opts
 for capacity {
     // Fix non-const functions like IsEmpty being let through.
@@ -86,7 +83,7 @@ for capacity {
 
 @end
 
-var-> ptr: u8, capacity: uptr, len: uptr
+front-> ptr: u8, capacity: uptr, len: uptr
 complex->
 for ptr { idents = ["_ptr", "__ptr"] }
 for capacity { idents = ["cap", "_cap", "_capacity"] }

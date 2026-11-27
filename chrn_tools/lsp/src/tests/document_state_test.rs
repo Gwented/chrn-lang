@@ -216,7 +216,7 @@ async fn test_document_highlight_tracks_semantic_occurrences_in_embedded_text() 
 #[tokio::test(start_paused = true)]
 async fn test_document_highlight_distinguishes_field_owners_and_config_members() {
     let workspace = TempWorkspace::new("highlight_field_owners");
-    let text = "var->\nModel: First\nnest->\nstruct First { field: i32 }\nstruct Second { field: i32 }\ncomplex->\nfor Model { field {} }\nfor Second { field {} }\n";
+    let text = "front->\nModel: First\nnest->\nstruct First { field: i32 }\nstruct Second { field: i32 }\ncomplex->\nfor Model { field {} }\nfor Second { field {} }\n";
     let uri = workspace.uri("main.chrn");
     let mut session = Session::new().await;
     let diagnostics = session.open(&uri, text).await;
@@ -974,7 +974,7 @@ async fn test_aliased_import_does_not_expose_file_name_as_module() {
 #[tokio::test(start_paused = true)]
 async fn test_config_member_semantics_follow_a_typedef() {
     let workspace = TempWorkspace::new("typedef_config_member_semantics");
-    let text = "var->\nModel: Record\nnest->\nstruct Record { field: i32 }\ncomplex->\nfor Model { field {} }\n";
+    let text = "front->\nModel: Record\nnest->\nstruct Record { field: i32 }\ncomplex->\nfor Model { field {} }\n";
     let uri = workspace.uri("main.chrn");
 
     let mut session = Session::new().await;
@@ -1313,7 +1313,7 @@ fn imported_variant_references_include_the_unopened_declaration() {
             let dependency = "nest->\nexport enum Color { Red, Blue }\n";
             let dependency_uri = workspace.write("dep.chrn", dependency);
             let text = format!(
-                "import \"{}\" as deps\nlet padding = 0\nvar->\nvalue: deps::Color\ncomplex->\nfor value {{ Red {{}} }}\n",
+                "import \"{}\" as deps\nlet padding = 0\nfront->\nvalue: deps::Color\ncomplex->\nfor value {{ Red {{}} }}\n",
                 dependency_uri.to_file_path().unwrap().display()
             );
             let uri = workspace.uri("main.chrn");
