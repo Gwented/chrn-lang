@@ -17,6 +17,7 @@ use chrn_utils::{id_types::InternedIdUTF8, intern};
 use crate::semantic::{
     canonical_repre::CanonicalRepre,
     hir::hir_concepts::{Type, TypeInfo},
+    values::Value,
 };
 
 /// Represent a configurataion description that must be followed,
@@ -104,7 +105,7 @@ pub static PRESET_CONFIG_SCHEMAS: [ConfigSchema; 3] = [
 /// Types of option restrictions
 #[derive(Debug)]
 pub enum OptionSchemaConstraint {
-    Boundaries(TypeBoundaryFlags),
+    // Boundaries(TypeBoundaryFlags),
     Type(OptionSchemaType),
     // The issue with concrete is very rarely is the type expected to be the EXACT same type,
     // especially since chrn internally uses arbitrary types for certain values.
@@ -174,6 +175,22 @@ impl OptionSchemaInputShape {
             Type::Unknown => todo!(),
             Type::Deferred(type_id) => unreachable!(),
         }
+    }
+
+    pub fn from_val(syms: &Arena<TypeInfo, TypeId>, val: Value) -> Self {
+        match val {
+            Value::ArbitraryInt(_)
+            | Value::ArbitraryFloat(_)
+            | Value::Bool(_)
+            | Value::Char(_)
+            | Value::InternedStr(_)
+            | Value::RuntimeStr(_) => OptionSchemaInputShape::Scalar,
+            Value::List(_) | Value::Tuple(_) => OptionSchemaInputShape::Composite,
+            // Return type
+            Value::Func(symbol_id) => todo!(),
+            Value::Unknown => todo!(),
+        };
+        todo!()
     }
 
     /// Converts the given `BuiltinTypeKind` to `Self`
@@ -250,8 +267,8 @@ impl OptionSchemaType {
         let ground_type_id = Type::grind_type(&types, type_id);
         let ty = &types[ground_type_id].ty;
 
-        match (ty, self) {
-            (Type::BuiltinTypeInfo(info), _) => self.allows_ty_builtin(types, &info.ty),
+        match (self, ty) {
+            (_, Type::BuiltinTypeInfo(info)) => self.allows_ty_builtin(types, &info.ty),
             // (
             //     Type::Boundaries(type_boundary_flags),
             //     OptionSchemaType::Integer(integer_metadata),
@@ -260,9 +277,10 @@ impl OptionSchemaType {
             // }
             // (Type::Boundaries(type_boundary_flags), OptionSchemaType::Str) => todo!(),
             (
-                Type::Boundaries(type_boundary_flags),
                 OptionSchemaType::Boundaries(type_boundary_flags_),
+                Type::Boundaries(type_boundary_flags),
             ) => todo!(),
+            // Maybe this just takes ret_type_id recursively and thats it
             // (Type::Func(func_def), OptionSchemaType::Integer(integer_metadata)) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Str) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Boundaries(type_boundary_flags)) => todo!(),
@@ -277,6 +295,8 @@ impl OptionSchemaType {
         types: &Arena<TypeInfo, TypeId>,
         builtin: &BuiltinType,
     ) -> bool {
+        //TODO: When the rest of this is used for the compile-time opts make it share with the
+        //existing metadata check which is almost identicial
         match (self, builtin) {
             (
                 OptionSchemaType::Integer(opt_meta),
@@ -309,9 +329,12 @@ impl OptionSchemaType {
                 | BuiltinType::F128
                 | BuiltinType::BigFloat,
             ) => todo!(),
-            (OptionSchemaType::Bool, BuiltinType::Bool) => todo!(),
-            (OptionSchemaType::Str, BuiltinType::Str) => true,
-            (OptionSchemaType::Char, BuiltinType::Char) => todo!(),
+            //NOTE: This is basically all the exact same code in the type metadata constraint check,
+            //should this be more generalized? Meaning, option schema type & BuiltinTypeMetadataKind
+            //just share the same layer. !
+            (OptionSchemaType::Bool, BuiltinType::Bool)
+            | (OptionSchemaType::Char, BuiltinType::Char)
+            | (OptionSchemaType::Str, BuiltinType::Str) => true,
             // Ok.
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::I8) => todo!(),
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::U8) => todo!(),

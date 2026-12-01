@@ -20,8 +20,7 @@ pub static KEYWORDS_ARRAY: [&str; 16] = [
     "nest", "complex", "override", "for", "virtual",
 ];
 
-// Keep a compact enum for code that prefers typed keyword identifiers.
-// I think I don't know I am new to thinking does anyone have beginner thoughts?
+/// `chrn` keywords
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Keyword {
     Struct = 0,

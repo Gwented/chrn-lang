@@ -362,8 +362,7 @@ impl ChrnClassifiable for BinaryOp {
     }
 }
 
-// Maybe type inference could pick up on the fact that if a definition has a condition, and that
-// condition is applied to only a particular bit size, then it should be that bit size
+/// Ast variable
 #[derive(Debug)]
 pub struct AbstractVar {
     pub name_id: InternedIdUTF8,
@@ -430,6 +429,7 @@ impl AbstractDirectiveParameterized {
 
 // Need a different name, typedef was not supposed to be permrnemanent permeation.
 // TopLevelField? TopField? FrontField?
+/// Ast front-defined type
 #[derive(Debug)]
 pub struct AbstractTypeDef {
     /// Identifier of `self`
@@ -462,6 +462,7 @@ impl AbstractTypeDef {
     }
 }
 
+/// Ast struct
 #[derive(Debug)]
 pub struct AbstractStruct {
     pub name_id: InternedIdUTF8,
@@ -492,6 +493,7 @@ impl AbstractStruct {
     }
 }
 
+/// Ast enum
 #[derive(Debug)]
 pub struct AbstractEnum {
     // Would be SymbolId in symbol table anyways
@@ -524,7 +526,9 @@ impl AbstractEnum {
     }
 }
 
-// Hold that thought
+// Hold that thought.
+// What does that mean????
+/// Ast enum variant
 #[derive(Debug)]
 pub struct AbstractVariant {
     pub name_id: InternedIdUTF8,
@@ -554,6 +558,7 @@ impl AbstractVariant {
     }
 }
 
+//FIX: Maybe rm
 #[derive(Debug)]
 pub struct AbstractFunc {
     pub name_id: InternedIdUTF8,
@@ -597,6 +602,7 @@ impl AbstractFuncDecl {
 }
 // Give parser distinct member, root configs?
 
+/// Ast representation of config roots and members
 #[derive(Debug)]
 pub struct AbstractConfig {
     // In regards to "front->" defined variables, I think just allowing for, "front::inner" would be the
@@ -623,8 +629,8 @@ impl AbstractConfig {
         lookup_pat: ScopeLookupPattern,
         ast_stmts: Vec<AstStmt>,
         cfg_members: Vec<AbstractConfig>,
-    ) -> AbstractConfig {
-        AbstractConfig {
+    ) -> Self {
+        Self {
             kind,
             lookup_pat,
             ast_stmts,
@@ -711,6 +717,7 @@ impl AstConfigOverrideMetadata {
     }
 }
 
+/// Ast parameter with type
 #[derive(Debug)]
 pub struct AbstractParam {
     pub name_id: InternedIdUTF8,

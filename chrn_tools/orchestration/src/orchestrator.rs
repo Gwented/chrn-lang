@@ -206,9 +206,9 @@ pub fn run_all(
         reporter.merge_summary_safe(ty_resolver.resolve(&current_env));
     }
 
-    if reporter.diag_summary().has_err() {
-        return Err(ScriptError::Semantic);
-    }
+    // if reporter.diag_summary().has_err() {
+    //     return Err(ScriptError::Semantic);
+    // }
 
     //TEST:
     let mut constraint_resolver =

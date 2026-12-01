@@ -7,25 +7,191 @@ pub mod typechecker_concepts;
 
 use chrn_utils::{
     arena::Arena,
-    id_types::{SymbolId, TypeId},
-    loop_abort,
+    id_types::{SymbolId, TypeId, ValueId},
 };
 use lang::types::builtins::BuiltinType;
 
 use crate::{
+    constraints,
     lookup::scopes::scopes_concepts::AssociatedScopeKind,
     resolvers::typechecker::typechecker_concepts::{ExpectedKind, ExpectedKindType},
     script_compiler::ScriptCompiler,
-    semantic::hir::{
-        hir_concepts::{Type, TypeInfo},
-        hir_symbols::SymbolKind,
+    semantic::{
+        hir::{
+            hir_concepts::{Type, TypeInfo},
+            hir_symbols::SymbolKind,
+        },
+        values::Value,
     },
     walk_type_id_deferred,
 };
+
+//TODO: Checks for type to value alignment
+pub fn val_aligns_with_ty(
+    compiler: &ScriptCompiler,
+    mut required_type_id: TypeId,
+    mut constrained_val_id: ValueId,
+) -> bool {
+    loop {
+        let ground_required_type_id = Type::grind_type(&compiler.types, required_type_id);
+        let ty = &compiler.types[ground_required_type_id].ty;
+        let val = &compiler.vals[constrained_val_id];
+        match (ty, val) {
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::ArbitraryInt(arbitrary_int_kind)) => {
+            //     todo!()
+            // }
+            // (
+            //     Type::BuiltinTypeInfo(builtin_type_info),
+            //     Value::ArbitraryFloat(arbitrary_float_kind),
+            // ) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Bool(_)) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Char(_)) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Func(symbol_id)) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Tuple(value_info_ids)) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::List(value_info_ids)) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::InternedStr(tagged_id)) => todo!(),
+            // (Type::BuiltinTypeInfo(builtin_type_info), Value::RuntimeStr(_)) => todo!(),
+            // (Type::BuiltinTypeInfo(info), Value::Unknown) => {todo!()}
+            (Type::BuiltinTypeInfo(info), _) => {
+                break val_aligns_with_ty_builtin(compiler, &info.ty, constrained_val_id);
+            }
+            (Type::Func(func_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
+            (Type::Func(func_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
+            (Type::Func(func_def), Value::Bool(_)) => todo!(),
+            (Type::Func(func_def), Value::Char(_)) => todo!(),
+            (Type::Func(func_def), Value::Func(symbol_id)) => todo!(),
+            (Type::Func(func_def), Value::Tuple(value_info_ids)) => todo!(),
+            (Type::Func(func_def), Value::List(value_info_ids)) => todo!(),
+            (Type::Func(func_def), Value::InternedStr(tagged_id)) => todo!(),
+            (Type::Func(func_def), Value::RuntimeStr(_)) => todo!(),
+            (Type::Func(func_def), Value::Unknown) => todo!(),
+            // Aliases are SUPPOSED to be a construct that always evaluates to a boolean
+            (Type::Alias(alias_def), Value::Bool(_)) => todo!(),
+            // Should this implicitly go inside? Probably.
+            // (Type::TypeDef(type_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
+            // (Type::TypeDef(type_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
+            // (Type::TypeDef(type_def), Value::Bool(_)) => todo!(),
+            // (Type::TypeDef(type_def), Value::Char(_)) => todo!(),
+            // (Type::TypeDef(type_def), Value::Func(symbol_id)) => todo!(),
+            // (Type::TypeDef(type_def), Value::Tuple(value_info_ids)) => todo!(),
+            // (Type::TypeDef(type_def), Value::List(value_info_ids)) => {
+            //     todo!()
+            // }
+            // (Type::TypeDef(type_def), Value::InternedStr(tagged_id)) => todo!(),
+            // (Type::TypeDef(type_def), Value::RuntimeStr(_)) => todo!(),
+            // (Type::TypeDef(type_def), Value::Unknown) => todo!(),
+            (Type::TypeDef(type_def), _) => {
+                // Grind type being used initially makes this impossible to match
+                required_type_id = type_def.type_id;
+            }
+            // Should probably be its own function like builtin
+            (Type::Boundaries(type_boundary_flags), Value::ArbitraryInt(arbitrary_int_kind)) => {
+                todo!()
+            }
+            (
+                Type::Boundaries(type_boundary_flags),
+                Value::ArbitraryFloat(arbitrary_float_kind),
+            ) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::Bool(_)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::Char(_)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::Func(symbol_id)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::Tuple(value_info_ids)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::List(value_info_ids)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::InternedStr(tagged_id)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::RuntimeStr(_)) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::Unknown) => todo!(),
+            // (Type::Unknown, Value::Unknown) => todo!(),
+            _ => todo!(),
+        }
+    }
+}
+
+pub fn val_aligns_with_ty_builtin(
+    compiler: &ScriptCompiler,
+    required_builtin: &BuiltinType,
+    constrained_val_id: ValueId,
+) -> bool {
+    let val = &compiler.vals[constrained_val_id];
+    match (required_builtin, val) {
+        // Type metadata can be compared directly for these select matches
+        (
+            BuiltinType::I8
+            | BuiltinType::U8
+            | BuiltinType::I16
+            | BuiltinType::U16
+            | BuiltinType::I32
+            | BuiltinType::U32
+            | BuiltinType::I64
+            | BuiltinType::U64
+            | BuiltinType::I128
+            | BuiltinType::U128
+            | BuiltinType::IPtr
+            | BuiltinType::UPtr
+            | BuiltinType::BigInt,
+            Value::ArbitraryInt(_),
+        )
+        | (
+            BuiltinType::F16
+            | BuiltinType::F32
+            | BuiltinType::F64
+            | BuiltinType::F128
+            | BuiltinType::BigFloat,
+            Value::ArbitraryFloat(_),
+        )
+        | (BuiltinType::Char, Value::Char(_))
+        | (BuiltinType::Bool, Value::Bool(_))
+        | (BuiltinType::Str, Value::InternedStr(_) | Value::RuntimeStr(_)) => {
+            // This is a little weirdly complicated. This type & value comparison exists because
+            // the intrinsic type metadata comparison is extremely lossy by itself.
+            //
+            // Maybe should mark panics for if something uses this can_be_type_builtin is used
+            // incorrectly since it should NOT be used for lists and others. Maybe the
+            // non-existent intrinsic type metadatas will be removed so that this becomes Option.
+            let meta = required_builtin.kind().type_metadata();
+            constraints::can_be_type_builtin(&meta, val)
+        }
+        // We probably do want nil to be a value eventually
+        // BuiltinType::Nil => todo!(),
+        (BuiltinType::List(new_required_type_id), Value::List(val_info_ids)) => {
+            for val_info_id in val_info_ids.iter().copied() {
+                let Some(new_constrained_val_id) = compiler.val_infos[val_info_id].const_val_id
+                else {
+                    return false;
+                };
+                // Need to at least return the val info failed at
+                if !val_aligns_with_ty(compiler, *new_required_type_id, new_constrained_val_id) {
+                    return false;
+                }
+            }
+            true
+        }
+        // Maps need to be values eventually
+        (BuiltinType::Map(type_id, type_id1), _) => todo!(),
+        // Maybe not sets as values we'll see
+        (BuiltinType::Set(type_id), _) => todo!(),
+        // This needs to be value
+        (BuiltinType::Tuple(type_ids), Value::Tuple(val_info_ids)) => todo!(),
+        _ => return false,
+        // BuiltinType::Runtime => todo!(),
+    }
+    // match val {
+    //     Value::ArbitraryInt(arbitrary_int_kind) => todo!(),
+    //     Value::ArbitraryFloat(arbitrary_float_kind) => todo!(),
+    //     Value::Bool(_) => todo!(),
+    //     Value::Char(_) => todo!(),
+    //     Value::Func(symbol_id) => todo!(),
+    //     Value::Tuple(value_info_ids) => todo!(),
+    //     Value::List(value_info_ids) => todo!(),
+    //     Value::InternedStr(tagged_id) => todo!(),
+    //     Value::RuntimeStr(_) => todo!(),
+    //     Value::Unknown => todo!(),
+    // }
+}
+
 //TODO: Typechecker helpers?
 /// Returns `true` if both types are the same
 pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: TypeId) -> bool {
-    for _ in 0..chrn_utils::MAX_LOOPS {
+    loop {
         let checked_a = walk_type_id_deferred!(types, a_id);
         let checked_b = walk_type_id_deferred!(types, b_id);
 
@@ -40,6 +206,7 @@ pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: T
                     //WARN: Recursion usage.
                     (BuiltinType::List(a_inner), BuiltinType::List(b_inner))
                     | (BuiltinType::Set(a_inner), BuiltinType::Set(b_inner)) => {
+                        // Avoids recursion
                         a_id = *a_inner;
                         b_id = *b_inner;
                     }
@@ -51,10 +218,9 @@ pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: T
                         for i in 0..a_tup.len() {
                             let a_elem = a_tup[i];
                             let b_elem = b_tup[i];
-                            // Lost to recursion
                             if !is_same_ty(types, a_elem, b_elem) {
                                 return false;
-                            };
+                            }
                         }
                         return true;
                     }
@@ -77,6 +243,7 @@ pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: T
                 match (&a_info.ty, &b_info.ty) {
                     (BuiltinType::List(a_inner), BuiltinType::List(b_inner))
                     | (BuiltinType::Set(a_inner), BuiltinType::Set(b_inner)) => {
+                        // Avoids recursion
                         a_id = *a_inner;
                         b_id = *b_inner;
                     }
@@ -107,7 +274,6 @@ pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: T
             }
         }
     }
-    loop_abort!()
 }
 
 /// Returns `true` if the expected `ExpectedKind` aligns with the given `SymbolId`

@@ -524,7 +524,7 @@ nest->
 struct Person { name: str age: i32 }
 complex->
 for Person {
-    idents = "Human"
+    idents = ["Human"]
     age { default_val = 0 }
 }
 ```
@@ -537,7 +537,7 @@ nest->
 struct Person { name: str }
 complex->
 for front Person {}
-for nest Person { idents = "Human" }
+for nest Person { idents = ["Human"] }
 ```
 `front` selects the front-facing declaration; `nest` selects the structural type.
 
@@ -546,7 +546,7 @@ for nest Person { idents = "Human" }
 nest->
 struct Person { name: str }
 complex->
-for Person=>name { idents = "display_name" }
+for Person=>name { idents = ["display_name"] }
 ```
 `=>name` selects `name` without an extra pair of braces.
 
@@ -560,7 +560,7 @@ export struct Item { name: str }
 ```chrn
 import "definitions.chrn"
 complex->
-for definitions::Item { idents = "Product" }
+for definitions::Item { idents = ["Product"] }
 ```
 The importing module's configuration takes priority over configuration for that type in the imported module."#,
         ),
@@ -1089,14 +1089,14 @@ pub static CONFIG_OPTION_DOCS: [Document; 3] = [
         key: "cases",
         description: "Sets letter-case conventions accepted for serialized identifiers",
         example: Some(
-            r#"Use this option on a struct, enum, or member. Assign one convention as a string or several as a list.
+            r#"Use this option on a struct, enum, or member. Assign a list of strings, even for a single convention.
 
 **One convention on a type:**
 ```chrn
 nest->
 struct Person { displayName: str }
 complex->
-for Person { cases = "snake_case" }
+for Person { cases = ["snake_case"] }
 ```
 
 **Several conventions on a type:**
@@ -1113,7 +1113,7 @@ nest->
 struct Person { displayName: str }
 complex->
 for Person {
-    displayName { cases = "snake_case" }
+    displayName { cases = ["snake_case"] }
 }
 ```"#,
         ),
@@ -1122,14 +1122,14 @@ for Person {
         key: "idents",
         description: "Sets alternative identifiers accepted from serialized data",
         example: Some(
-            r#"Use a string for one identifier or a list for several. On a config root, this option names the configured type. On a config member, it names the field or variant. Use the original declared names in chrn code.
+            r#"Assign a list of strings, even for a single identifier. On a config root, this option names the configured type. On a config member, it names the field or variant. Use the original declared names in chrn code.
 
 **Type identifier:**
 ```chrn
 nest->
 struct Person { name: str }
 complex->
-for Person { idents = "Human" }
+for Person { idents = ["Human"] }
 ```
 
 **Field identifiers:**
@@ -1149,7 +1149,7 @@ enum Status { Ready Pending }
 complex->
 for Status {
     idents = ["State", "Status"]
-    Ready { idents = "ready" }
+    Ready { idents = ["ready"] }
 }
 ```"#,
         ),

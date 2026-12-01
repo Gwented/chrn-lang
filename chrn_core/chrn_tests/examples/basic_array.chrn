@@ -1,4 +1,4 @@
-/// bind "serialized_data.chrn"
+99 trillion percent of the time spent internally is indexing an arena.
 @def
 
 // Are you sure?
@@ -9,9 +9,9 @@
 //let x = [] + 2
 //let y = []
 
+// alias z(x: i32)=[]b:=2
 
-// Fix meee
-cap_idents := [["__cap", "_capacity", "capacity"]]x:=4y:=3
+cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
 //let x = iptr::BITS
 
 /* Why does this not report the duplicate xs but reports the print values?
@@ -40,6 +40,7 @@ front->
 // won't be there. This doesn't make sense until there exists *u8 or something alike
 ptr: u8
 capacity: uptr
+list: List<List<u32>>
 // The boundaries `Float` and `Integer` should also be usable as just a type that says,
 // whatever is in the schema should at most be integer, float, maybe even just `Number`,
 // as opposed to `Runtime` which makes all vague typing invisible too. Or maybe just 
@@ -58,9 +59,13 @@ nest->
 struct A { a: i32}
 complex->
 
-// Front defined types fail as config roots
+/*for list {
+    // Make sure typechecking is right
+    default_val = [[4,u32::MAX + 1]]
+}*/
+
 // Brings the concern of if #bin,#scient,etsy., should be schema opts
-for nest capacity {
+for front capacity {
     // Fix non-const functions like IsEmpty being let through.
     // default_val = [IsEmpty]
     // It thinks it's getting a lists of lists as input, but it's supposed to just be one list.
@@ -79,19 +84,32 @@ for nest capacity {
     //
     // We need map syntax and anything else missing since this requires expressing them
     // Maybe just use [(k, v)]
-    default_val = [u32::MAX, ]
+    // default_val = [u32::MAX]
     // This should fail later so that the type & opt can get semantic analysis
-    serialize_as = [A, A]
-    // The original is "List<List<T>> but here says "List<List<List<T>>>
-    // and it's also invalid for variables by default since it always interprets it as
-    // a variable. Would need a note of structure from the parser to keep this the same.
+    // serialize_as = [A, A]
     //
-    // Remove the formatting need and just consume val,sym and array
-    // At that point it would be best to say "[]" usage is the only way to insert `List`
-    idents = cap_idents
+    // This reports unknown which may be bad since redundant reporting
+    // Also arrays should not be invalid by default just from being empty. Should only err if
+    // used and unknown.
+    idents = []
     // only_idents = "2"
     // panics
     // a {}
+}
+
+// Should this instead be `for override` where the for keyword is required for all configs?
+// When thinking about this syntax it was hard to remember if override was alone or if `for`
+// was needed before it, which seems like a consistency issue.
+override JAVA=>types {
+    // Should point to variable span
+    // Also local assignments of a type would ignore the global assisgnment for cfgs
+    change i32=java::String,change i8,u8,u16,i16,i32=java::int,
+    // For a situation like this, I feel like chrn should NOT handle it implicitly, or atleast
+    // warn that certain languages haven't had certain types accounted for.
+    // i128 IS a chrn type, but if a struct holds i128, and serialized data is being used
+    // in java, having that cast down to long seems dangerous. Should you even be able to
+    // give > u64 bit sizes inside chrn? 
+    change i64,u64,i128,u128=java::long,
 }
 
 // Needs to be constrained to one input

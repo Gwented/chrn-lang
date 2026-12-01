@@ -1059,7 +1059,7 @@ fn handle_cfg_metadata(
             ScopeLookupPattern::NamespaceOnly
         };
 
-        // TEST: Generically parsing as a segment so that semantically the resolver can
+        // Generically parsing as a segment so that semantically the resolver can
         // decide to resolve as ty or expr
         let ambig_expr = parse_ambiguous_expr(ctx, budget, interner)?;
 
@@ -1147,30 +1147,28 @@ fn parse_option_assignment(
         interner,
     )?;
 
-    let sp_array_expr = if ctx.peek_tok() == Token::OBracket {
-        parse_array(
-            ctx,
-            budget,
-            SemanticEnv::SectComplex,
-            SectionBranch::Complex.into(),
-            interner,
-        )?
-    } else {
-        // Assumes it's a single value assignment if no OBracket is present
-        let only_element = parse_expr(ctx, 0, budget, interner)?;
-        let span = only_element.span;
-        let array_expr = AstExpr::Array(ArrayExpr::new(vec![only_element]));
-
-        SpannedContainer::new(array_expr, span)
-    };
+    //WARN: No longer always an array.
+    let sp_expr = parse_expr(ctx, 0, budget, interner)?;
+    // let sp_array_expr = if ctx.peek_tok() == Token::OBracket {
+    //     parse_array(
+    //         ctx,
+    //         budget,
+    //         SemanticEnv::SectComplex,
+    //         SectionBranch::Complex.into(),
+    //         interner,
+    //     )?
+    // } else {
+    //     // Assumes it's a single value assignment if no OBracket is present
+    //     let only_element = parse_expr(ctx, 0, budget, interner)?;
+    //     let span = only_element.span;
+    //     let array_expr = AstExpr::Array(ArrayExpr::new(vec![only_element]));
+    //
+    //     SpannedContainer::new(array_expr, span)
+    // };
 
     consume_trailing_comma(ctx);
 
-    Ok(AbstractOptionAssignment::new(
-        name_id,
-        name_span,
-        sp_array_expr,
-    ))
+    Ok(AbstractOptionAssignment::new(name_id, name_span, sp_expr))
 }
 
 // Should this just return elements similar to how call_args does?
@@ -1255,6 +1253,7 @@ fn parse_var(
     Ok(abs_var)
 }
 
+/// Parses: ident = Expr
 fn parse_let(
     ctx: &mut ParserContext,
     is_priv: bool,

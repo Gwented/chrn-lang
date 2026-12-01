@@ -458,9 +458,9 @@ pub struct FuncDef {
     /// regards to
     // I don't remember adding this to be entirely, completely, honest.
     pub affects_type_constraint: bool,
-    //TEST:
+    //TODO: Not sure what this should be used for yet
     pub type_constraints: TypeBoundaryFlags,
-    //TEST:
+    //TODO: Make more like the directives
     pub arg_constraints: Vec<FuncArgConstraint>,
     pub ret_type: TypeId,
 }

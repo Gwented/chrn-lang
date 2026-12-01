@@ -19,7 +19,7 @@ use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
     AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId, ScopeId, SymbolId,
-    TypeId, ValueId, ValueInfoId,
+    TypeId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -1180,7 +1180,7 @@ impl<'res> TypeResolver<'res> {
         // Wouldn't this pretty much always want namespaces as it's preference? It's a namespace
         // traversal function so it can't really use anything but namespaces, with the last
         // namespace being hte only one that actually matters.
-        let info = match resolution_helpers::resolve_static_access_ret_preset(
+        let access_info = match resolution_helpers::resolve_static_access_ret_preset(
             self.compiler,
             sp_path_segs,
             initial_scope,
@@ -1216,16 +1216,19 @@ impl<'res> TypeResolver<'res> {
                 let res = match root_meta {
                     ConfigRootMetadataKind::Complex => scopes_helpers::find_sym_id_ret_preset(
                         self.compiler,
-                        info.associated_scope,
+                        access_info.associated_scope,
                         SpannedContainer::new(*interned_id, last_seg.span),
                         scope_type,
-                        info.lookup_pat_found_in,
+                        // Needs to use the ast retrieved lookup pattern since it could have
+                        // `OnlyNest/Front`
+                        lookup_pat,
+                        // access_info.lookup_pat_found_in,
                         lookup_pref,
                     ),
                     ConfigRootMetadataKind::Override => {
                         scopes_helpers::find_sym_id_intrinsic_ret_preset(
                             self.compiler,
-                            info.associated_scope,
+                            access_info.associated_scope,
                             SpannedContainer::new(*interned_id, last_seg.span),
                             scope_type,
                         )
@@ -1361,7 +1364,7 @@ impl<'res> TypeResolver<'res> {
 
                     //TODO: Would like a help message with this specifying that namespaces are
                     //required to do something like this, or even the specific `types` on and use a
-                    //preset error, but um. Uh.
+                    //preset error
                     let builder = SourceDiagnostic::builder(
                         //TODO: Member and root specific version maybe since this is getting pretty
                         //specific
@@ -1441,12 +1444,12 @@ impl<'res> TypeResolver<'res> {
             }
         };
 
-        // Expected to be `ConfigDefMember`
+        // Expected to be `ConfigMember`
         let mut cfg_members: Vec<TaggedId<ImplMemberId, ConfigMemberTag>> =
             Vec::with_capacity(abs_cfg_root.cfg_members.len());
 
-        // TEST: Tracks where this current config was positionally so that it can perform an O(1)
-        // set_len call which will immediately ignore any other recursive call-site data
+        // Tracks where this current config was positionally so that it can perform a
+        // set_len which will immediately ignore any other recursive call-site data
         let mut seen_cfg_len = 0;
 
         // Tracking duplicate identifiers for `AbstractConfig`
@@ -1462,12 +1465,6 @@ impl<'res> TypeResolver<'res> {
         // properties, making it a recursive definition of something that was already defined
         // let mut cfg_dfs: Vec<(TypeId, SourceSpan)> = vec![(found_type_id, sp_ty_expr.span)];
 
-        //TODO: Need to set resolve cfg member environment.
-        // Should: Be able to tell it's a namespace starting point OR Tell that it's a type.
-        //
-        // Override namespace: Would be intrinsic innately (for now) and expect ONLY intrinsic inners
-        // Type: Expect options AND override namespaces.
-        //
         // Best way for us to represent this root only accepts namespaces, or this root accepts
         // namespaces and members
         // This needs to carry over to how members are allowed to be looked up, but that depends on
@@ -1486,22 +1483,26 @@ impl<'res> TypeResolver<'res> {
             //members have a type id, which may or may not be the case for complex.
             let cfg_memb_id = match meta_kind {
                 AstConfigMemberMetadataKind::Complex(_) => {
-                    // The typechecker should have already enforced that a complex root has a type,
-                    // and override cannot have `complex` members (`complex` can have `override` members)
+                    // The typechecker enforces that a complex root has a type, and override cannot
+                    // have `complex` members (only `complex` can have `override` members)
                     // so this should be impossible
                     let parent_type_id = self
                         .compiler
                         .get_type_id_from_sym_id(found_sym_id)
                         .expect("Override should not reach this");
 
+                    // This member id is the member id that the member information in the specific config
+                    // being looked at has access to.
+                    //
+                    // This is **NOT** used beyond being assigned as the parent origin for the `ConfigMember`
+                    // that will be created inside the recursive resolution method.
                     let memb_id = match member_lookup::lookup_member(
                         self.compiler,
                         parent_type_id,
                         sp_memb_name_id.inner,
                         MemberLookupPattern::NoRestrictions,
                     ) {
-                        // These are split so that the theoretical ok and err paths are able to reduce
-                        // boiler-plate where needed
+                        // Is split so Err path can be shared
                         MemberLookupResult::Found(memb_id) => memb_id,
                         lookup_res => {
                             // In case the lookup error points to an issue with the actual symbol we found
@@ -1579,16 +1580,6 @@ impl<'res> TypeResolver<'res> {
                                     let end = sp_path_segs[sp_path_segs.len() - 1].span.end;
                                     let path_span = SourceSpan::new(env.region.self_id, start, end);
 
-                                    // Needs to be done otherwise typedefs, given "x: State" will emit the
-                                    // type as `x` rather than `State`
-                                    // let name_id =
-                                    //     if abs_cfg_root.lookup_pat == ScopeLookupPattern::NamespaceOnly {
-                                    //         abs_cfg_root.name_id
-                                    //     } else {
-                                    //         // TODO: Needs change
-                                    //         abs_cfg_root.name_id
-                                    //     };
-
                                     let preset_err =
                                         PresetErr::Lookup(LookupError::MemberNotFound {
                                             searched_type_id: type_id,
@@ -1639,13 +1630,6 @@ impl<'res> TypeResolver<'res> {
                         }
                     };
 
-                    // This member id is the member id that the member information in the specific config
-                    // being looked at has access to.
-                    //
-                    // This is **NOT** used beyond being assigned as the parent origin, for the `ConfigDefMember`
-                    // that will be created inside the recursive resolution method.
-                    // let scope = &self.compiler.scopes[ScopeId::new(7)].scope;
-
                     //NOTE: This is more like a root context, and member context. Should we make
                     //this or is that over-complication?
                     let memb_ctx = ConfigMemberComplexContext::new(memb_id);
@@ -1691,7 +1675,7 @@ impl<'res> TypeResolver<'res> {
                         ConfigRootMetadataKind::Complex => {
                             match scopes_helpers::find_sym_id_intrinsic_ret_preset(
                                 self.compiler,
-                                info.associated_scope,
+                                access_info.associated_scope,
                                 sp_memb_name_id.clone(),
                                 scope_type,
                             ) {
@@ -1834,11 +1818,9 @@ impl<'res> TypeResolver<'res> {
         cfg_root.linked_sym_id = Some(found_sym_id);
         cfg_root.stmts = memb_stmts;
         cfg_root.common.cfg_membs = cfg_members;
-        // dbg!(&cfg_root);
-        // dbg!(&self.compiler.impl_membs[ImplMemberId::new(0)]);
     }
 
-    /// Method that recursively resolves `ConfigDefMember` and `OptionAssignmentMember`
+    /// Method that recursively resolves `ConfigMember` and `OptionAssignmentMember`
     ///
     /// This has no failure case because unknown fields have a diagnostic given to them then they're
     /// ignored, meaning there is no real discernment.
@@ -1895,7 +1877,7 @@ impl<'res> TypeResolver<'res> {
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
 
         let mut impl_membs: Vec<ImplMemberId> = Vec::with_capacity(parent_abs_cfg.ast_stmts.len());
-        // Expected to be `ConfigDefMember`
+        // Expected to be `ConfigMember`
         let mut cfg_members: Vec<TaggedId<ImplMemberId, ConfigMemberTag>> =
             Vec::with_capacity(parent_abs_cfg.cfg_members.len());
 
@@ -1940,9 +1922,8 @@ impl<'res> TypeResolver<'res> {
                         &abs_opt.array_expr,
                         None,
                         associated_scope,
-                        ScopeLookupPattern::NoRestrictions,
                         // This purposeful setting is done on purpose.
-                        // Ok this was funny
+                        ScopeLookupPattern::NoRestrictions,
                         scope_type,
                         env,
                     ) {
@@ -2046,9 +2027,7 @@ impl<'res> TypeResolver<'res> {
                     if to_assign.is_empty() {
                         let mut should_warn = true;
 
-                        let warn_opt = if let ConfigMemberContextKind::Override(ov_ctx) =
-                            parent_cfg_memb_ctx
-                        {
+                        if let ConfigMemberContextKind::Override(ov_ctx) = parent_cfg_memb_ctx {
                             match ov_ctx.linked_kind {
                                 LinkedConfigOverrideMemberKind::Global => (),
                                 LinkedConfigOverrideMemberKind::Root(sym_id) => {
@@ -2070,7 +2049,7 @@ impl<'res> TypeResolver<'res> {
                                     };
                                 }
                             }
-                        };
+                        }
 
                         if should_warn {
                             let core_msg = "Assigns nothing";
@@ -2113,7 +2092,7 @@ impl<'res> TypeResolver<'res> {
                         // TODO: Would probably be best as a preset error so that it could call out, given
                         // something like "types { types {}}" that it should remove some form of
                         // nesting or at least nest differently in some form, depending on how `override`
-                        // is iterated upon. In some form.
+                        // is iterated upon.
                         if let Some(sc) = self.compiler.syms[sym_id].associated_scope {
                             sc
                         } else {
@@ -2121,7 +2100,7 @@ impl<'res> TypeResolver<'res> {
                             unreachable!("Nothing reaches me yet")
                         }
                     } else {
-                        // Catches !override
+                        // Catches non-override
                         let core_msg = "Cannot use `change` outside of `override`";
 
                         let start = abs_multi.to_assign[0].span.start;
@@ -2339,7 +2318,7 @@ impl<'res> TypeResolver<'res> {
                                     MemberLookupResult::Found(id) => id,
                                     lookup_res => {
                                         // For if something like an impossible member access is attempted, where it
-                                        // would duplicate diagnostics if there are more `ConfigDefMember`s associated
+                                        // would duplicate diagnostics if there are more `ConfigMember`s associated
                                         // with the current config member.
                                         let mut should_break = false;
 
@@ -2697,7 +2676,7 @@ impl<'res> TypeResolver<'res> {
 
         self.compiler.impl_membs[current_cfg_memb_id] = ImplMemberKind::ConfigMember(cfg_member);
 
-        // Always returns a `ConfigDefMember` no matter how broken since diagnostics are already pushed
+        // Always returns a `ConfigMember` no matter how broken since diagnostics are already pushed
         current_cfg_memb_id
     }
 

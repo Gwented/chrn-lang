@@ -335,7 +335,7 @@ async fn test_session_publishes_parse_diagnostics_in_absolute_positions() {
 async fn test_session_reports_constraint_error_beside_nested_override() {
     let workspace = TempWorkspace::new("constraint_beside_nested_override");
     let invalid = "nest->\nstruct Structure { field1: i32 }\ncomplex->\nfor Structure {\n    field1 {\n        idents = 2\n        override JAVA=>types{change = java::char}\n    }\n}\n";
-    let valid = invalid.replace("idents = 2", "idents = \"field1\"");
+    let valid = invalid.replace("idents = 2", "idents = [\"field1\"]");
     let uri = workspace.uri("main.chrn");
 
     let mut session = Session::new().await;
@@ -343,8 +343,7 @@ async fn test_session_reports_constraint_error_beside_nested_override() {
     let error = diagnostics
         .iter()
         .find(|d| {
-            d.message
-                == "option `idents` expected `List<str>`, found `List<ArbitraryInteger>`"
+            d.message == "option `idents` expected `List<str>`, found `ArbitraryInteger`"
         })
         .expect("the invalid option must produce its constraint diagnostic");
     assert_eq!(error.severity, Some(DiagnosticSeverity::ERROR));

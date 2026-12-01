@@ -457,13 +457,12 @@ nest->
 ```chrn
 complex->
     for Person {
-        // This `casing` option would check if "snake_case" is a valid preset option, then attempt to 
+        // This `cases` option would check if "snake_case" is a valid preset option, then attempt to
         // string match multiple versions of the same name and procedurely convert it's convention.
         // ie. "StressLevel" would be searched by "StressLevel", "stress_level" and "Stress_Level"
-        casing = ["snake_case", "UpperSnakeCase"]
+        cases = ["snake_case", "UpperSnakeCase"]
 
-        // If only one value is present the outer brackets can be omitted
-        idents = "Happy"
+        idents = ["Happy"]
     }
 ```
 
@@ -477,10 +476,10 @@ complex->
 
         // Looks for member with identifier "stressLevel"
         stressLevel {
-            idents = "__GNU_SOURCE"
+            idents = ["__GNU_SOURCE"]
         }
 
-        idents = "Happy"
+        idents = ["Happy"]
 
         balance {/*code*/}
     }
@@ -551,9 +550,9 @@ NOT DONE YET NOR FINAL
 struct, enum, member schemas
 
 struct/enum options:
-idents(`str`): Allows for multiple identifiers to be matched (For the type itself)
+idents(`List<str>`): Allows for multiple identifiers to be matched (For the type itself)
 // Should support all the names like kebab_case, snake_case, etc. (Kebab????)
-cases: Allows for different cases to be matched. Is more so a convenience over idents.
+cases(`List<str>`): Allows for different cases to be matched. Is more so a convenience over idents.
 serialized_ident: The given identifier is what the serialized data is output as. By default, this value is just the field's name. Meaning, for "First { second {} }" second is what the serialized data is output as by default unless specified.
 serialized_output_ordering: Orders the members of this type in the specified manner. (Would probably look like "serialized_output_ordering(`str`) = ["field1", "field2"]" where if there is a `field3` it just puts it just greedily orders)
 // Maybe this should be an internal macro, even though that means we lost the config outside of code part.
@@ -561,9 +560,9 @@ skip_unknown_members(`bool`): If a member in this type was found that does not e
 
 member options:
 default_val: If the language has a null/None concept, this is applied. (if possible)
-idents: Allows for multiple identifiers to be matched for the given member (Not its type)
+idents(`List<str>`): Allows for multiple identifiers to be matched for the given member (Not its type)
 // Should support all the names like kebab_case, snake_case, etc.
-cases: Allows for different cases to be matched. Is more so a convenience over idents.
+cases(`List<str>`): Allows for different cases to be matched. Is more so a convenience over idents.
 (as/under/ident)
 serialized_ident: The given identifier is what the serialized data is output as. By default, this value is just the field's name. Meaning, for "First { second {} }" second is what the serialized data is output as by default unless specified.
 
@@ -600,10 +599,10 @@ nest->
     struct Second {val: i32}
 complex->
     // Without arrows:
-    First { second { idents = "different" } }
+    First { second { idents = ["different"] } }
 
     // With arrows:
-    First=>second { idents = "different" }
+    First=>second { idents = ["different"] }
 ```
 
 NOTE: This is mainly meant for `override` since it has no nesting limit and may prefer such arrow usage due to config nesting being verbose at times.
@@ -623,14 +622,14 @@ struct Floor {
 }
 complex->
     for Floor {
-        idents = "ignored"
+        idents = ["ignored"]
     }
 
 // in main
 complex->
     // The floor implementation local to this module takes priority
     other_module::Floor {
-        idents = "floor"
+        idents = ["floor"]
     }
 ```
 

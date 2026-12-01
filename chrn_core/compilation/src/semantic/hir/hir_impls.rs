@@ -288,8 +288,8 @@ pub struct OptionAssignmentRoot {
     pub name_id: InternedIdUTF8,
     /// Span of identifier
     pub name_span: SourceSpan,
-    /// Values defined for this option
-    pub array_expr_id: ExprId,
+    /// Expr this opt is assigned to
+    pub expr_id: ExprId,
 }
 
 impl OptionAssignmentRoot {
@@ -298,14 +298,14 @@ impl OptionAssignmentRoot {
         self_id: TaggedId<ImplMemberId, OptionAssignmentRootTag>,
         name_id: InternedIdUTF8,
         name_span: SourceSpan,
-        array_expr_id: ExprId,
+        expr_id: ExprId,
     ) -> OptionAssignmentRoot {
         OptionAssignmentRoot {
             parent_impl_id,
             self_id,
             name_id,
             name_span,
-            array_expr_id,
+            expr_id,
         }
     }
 }
@@ -333,8 +333,8 @@ pub struct OptionAssignmentMember {
     pub name_id: InternedIdUTF8,
     /// Span of identifier
     pub name_span: SourceSpan,
-    /// Values defined for this option
-    pub array_expr_id: ExprId,
+    /// Expr this opt is assigned to
+    pub expr_id: ExprId,
 }
 
 impl OptionAssignmentMember {
@@ -344,7 +344,7 @@ impl OptionAssignmentMember {
         self_id: TaggedId<ImplMemberId, OptionAssignmentMemberTag>,
         name_id: InternedIdUTF8,
         name_span: SourceSpan,
-        array_expr_id: ExprId,
+        expr_id: ExprId,
     ) -> OptionAssignmentMember {
         OptionAssignmentMember {
             // parent_impl_memb_id,
@@ -352,7 +352,7 @@ impl OptionAssignmentMember {
             self_id,
             name_id,
             name_span,
-            array_expr_id,
+            expr_id,
         }
     }
 }

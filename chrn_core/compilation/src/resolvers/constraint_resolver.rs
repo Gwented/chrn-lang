@@ -327,8 +327,7 @@ impl<'a> ConstraintResolver<'a> {
                         sp_opt_name_id,
                     );
 
-                    if let Err(preset_err) =
-                        self.check_opt(schema, opt_ctx, opt_root.array_expr_id, env)
+                    if let Err(preset_err) = self.check_opt(schema, opt_ctx, opt_root.expr_id, env)
                     {
                         // Maybe return ONE more present? Just 2? A small slice?
                         // A SLICE?
@@ -384,7 +383,7 @@ impl<'a> ConstraintResolver<'a> {
                                     sp_opt_name_id,
                                 );
                                 if let Err(preset_err) =
-                                    self.check_opt(schema, opt_ctx, opt_memb.array_expr_id, env)
+                                    self.check_opt(schema, opt_ctx, opt_memb.expr_id, env)
                                 {
                                     // Maybe return ONE more present? Just 2? A small slice?
                                     // No
@@ -425,53 +424,46 @@ impl<'a> ConstraintResolver<'a> {
         opt_ctx: OptionContext,
         // Is option since if the root option is typedef, it has user boundaries to account for. If
         // the root option is a struct, there are none.
-        array_expr_id: ExprId,
+        expr_id: ExprId,
         env: &ResolverEnv,
     ) -> Result<(), PresetErr> {
         //TODO: Help us
         //
         // Beep
-        let array_expr = &self.compiler.exprs[array_expr_id];
-        let val_info = &self.compiler.val_infos[array_expr.val_info_id];
+        let opt_expr = &self.compiler.exprs[expr_id];
+        let val_info = &self.compiler.val_infos[opt_expr.val_info_id];
         //FIXME: When a non-const function is found here it panics.
         // The only scenario where non-const functions are used is inside "conditions".
         // In a config context only const ones where we DO have a const array here should pass.
-        let const_array_val_id = val_info
+        let const_val_id = *val_info
             .const_val_id
             .as_ref()
-            .expect("Should be given a const array");
+            .expect("Should have a const value");
 
-        // Maybe just add expects for expressions :(
-        let Value::List(val_infos) = &self.compiler.vals[*const_array_val_id] else {
-            panic!("Should be given a const array");
-        };
-
-        // 1. Match kind
-        // 2. Check for the identifier of the option to ensure it aligns with something in the schema
-        // 3. Check boundaries
         match schema_lookup::validate_opt(
             self.compiler,
             schema,
             opt_ctx.sp_opt_name_id.inner,
-            val_info.type_id,
-            val_infos,
+            val_info,
+            const_val_id,
             opt_ctx.cfg_type_id,
         ) {
             SchemaResult::Valid => Ok(()),
             res => {
                 let opt_name = self.interner.extract_utf8_str(opt_ctx.sp_opt_name_id.inner);
-                let should_mention_idx = val_infos.len() > 1;
+                // Could just be if data struct && len > 1, which would reduce some idx noise for
+                // all data structures.
+                let should_mention_idx =
+                    self.compiler.vals[const_val_id].is_data_structure(self.compiler);
 
                 let src_diag = match res {
-                    // Is this adequate?
+                    //WARN: Unused
                     SchemaResult::ShapeMismatch {
                         expected_shape,
                         found_shape,
                     } => {
                         // This is inline because the terms "scalar" and "composite" are more
-                        // academic-coded and not widely known
-                        //
-                        // Purposefully not deduplicating an unclear framing.
+                        // academic-coded
                         let expect_str = match expected_shape {
                             OptionSchemaInputShape::Scalar => "a single value",
                             OptionSchemaInputShape::Composite => "a list of values",
@@ -480,7 +472,7 @@ impl<'a> ConstraintResolver<'a> {
                         // TODO: It's type being acknowledged may help
                         let core_msg = format!("Expected {expect_str}");
 
-                        let err_span = array_expr.meta.expect_user();
+                        let err_span = opt_expr.meta.expect_user();
 
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -495,7 +487,7 @@ impl<'a> ConstraintResolver<'a> {
                             "Required by this option".to_string().into(),
                         )
                     }
-                    SchemaResult::SameTypeAsUserMismatch { err_idx } => {
+                    SchemaResult::SameTypeAsUserMismatch {} => {
                         let cfg_ty_repre = Type::canonical_repre_with_opts(
                             self.compiler,
                             self.interner,
@@ -505,19 +497,24 @@ impl<'a> ConstraintResolver<'a> {
                             ),
                         );
 
-                        let idx_mention = if should_mention_idx {
-                            format!(" (at index `{err_idx}`)")
-                        } else {
-                            "".to_string()
-                        };
+                        // let idx_mention = if should_mention_idx && let Some(err_idx) = err_idx_opt {
+                        //     format!(" (at index `{err_idx}`)")
+                        // } else {
+                        //     "".to_string()
+                        // };
 
                         //TODO: Be more specific maybe
                         let core_msg = format!(
-                            "given value is not compatible with config's type `{cfg_ty_repre}`{idx_mention}",
+                            "given value is not compatible with config's type `{cfg_ty_repre}",
                         );
 
-                        let err_expr_id = array_expr.inputs[err_idx];
-                        let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                        //
+                        // let err_expr_id = opt_expr.inputs[err_idx_opt];
+                        // TODO: Should the idx still be accounted for to specifically not where the
+                        // error is in compatibility?
+                        // let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+
+                        let err_span = opt_expr.meta.expect_user();
 
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -533,7 +530,7 @@ impl<'a> ConstraintResolver<'a> {
                         )
                     }
                     SchemaResult::TypeMismatch {
-                        err_idx,
+                        // err_idx,
                         required_opt_ty,
                         invalid_type_id,
                     } => {
@@ -545,19 +542,20 @@ impl<'a> ConstraintResolver<'a> {
                         // Preset should probably use canonicals
 
                         // Ensuring redundant idx mentions are not present
-                        let idx_mention = if should_mention_idx {
-                            format!(" (at index `{err_idx}`)")
-                        } else {
-                            "".to_string()
-                        };
+                        // let idx_mention = if should_mention_idx {
+                        //     format!(" (at index `{err_idx}`)")
+                        // } else {
+                        //     "".to_string()
+                        // };
 
                         //TODO: All error messages should probably not use capitalization.
                         let core_msg = format!(
-                            "option `{opt_name}` expected `{required_opt_repre}`, found `{err_repre}`{idx_mention}"
+                            "option `{opt_name}` expected `{required_opt_repre}`, found `{err_repre}`"
                         );
 
-                        let err_expr_id = array_expr.inputs[err_idx];
-                        let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                        // let err_expr_id = opt_expr.inputs[err_idx];
+                        // let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                        let err_span = opt_expr.meta.expect_user();
 
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -584,7 +582,7 @@ impl<'a> ConstraintResolver<'a> {
                             "Index `{err_idx}` does not satisfy `{required_boundaries}` which is required by option `{opt_name}`",
                         );
 
-                        let err_expr_id = array_expr.inputs[err_idx];
+                        let err_expr_id = opt_expr.inputs[err_idx];
                         let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -612,7 +610,7 @@ impl<'a> ConstraintResolver<'a> {
                             "Index `{err_idx}` does not satisfy `{required_boundaries}` which is required by option `{opt_name}`",
                         );
 
-                        let err_expr_id = array_expr.inputs[err_idx];
+                        let err_expr_id = opt_expr.inputs[err_idx];
                         let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),

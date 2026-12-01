@@ -40,6 +40,9 @@ pub(super) fn can_be_type(meta: &TypeMetadataKind, val: &Value) -> bool {
 }
 
 /// Checks if `BuiltinTypeMetadataKind` can hold `Value`
+///
+/// NOTE: Since `BuiltinTypeMetadataKind` is purely intrinsic this does not differentiate between
+/// data structures in any form, making this not the right layer for that check.
 pub(super) fn can_be_type_builtin(meta: &BuiltinTypeMetadataKind, val: &Value) -> bool {
     match (meta, val) {
         // -- CUT --

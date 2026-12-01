@@ -600,7 +600,7 @@ fn root_option_expr_and_value<'a>(
             _ => None,
         })
         .unwrap_or_else(|| panic!("root option `{option_name}` should exist"));
-    let array_expr = &resolution.compiler.exprs[option.array_expr_id];
+    let array_expr = &resolution.compiler.exprs[option.expr_id];
     (
         array_expr,
         &resolution.compiler.val_infos[array_expr.val_info_id],

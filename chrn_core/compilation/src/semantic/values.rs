@@ -7,7 +7,10 @@ use lang::{
     types::boundaries::TypeBoundaryFlags,
 };
 
-use crate::semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind};
+use crate::{
+    script_compiler::ScriptCompiler,
+    semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
+};
 
 // This is supposed to represent something like, let x = 4, where 4 may or may not have a constant
 // value, 4 is the expression, and it's type is whatever is inferred
@@ -73,6 +76,23 @@ impl Value {
             Value::Func(_) => ValueKind::Func,
             Value::Unknown => ValueKind::Unknown,
             Value::List(_) => ValueKind::List,
+        }
+    }
+
+    pub fn is_data_structure(&self, compiler: &ScriptCompiler) -> bool {
+        match self {
+            Value::List(_) |
+            Value::Tuple(_) => true,
+            Value::ArbitraryInt(_)
+            | Value::ArbitraryFloat(_)
+            | Value::Bool(_)
+            | Value::Char(_)
+            | Value::InternedStr(_)
+            // Should this be `None` or just `false`?
+            | Value::Unknown
+            | Value::RuntimeStr(_) => false,
+            // This would depend
+            Value::Func(sym_id) => todo!("Should not be used yet"),
         }
     }
 
