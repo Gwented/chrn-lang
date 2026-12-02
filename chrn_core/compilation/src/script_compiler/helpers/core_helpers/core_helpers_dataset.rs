@@ -29,11 +29,11 @@ pub(super) const CORE_IS_PRIV: bool = false;
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
 const fn new_core_namespace(
-    name_id: u32,
+    name_id: InternedId,
     syms: &'static [InstantiationSymbolBase],
 ) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        InternedId::new(name_id).into_tagged::<UTF8Tag>(),
+        name_id.into_tagged::<UTF8Tag>(),
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
         CORE_IS_PRIV,
@@ -42,9 +42,9 @@ const fn new_core_namespace(
 }
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
-const fn new_core_type(name_id: u32, ty: InstantiationType) -> InstantiationSymbolBase {
+const fn new_core_type(name_id: InternedId, ty: InstantiationType) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        InternedId::new(name_id).into_tagged::<UTF8Tag>(),
+        name_id.into_tagged::<UTF8Tag>(),
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
         CORE_IS_PRIV,
@@ -1243,7 +1243,7 @@ pub fn core_instantiation_reservations() -> InstantiationReservations {
 /// while loading.
 pub struct CoreFunc {
     /// Interned index of the function's name
-    pub name: u32,
+    pub name: InternedId,
     pub kind: BuiltinFuncKind,
     pub type_constraints: TypeBoundaryFlags,
     pub arg_constraints: &'static [FuncArgConstraint],
@@ -1254,7 +1254,7 @@ pub struct CoreFunc {
 
 impl CoreFunc {
     const fn new(
-        name: u32,
+        name: InternedId,
         kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
         arg_constraints: &'static [FuncArgConstraint],
@@ -1354,9 +1354,9 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
     ),
 ];
 
-const fn new_const(id: u32, var: InstantiationVariable) -> InstantiationSymbolBase {
+const fn new_const(id: InternedId, var: InstantiationVariable) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        InternedId::new(id).into_tagged::<UTF8Tag>(),
+        id.into_tagged::<UTF8Tag>(),
         // More like core_sym_origin
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
@@ -1428,7 +1428,7 @@ const fn new_mantissa_digits(mantissa_digits: u64) -> InstantiationSymbolBase {
     )
 }
 
-const fn new_char_const(name: u32, value: char) -> InstantiationSymbolBase {
+const fn new_char_const(name: InternedId, value: char) -> InstantiationSymbolBase {
     new_const(
         name,
         InstantiationVariable::new(
@@ -1437,16 +1437,16 @@ const fn new_char_const(name: u32, value: char) -> InstantiationSymbolBase {
         ),
     )
 }
-const fn new_str_const(name: u32, value: u32) -> InstantiationSymbolBase {
+const fn new_str_const(name: InternedId, value: InternedId) -> InstantiationSymbolBase {
     new_const(
         name,
         InstantiationVariable::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::Str),
-            InstantiationValueKind::Str(InternedId::new(value).into_tagged::<UTF8Tag>()),
+            InstantiationValueKind::Str(value.into_tagged::<UTF8Tag>()),
         ),
     )
 }
-const fn new_i64_metadata(name: u32, value: i64) -> InstantiationSymbolBase {
+const fn new_i64_metadata(name: InternedId, value: i64) -> InstantiationSymbolBase {
     new_const(
         name,
         InstantiationVariable::new(

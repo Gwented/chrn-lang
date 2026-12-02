@@ -11,166 +11,165 @@ use crate::{
 // Needs to be moved but fine here for now
 tag_decl!(UTF8Tag, MaybeUTF8Tag,);
 
-// Do we want to change these all to InternedId?
-pub const INTERNED_SELF: u32 = 0;
-pub const INTERNED_STRUCT: u32 = 1;
-pub const INTERNED_ENUM: u32 = 2;
-pub const INTERNED_IMPORT: u32 = 3;
-pub const INTERNED_EXPORT: u32 = 4;
-pub const INTERNED_BIND: u32 = 5;
-pub const INTERNED_ALIAS: u32 = 6;
-pub const INTERNED_LET: u32 = 7;
-pub const INTERNED_CHANGE: u32 = 8;
-pub const INTERNED_AS: u32 = 9;
-pub const INTERNED_FRONT: u32 = 10;
-pub const INTERNED_NEST: u32 = 11;
-pub const INTERNED_COMPLEX: u32 = 12;
-pub const INTERNED_OVERRIDE: u32 = 13;
-pub const INTERNED_TRUE: u32 = 14;
-pub const INTERNED_FALSE: u32 = 15;
-pub const INTERNED_IS_EMPTY: u32 = 16;
-pub const INTERNED_IS_WHITESPACE: u32 = 17;
-pub const INTERNED_RANGE: u32 = 18;
-pub const INTERNED_STARTSW: u32 = 19;
-pub const INTERNED_ENDSW: u32 = 20;
-pub const INTERNED_CONTAINS: u32 = 21;
-pub const INTERNED_EQUALS: u32 = 22;
-pub const INTERNED_I8: u32 = 23;
-pub const INTERNED_U8: u32 = 24;
-pub const INTERNED_I16: u32 = 25;
-pub const INTERNED_U16: u32 = 26;
-pub const INTERNED_F16: u32 = 27;
-pub const INTERNED_I32: u32 = 28;
-pub const INTERNED_U32: u32 = 29;
-pub const INTERNED_F32: u32 = 30;
-pub const INTERNED_I64: u32 = 31;
-pub const INTERNED_U64: u32 = 32;
-pub const INTERNED_F64: u32 = 33;
-pub const INTERNED_I128: u32 = 34;
-pub const INTERNED_U128: u32 = 35;
-pub const INTERNED_F128: u32 = 36;
-pub const INTERNED_IPTR: u32 = 37;
-pub const INTERNED_UPTR: u32 = 38;
-pub const INTERNED_BOOL: u32 = 39;
-pub const INTERNED_NIL: u32 = 40;
-pub const INTERNED_CHAR: u32 = 41;
-pub const INTERNED_STR: u32 = 42;
-pub const INTERNED_BIGINT: u32 = 43;
-pub const INTERNED_BIGFLOAT: u32 = 44;
-pub const INTERNED_LIST: u32 = 45;
-pub const INTERNED_SET: u32 = 46;
-pub const INTERNED_MAP: u32 = 47;
-pub const INTERNED_TUPLE: u32 = 48;
-pub const INTERNED_RUNTIME: u32 = 49;
-pub const INTERNED_CORE: u32 = 50;
-pub const INTERNED_IN: u32 = 51;
-pub const INTERNED_RANGED: u32 = 52;
-pub const INTERNED_CHARACTER_MAPPABLE: u32 = 53;
-pub const INTERNED_COLLECTION: u32 = 54;
-pub const INTERNED_HAS_LEN: u32 = 55;
-pub const INTERNED_INTEGER: u32 = 56;
-pub const INTERNED_NUMERIC: u32 = 57;
-pub const INTERNED_SIGNED_INTEGER: u32 = 58;
-pub const INTERNED_UNSIGNED_INTEGER: u32 = 59;
-pub const INTERNED_FLOAT: u32 = 60;
-pub const INTERNED_ORDERED: u32 = 61;
-pub const INTERNED_COMPARABLE: u32 = 62;
-pub const INTERNED_JAVA_UPPER: u32 = 63;
-pub const INTERNED_DEFAULT_VAL: u32 = 64;
-pub const INTERNED_WARN: u32 = 65;
-pub const INTERNED_IGNORE: u32 = 66;
-pub const INTERNED_SCIENT: u32 = 67;
-pub const INTERNED_HEX: u32 = 68;
-pub const INTERNED_BIN: u32 = 69;
-pub const INTERNED_OCTAL: u32 = 70;
-pub const INTERNED_IDENTS: u32 = 71;
-pub const INTERNED_CASES: u32 = 72;
-pub const INTERNED_JAVA_LOWER: u32 = 73;
-pub const INTERNED_INT: u32 = 74;
-pub const INTERNED_UNICODE: u32 = 75;
-pub const INTERNED_UNKNOWN: u32 = 76;
-pub const INTERNED_TYPES_LOWER: u32 = 77;
-pub const INTERNED_MAX_UPPER: u32 = 78;
-pub const INTERNED_MIN_UPPER: u32 = 79;
-pub const INTERNED_FOR: u32 = 80;
-pub const INTERNED_LONG: u32 = 81;
-pub const INTERNED_SHORT: u32 = 82;
-pub const INTERNED_BYTE: u32 = 83;
-pub const INTERNED_FLOAT_LOWER: u32 = 84;
-pub const INTERNED_DOUBLE: u32 = 85;
-pub const INTERNED_BOOLEAN: u32 = 86;
-pub const INTERNED_STRING: u32 = 87;
-pub const INTERNED_USIZE: u32 = 88;
-pub const INTERNED_ISIZE: u32 = 89;
-pub const INTERNED_RUST_UPPER: u32 = 90;
-pub const INTERNED_RUST_LOWER: u32 = 91;
-pub const INTERNED_PI_UPPER: u32 = 92;
-pub const INTERNED_E_UPPER: u32 = 93;
-pub const INTERNED_TAU: u32 = 94;
-pub const INTERNED_FRAC_1_PI: u32 = 95;
-pub const INTERNED_FRAC_1_SQRT_2: u32 = 96;
-pub const INTERNED_FRAC_2_PI: u32 = 97;
-pub const INTERNED_FRAC_2_SQRT_PI: u32 = 98;
-pub const INTERNED_FRAC_PI_2: u32 = 99;
-pub const INTERNED_FRAC_PI_3: u32 = 100;
-pub const INTERNED_FRAC_PI_4: u32 = 101;
-pub const INTERNED_FRAC_PI_6: u32 = 102;
-pub const INTERNED_FRAC_PI_8: u32 = 103;
-pub const INTERNED_LN_2: u32 = 104;
-pub const INTERNED_LN_10: u32 = 105;
-pub const INTERNED_LOG2_10: u32 = 106;
-pub const INTERNED_LOG2_E: u32 = 107;
-pub const INTERNED_LOG10_2: u32 = 108;
-pub const INTERNED_LOG10_E: u32 = 109;
-pub const INTERNED_SQRT_2: u32 = 110;
-pub const INTERNED_GOLDEN_RATIO: u32 = 111;
-pub const INTERNED_EULER_GAMMA: u32 = 112;
-pub const INTERNED_BITS_UPPER: u32 = 113;
-pub const INTERNED_BYTES_UPPER: u32 = 114;
-pub const INTERNED_RADIX: u32 = 115;
-pub const INTERNED_DIGITS: u32 = 116;
-pub const INTERNED_MANTISSA_DIGITS: u32 = 117;
-pub const INTERNED_EPSILON: u32 = 118;
-pub const INTERNED_INF: u32 = 119;
-pub const INTERNED_NEG_INF: u32 = 120;
-pub const INTERNED_NAN: u32 = 121;
-pub const INTERNED_MIN_POSITIVE: u32 = 122;
-pub const INTERNED_SQRT_3: u32 = 123;
-pub const INTERNED_SIGN_BITS: u32 = 124;
-pub const INTERNED_EXPONENT_BITS: u32 = 125;
-pub const INTERNED_SIGNIFICAND_BITS: u32 = 126;
-pub const INTERNED_STORED_SIGNIFICAND_BITS: u32 = 127;
-pub const INTERNED_EXPONENT_BIAS: u32 = 128;
-pub const INTERNED_MIN_NORMAL_EXPONENT: u32 = 129;
-pub const INTERNED_MAX_NORMAL_EXPONENT: u32 = 130;
-pub const INTERNED_MIN_SUBNORMAL_EXPONENT: u32 = 131;
-pub const INTERNED_NUL: u32 = 132;
-pub const INTERNED_SPACE_UPPER: u32 = 133;
-pub const INTERNED_TAB_UPPER: u32 = 134;
-pub const INTERNED_NEWLINE_UPPER: u32 = 135;
-pub const INTERNED_CARRIAGE_RETURN_UPPER: u32 = 136;
-pub const INTERNED_REPLACEMENT_CHARACTER_UPPER: u32 = 137;
-pub const INTERNED_TAB_VALUE: u32 = 138;
-pub const INTERNED_NEWLINE_VALUE: u32 = 139;
-pub const INTERNED_CARRIAGE_RETURN_VALUE: u32 = 140;
-pub const INTERNED_UTF8_MAX_BYTES: u32 = 141;
-pub const INTERNED_UTF8_MIN_BYTES: u32 = 142;
-pub const INTERNED_UTF8_MAX_BITS: u32 = 143;
-pub const INTERNED_UTF8_MIN_BITS: u32 = 144;
-pub const INTERNED_UTF16_MAX_BYTES: u32 = 145;
-pub const INTERNED_UTF16_MIN_BYTES: u32 = 146;
-pub const INTERNED_UTF16_MAX_BITS: u32 = 147;
-pub const INTERNED_UTF16_MIN_BITS: u32 = 148;
-pub const INTERNED_UTF16_MAX_CODE_UNITS: u32 = 149;
-pub const INTERNED_UTF16_MIN_CODE_UNITS: u32 = 150;
-pub const INTERNED_UTF32_BYTES: u32 = 151;
-pub const INTERNED_UTF32_BITS: u32 = 152;
-pub const INTERNED_CHRN: u32 = 153;
-pub const INTERNED_MAX_NUMERIC_BITS: u32 = 154;
-pub const INTERNED_VIRTUAL: u32 = 155;
-pub const INTERNED_FUNCS: u32 = 156;
-pub const INTERNED_MATH: u32 = 157;
-pub const INTERNED_SERIALIZE_AS: u32 = 158;
+pub const INTERNED_SELF: InternedId = InternedId::new(0);
+pub const INTERNED_STRUCT: InternedId = InternedId::new(1);
+pub const INTERNED_ENUM: InternedId = InternedId::new(2);
+pub const INTERNED_IMPORT: InternedId = InternedId::new(3);
+pub const INTERNED_EXPORT: InternedId = InternedId::new(4);
+pub const INTERNED_BIND: InternedId = InternedId::new(5);
+pub const INTERNED_ALIAS: InternedId = InternedId::new(6);
+pub const INTERNED_LET: InternedId = InternedId::new(7);
+pub const INTERNED_CHANGE: InternedId = InternedId::new(8);
+pub const INTERNED_AS: InternedId = InternedId::new(9);
+pub const INTERNED_FRONT: InternedId = InternedId::new(10);
+pub const INTERNED_NEST: InternedId = InternedId::new(11);
+pub const INTERNED_COMPLEX: InternedId = InternedId::new(12);
+pub const INTERNED_OVERRIDE: InternedId = InternedId::new(13);
+pub const INTERNED_TRUE: InternedId = InternedId::new(14);
+pub const INTERNED_FALSE: InternedId = InternedId::new(15);
+pub const INTERNED_IS_EMPTY: InternedId = InternedId::new(16);
+pub const INTERNED_IS_WHITESPACE: InternedId = InternedId::new(17);
+pub const INTERNED_RANGE: InternedId = InternedId::new(18);
+pub const INTERNED_STARTSW: InternedId = InternedId::new(19);
+pub const INTERNED_ENDSW: InternedId = InternedId::new(20);
+pub const INTERNED_CONTAINS: InternedId = InternedId::new(21);
+pub const INTERNED_EQUALS: InternedId = InternedId::new(22);
+pub const INTERNED_I8: InternedId = InternedId::new(23);
+pub const INTERNED_U8: InternedId = InternedId::new(24);
+pub const INTERNED_I16: InternedId = InternedId::new(25);
+pub const INTERNED_U16: InternedId = InternedId::new(26);
+pub const INTERNED_F16: InternedId = InternedId::new(27);
+pub const INTERNED_I32: InternedId = InternedId::new(28);
+pub const INTERNED_U32: InternedId = InternedId::new(29);
+pub const INTERNED_F32: InternedId = InternedId::new(30);
+pub const INTERNED_I64: InternedId = InternedId::new(31);
+pub const INTERNED_U64: InternedId = InternedId::new(32);
+pub const INTERNED_F64: InternedId = InternedId::new(33);
+pub const INTERNED_I128: InternedId = InternedId::new(34);
+pub const INTERNED_U128: InternedId = InternedId::new(35);
+pub const INTERNED_F128: InternedId = InternedId::new(36);
+pub const INTERNED_IPTR: InternedId = InternedId::new(37);
+pub const INTERNED_UPTR: InternedId = InternedId::new(38);
+pub const INTERNED_BOOL: InternedId = InternedId::new(39);
+pub const INTERNED_NIL: InternedId = InternedId::new(40);
+pub const INTERNED_CHAR: InternedId = InternedId::new(41);
+pub const INTERNED_STR: InternedId = InternedId::new(42);
+pub const INTERNED_BIGINT: InternedId = InternedId::new(43);
+pub const INTERNED_BIGFLOAT: InternedId = InternedId::new(44);
+pub const INTERNED_LIST: InternedId = InternedId::new(45);
+pub const INTERNED_SET: InternedId = InternedId::new(46);
+pub const INTERNED_MAP: InternedId = InternedId::new(47);
+pub const INTERNED_TUPLE: InternedId = InternedId::new(48);
+pub const INTERNED_RUNTIME: InternedId = InternedId::new(49);
+pub const INTERNED_CORE: InternedId = InternedId::new(50);
+pub const INTERNED_IN: InternedId = InternedId::new(51);
+pub const INTERNED_RANGED: InternedId = InternedId::new(52);
+pub const INTERNED_CHARACTER_MAPPABLE: InternedId = InternedId::new(53);
+pub const INTERNED_COLLECTION: InternedId = InternedId::new(54);
+pub const INTERNED_HAS_LEN: InternedId = InternedId::new(55);
+pub const INTERNED_INTEGER: InternedId = InternedId::new(56);
+pub const INTERNED_NUMERIC: InternedId = InternedId::new(57);
+pub const INTERNED_SIGNED_INTEGER: InternedId = InternedId::new(58);
+pub const INTERNED_UNSIGNED_INTEGER: InternedId = InternedId::new(59);
+pub const INTERNED_FLOAT: InternedId = InternedId::new(60);
+pub const INTERNED_ORDERED: InternedId = InternedId::new(61);
+pub const INTERNED_COMPARABLE: InternedId = InternedId::new(62);
+pub const INTERNED_JAVA_UPPER: InternedId = InternedId::new(63);
+pub const INTERNED_DEFAULT_VAL: InternedId = InternedId::new(64);
+pub const INTERNED_WARN: InternedId = InternedId::new(65);
+pub const INTERNED_IGNORE: InternedId = InternedId::new(66);
+pub const INTERNED_SCIENT: InternedId = InternedId::new(67);
+pub const INTERNED_HEX: InternedId = InternedId::new(68);
+pub const INTERNED_BIN: InternedId = InternedId::new(69);
+pub const INTERNED_OCTAL: InternedId = InternedId::new(70);
+pub const INTERNED_IDENTS: InternedId = InternedId::new(71);
+pub const INTERNED_CASES: InternedId = InternedId::new(72);
+pub const INTERNED_JAVA_LOWER: InternedId = InternedId::new(73);
+pub const INTERNED_INT: InternedId = InternedId::new(74);
+pub const INTERNED_UNICODE: InternedId = InternedId::new(75);
+pub const INTERNED_UNKNOWN: InternedId = InternedId::new(76);
+pub const INTERNED_TYPES_LOWER: InternedId = InternedId::new(77);
+pub const INTERNED_MAX_UPPER: InternedId = InternedId::new(78);
+pub const INTERNED_MIN_UPPER: InternedId = InternedId::new(79);
+pub const INTERNED_FOR: InternedId = InternedId::new(80);
+pub const INTERNED_LONG: InternedId = InternedId::new(81);
+pub const INTERNED_SHORT: InternedId = InternedId::new(82);
+pub const INTERNED_BYTE: InternedId = InternedId::new(83);
+pub const INTERNED_FLOAT_LOWER: InternedId = InternedId::new(84);
+pub const INTERNED_DOUBLE: InternedId = InternedId::new(85);
+pub const INTERNED_BOOLEAN: InternedId = InternedId::new(86);
+pub const INTERNED_STRING: InternedId = InternedId::new(87);
+pub const INTERNED_USIZE: InternedId = InternedId::new(88);
+pub const INTERNED_ISIZE: InternedId = InternedId::new(89);
+pub const INTERNED_RUST_UPPER: InternedId = InternedId::new(90);
+pub const INTERNED_RUST_LOWER: InternedId = InternedId::new(91);
+pub const INTERNED_PI_UPPER: InternedId = InternedId::new(92);
+pub const INTERNED_E_UPPER: InternedId = InternedId::new(93);
+pub const INTERNED_TAU: InternedId = InternedId::new(94);
+pub const INTERNED_FRAC_1_PI: InternedId = InternedId::new(95);
+pub const INTERNED_FRAC_1_SQRT_2: InternedId = InternedId::new(96);
+pub const INTERNED_FRAC_2_PI: InternedId = InternedId::new(97);
+pub const INTERNED_FRAC_2_SQRT_PI: InternedId = InternedId::new(98);
+pub const INTERNED_FRAC_PI_2: InternedId = InternedId::new(99);
+pub const INTERNED_FRAC_PI_3: InternedId = InternedId::new(100);
+pub const INTERNED_FRAC_PI_4: InternedId = InternedId::new(101);
+pub const INTERNED_FRAC_PI_6: InternedId = InternedId::new(102);
+pub const INTERNED_FRAC_PI_8: InternedId = InternedId::new(103);
+pub const INTERNED_LN_2: InternedId = InternedId::new(104);
+pub const INTERNED_LN_10: InternedId = InternedId::new(105);
+pub const INTERNED_LOG2_10: InternedId = InternedId::new(106);
+pub const INTERNED_LOG2_E: InternedId = InternedId::new(107);
+pub const INTERNED_LOG10_2: InternedId = InternedId::new(108);
+pub const INTERNED_LOG10_E: InternedId = InternedId::new(109);
+pub const INTERNED_SQRT_2: InternedId = InternedId::new(110);
+pub const INTERNED_GOLDEN_RATIO: InternedId = InternedId::new(111);
+pub const INTERNED_EULER_GAMMA: InternedId = InternedId::new(112);
+pub const INTERNED_BITS_UPPER: InternedId = InternedId::new(113);
+pub const INTERNED_BYTES_UPPER: InternedId = InternedId::new(114);
+pub const INTERNED_RADIX: InternedId = InternedId::new(115);
+pub const INTERNED_DIGITS: InternedId = InternedId::new(116);
+pub const INTERNED_MANTISSA_DIGITS: InternedId = InternedId::new(117);
+pub const INTERNED_EPSILON: InternedId = InternedId::new(118);
+pub const INTERNED_INF: InternedId = InternedId::new(119);
+pub const INTERNED_NEG_INF: InternedId = InternedId::new(120);
+pub const INTERNED_NAN: InternedId = InternedId::new(121);
+pub const INTERNED_MIN_POSITIVE: InternedId = InternedId::new(122);
+pub const INTERNED_SQRT_3: InternedId = InternedId::new(123);
+pub const INTERNED_SIGN_BITS: InternedId = InternedId::new(124);
+pub const INTERNED_EXPONENT_BITS: InternedId = InternedId::new(125);
+pub const INTERNED_SIGNIFICAND_BITS: InternedId = InternedId::new(126);
+pub const INTERNED_STORED_SIGNIFICAND_BITS: InternedId = InternedId::new(127);
+pub const INTERNED_EXPONENT_BIAS: InternedId = InternedId::new(128);
+pub const INTERNED_MIN_NORMAL_EXPONENT: InternedId = InternedId::new(129);
+pub const INTERNED_MAX_NORMAL_EXPONENT: InternedId = InternedId::new(130);
+pub const INTERNED_MIN_SUBNORMAL_EXPONENT: InternedId = InternedId::new(131);
+pub const INTERNED_NUL: InternedId = InternedId::new(132);
+pub const INTERNED_SPACE_UPPER: InternedId = InternedId::new(133);
+pub const INTERNED_TAB_UPPER: InternedId = InternedId::new(134);
+pub const INTERNED_NEWLINE_UPPER: InternedId = InternedId::new(135);
+pub const INTERNED_CARRIAGE_RETURN_UPPER: InternedId = InternedId::new(136);
+pub const INTERNED_REPLACEMENT_CHARACTER_UPPER: InternedId = InternedId::new(137);
+pub const INTERNED_TAB_VALUE: InternedId = InternedId::new(138);
+pub const INTERNED_NEWLINE_VALUE: InternedId = InternedId::new(139);
+pub const INTERNED_CARRIAGE_RETURN_VALUE: InternedId = InternedId::new(140);
+pub const INTERNED_UTF8_MAX_BYTES: InternedId = InternedId::new(141);
+pub const INTERNED_UTF8_MIN_BYTES: InternedId = InternedId::new(142);
+pub const INTERNED_UTF8_MAX_BITS: InternedId = InternedId::new(143);
+pub const INTERNED_UTF8_MIN_BITS: InternedId = InternedId::new(144);
+pub const INTERNED_UTF16_MAX_BYTES: InternedId = InternedId::new(145);
+pub const INTERNED_UTF16_MIN_BYTES: InternedId = InternedId::new(146);
+pub const INTERNED_UTF16_MAX_BITS: InternedId = InternedId::new(147);
+pub const INTERNED_UTF16_MIN_BITS: InternedId = InternedId::new(148);
+pub const INTERNED_UTF16_MAX_CODE_UNITS: InternedId = InternedId::new(149);
+pub const INTERNED_UTF16_MIN_CODE_UNITS: InternedId = InternedId::new(150);
+pub const INTERNED_UTF32_BYTES: InternedId = InternedId::new(151);
+pub const INTERNED_UTF32_BITS: InternedId = InternedId::new(152);
+pub const INTERNED_CHRN: InternedId = InternedId::new(153);
+pub const INTERNED_MAX_NUMERIC_BITS: InternedId = InternedId::new(154);
+pub const INTERNED_VIRTUAL: InternedId = InternedId::new(155);
+pub const INTERNED_FUNCS: InternedId = InternedId::new(156);
+pub const INTERNED_MATH: InternedId = InternedId::new(157);
+pub const INTERNED_SERIALIZE_AS: InternedId = InternedId::new(158);
 
 // Collection,
 // CharacterMappable,
@@ -189,7 +188,7 @@ pub const INTERNED_SERIALIZE_AS: u32 = 158;
 // What macro. What is a macro? What is hygiene?
 
 /// Every compiler known interned string, paired with its id. Order must match the ids.
-pub static PRELOADED_STRINGS: [(&str, u32); INTERNER_PRELOAD_LEN] = [
+pub static PRELOADED_STRINGS: [(&str, InternedId); INTERNER_PRELOAD_LEN] = [
     ("self", INTERNED_SELF),
     ("struct", INTERNED_STRUCT),
     ("enum", INTERNED_ENUM),
@@ -354,14 +353,14 @@ pub static PRELOADED_STRINGS: [(&str, u32); INTERNER_PRELOAD_LEN] = [
     ("serialize_as", INTERNED_SERIALIZE_AS),
 ];
 
-pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_SERIALIZE_AS + 1) as usize;
+pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_SERIALIZE_AS.id + 1) as usize;
 
 #[derive(Debug)]
 struct InternedOffsetData {
     /// Bytes occupied in `Intern`'s flat `Vec<u8>`
     // u32?
     range: Range<usize>,
-    /// Whether or not `Self` was stored as utf8
+    /// Whether or not `Self` is UTF-8
     is_utf8: bool,
 }
 
@@ -411,11 +410,11 @@ impl Intern {
         interner
     }
 
-    /// Internal helper used for registering compiler known interned strings
-    fn register(&mut self, s: &str, id: u32) {
-        debug_assert_eq!(self.id_map_offset_data.len() as u32, id);
+    /// For registering compiler known interned strings
+    fn register(&mut self, s: &str, id: InternedId) {
+        debug_assert_eq!(self.id_map_offset_data.len() as u32, id.id);
         let interned = self.intern_str(s);
-        debug_assert_eq!(interned.inner().id, id);
+        debug_assert_eq!(interned.inner(), id);
     }
 
     /// Interns as UTF-8
@@ -444,7 +443,7 @@ impl Intern {
     // NOTE: Insert mixer if necessary
     /// Locally generates random string not present in `Self`
     fn generate_string(&mut self) -> String {
-        // Stored bytes varies the most so it's entrusted with this being random
+        // stored_bytes varies the most so it's entrusted with this being random
         let choice = self.stored_bytes.len() % 3;
         let mut k = match choice {
             0 => self.stored_bytes.len(),

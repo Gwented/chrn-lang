@@ -11,124 +11,124 @@ fn keyword_intern_alignment() {
 
     assert_eq!(
         "self",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_SELF).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_SELF.into_tagged::<UTF8Tag>()),
         "INTERNED_SELF (0) should be 'self'"
     );
     assert_eq!(
         "struct",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_STRUCT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_STRUCT.into_tagged::<UTF8Tag>()),
         "INTERNED_STRUCT (1) should be 'struct'"
     );
     assert_eq!(
         "import",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_IMPORT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_IMPORT.into_tagged::<UTF8Tag>()),
         "INTERNED_IMPORT (2) should be 'import'"
     );
     assert_eq!(
         "export",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_EXPORT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_EXPORT.into_tagged::<UTF8Tag>()),
         "INTERNED_EXPORT (3) should be 'export'"
     );
     assert_eq!(
         "bind",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_BIND).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_BIND.into_tagged::<UTF8Tag>()),
         "INTERNED_BIND (4) should be 'bind'"
     );
     assert_eq!(
         "alias",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_ALIAS).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_ALIAS.into_tagged::<UTF8Tag>()),
         "INTERNED_ALIAS (5) should be 'alias'"
     );
     assert_eq!(
         "let",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_LET).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_LET.into_tagged::<UTF8Tag>()),
         "INTERNED_LET (6) should be 'let'"
     );
     assert_eq!(
         "change",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_CHANGE).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_CHANGE.into_tagged::<UTF8Tag>()),
         "INTERNED_CHANGE (7) should be 'change'"
     );
     assert_eq!(
         "as",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_AS).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_AS.into_tagged::<UTF8Tag>()),
         "INTERNED_AS (8) should be 'as'"
     );
     assert_eq!(
         "front",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_FRONT).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_FRONT.into_tagged::<UTF8Tag>()),
         "INTERNED_FRONT (9) should be 'front'"
     );
     assert_eq!(
         "nest",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_NEST).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_NEST.into_tagged::<UTF8Tag>()),
         "INTERNED_NEST (10) should be 'nest'"
     );
     assert_eq!(
         "complex",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_COMPLEX).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_COMPLEX.into_tagged::<UTF8Tag>()),
         "INTERNED_COMPLEX (11) should be 'complex'"
     );
     assert_eq!(
         "override",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_OVERRIDE).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_OVERRIDE.into_tagged::<UTF8Tag>()),
         "INTERNED_OVERRIDE (12) should be 'override'"
     );
     assert_eq!(
         "true",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_TRUE).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_TRUE.into_tagged::<UTF8Tag>()),
         "INTERNED_TRUE (13) should be 'true'"
     );
     assert_eq!(
         "false",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_FALSE).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_FALSE.into_tagged::<UTF8Tag>()),
         "INTERNED_FALSE (14) should be 'false'"
     );
     assert_eq!(
         "IsEmpty",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_IS_EMPTY).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_IS_EMPTY.into_tagged::<UTF8Tag>()),
         "INTERNED_IS_EMPTY (15) should be 'IsEmpty'"
     );
     assert_eq!(
         "IsWhitespace",
         interner.extract_utf8_str(
-            InternedId::new(intern::INTERNED_IS_WHITESPACE).into_tagged::<UTF8Tag>()
+            intern::INTERNED_IS_WHITESPACE.into_tagged::<UTF8Tag>()
         ),
         "INTERNED_IS_WHITESPACE (16) should be 'IsWhitespace'"
     );
     assert_eq!(
         "Range",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_RANGE).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_RANGE.into_tagged::<UTF8Tag>()),
         "INTERNED_RANGE (17) should be 'Range'"
     );
     assert_eq!(
         "StartsW",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_STARTSW).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_STARTSW.into_tagged::<UTF8Tag>()),
         "INTERNED_STARTSW (18) should be 'StartsW'"
     );
     assert_eq!(
         "EndsW",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_ENDSW).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_ENDSW.into_tagged::<UTF8Tag>()),
         "INTERNED_ENDSW (19) should be 'EndsW'"
     );
     assert_eq!(
         "Contains",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_CONTAINS).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_CONTAINS.into_tagged::<UTF8Tag>()),
         "INTERNED_CONTAINS (20) should be 'Contains'"
     );
     assert_eq!(
         "Equals",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_EQUALS).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_EQUALS.into_tagged::<UTF8Tag>()),
         "INTERNED_EQUALS (21) should be 'Equals'"
     );
 }
@@ -364,129 +364,129 @@ fn builtin_type_intern_alignment() {
 
     assert_eq!(
         "i8",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I8).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I8.into_tagged::<UTF8Tag>()),
         "INTERNED_I8 (22) should be 'i8'"
     );
     assert_eq!(
         "u8",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U8).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U8.into_tagged::<UTF8Tag>()),
         "INTERNED_U8 (23) should be 'u8'"
     );
     assert_eq!(
         "i16",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I16).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I16.into_tagged::<UTF8Tag>()),
         "INTERNED_I16 (24) should be 'i16'"
     );
     assert_eq!(
         "u16",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U16).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U16.into_tagged::<UTF8Tag>()),
         "INTERNED_U16 (25) should be 'u16'"
     );
     assert_eq!(
         "i32",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I32).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I32.into_tagged::<UTF8Tag>()),
         "INTERNED_I32 (26) should be 'i32'"
     );
     assert_eq!(
         "u32",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U32).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U32.into_tagged::<UTF8Tag>()),
         "INTERNED_U32 (27) should be 'u32'"
     );
     assert_eq!(
         "f32",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_F32).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_F32.into_tagged::<UTF8Tag>()),
         "INTERNED_F32 (28) should be 'f32'"
     );
     assert_eq!(
         "i64",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I64).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I64.into_tagged::<UTF8Tag>()),
         "INTERNED_I64 (29) should be 'i64'"
     );
     assert_eq!(
         "u64",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U64).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U64.into_tagged::<UTF8Tag>()),
         "INTERNED_U64 (30) should be 'u64'"
     );
     assert_eq!(
         "f64",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_F64).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_F64.into_tagged::<UTF8Tag>()),
         "INTERNED_F64 (31) should be 'f64'"
     );
     assert_eq!(
         "i128",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I128).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I128.into_tagged::<UTF8Tag>()),
         "INTERNED_I128 (32) should be 'i128'"
     );
     assert_eq!(
         "u128",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U128).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U128.into_tagged::<UTF8Tag>()),
         "INTERNED_U128 (33) should be 'u128'"
     );
     assert_eq!(
         "f128",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_F128).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_F128.into_tagged::<UTF8Tag>()),
         "INTERNED_F128 (34) should be 'f128'"
     );
     assert_eq!(
         "iptr",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_IPTR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_IPTR.into_tagged::<UTF8Tag>()),
         "INTERNED_IPTR (37) should be 'iptr'"
     );
     assert_eq!(
         "uptr",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_UPTR.into_tagged::<UTF8Tag>()),
         "INTERNED_UPTR (38) should be 'uptr'"
     );
     assert_eq!(
         "bool",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_BOOL).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_BOOL.into_tagged::<UTF8Tag>()),
         "INTERNED_BOOL (37) should be 'bool'"
     );
     assert_eq!(
         "nil",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_NIL).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_NIL.into_tagged::<UTF8Tag>()),
         "INTERNED_NIL (38) should be 'nil'"
     );
     assert_eq!(
         "char",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_CHAR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_CHAR.into_tagged::<UTF8Tag>()),
         "INTERNED_CHAR (39) should be 'char'"
     );
     assert_eq!(
         "str",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_STR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_STR.into_tagged::<UTF8Tag>()),
         "INTERNED_STR (40) should be 'str'"
     );
     assert_eq!(
         "BigInt",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_BIGINT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_BIGINT.into_tagged::<UTF8Tag>()),
         "INTERNED_BIGINT (41) should be 'BigInt'"
     );
     assert_eq!(
         "BigFloat",
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_BIGFLOAT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_BIGFLOAT.into_tagged::<UTF8Tag>()),
         "INTERNED_BIGFLOAT (42) should be 'BigFloat'"
     );
     assert_eq!(
         "List",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_LIST).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_LIST.into_tagged::<UTF8Tag>()),
         "INTERNED_LIST (43) should be 'List'"
     );
     assert_eq!(
         "Set",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_SET).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_SET.into_tagged::<UTF8Tag>()),
         "INTERNED_SET (44) should be 'Set'"
     );
     assert_eq!(
         "Map",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_MAP).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_MAP.into_tagged::<UTF8Tag>()),
         "INTERNED_MAP (45) should be 'Map'"
     );
     assert_eq!(
         "Tuple",
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_TUPLE).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_TUPLE.into_tagged::<UTF8Tag>()),
         "INTERNED_TUPLE (46) should be 'Tuple'"
     );
 }
@@ -496,101 +496,101 @@ fn builtin_type_kind_alignment() {
     let interner = Intern::init();
 
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I8).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I8.into_tagged::<UTF8Tag>()),
         "i8"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U8).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U8.into_tagged::<UTF8Tag>()),
         "u8"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I16).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I16.into_tagged::<UTF8Tag>()),
         "i16"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U16).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U16.into_tagged::<UTF8Tag>()),
         "u16"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I32).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I32.into_tagged::<UTF8Tag>()),
         "i32"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U32).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U32.into_tagged::<UTF8Tag>()),
         "u32"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_F32).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_F32.into_tagged::<UTF8Tag>()),
         "f32"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I64).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I64.into_tagged::<UTF8Tag>()),
         "i64"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U64).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U64.into_tagged::<UTF8Tag>()),
         "u64"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_F64).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_F64.into_tagged::<UTF8Tag>()),
         "f64"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_I128).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_I128.into_tagged::<UTF8Tag>()),
         "i128"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_U128).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_U128.into_tagged::<UTF8Tag>()),
         "u128"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_F128).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_F128.into_tagged::<UTF8Tag>()),
         "f128"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_IPTR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_IPTR.into_tagged::<UTF8Tag>()),
         "iptr"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_UPTR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_UPTR.into_tagged::<UTF8Tag>()),
         "uptr"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_BOOL).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_BOOL.into_tagged::<UTF8Tag>()),
         "bool"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_NIL).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_NIL.into_tagged::<UTF8Tag>()),
         "nil"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_CHAR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_CHAR.into_tagged::<UTF8Tag>()),
         "char"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_STR).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_STR.into_tagged::<UTF8Tag>()),
         "str"
     );
     assert_eq!(
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_BIGINT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_BIGINT.into_tagged::<UTF8Tag>()),
         "BigInt"
     );
     assert_eq!(
         interner
-            .extract_utf8_str(InternedId::new(intern::INTERNED_BIGFLOAT).into_tagged::<UTF8Tag>()),
+            .extract_utf8_str(intern::INTERNED_BIGFLOAT.into_tagged::<UTF8Tag>()),
         "BigFloat"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_LIST).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_LIST.into_tagged::<UTF8Tag>()),
         "List"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_SET).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_SET.into_tagged::<UTF8Tag>()),
         "Set"
     );
     assert_eq!(
-        interner.extract_utf8_str(InternedId::new(intern::INTERNED_MAP).into_tagged::<UTF8Tag>()),
+        interner.extract_utf8_str(intern::INTERNED_MAP.into_tagged::<UTF8Tag>()),
         "Map"
     );
 }
@@ -601,12 +601,12 @@ fn interned_preload_size_matches() {
     for (text, expected_id) in intern::PRELOADED_STRINGS {
         assert_eq!(
             interner.get_interned_id_from_str(text),
-            Some(InternedId::new(expected_id).into_tagged::<UTF8Tag>()),
+            Some(expected_id.into_tagged::<UTF8Tag>()),
             "preload {text} must already have a UTF-8 guarantee"
         );
         let id = interner.intern_str(text);
-        assert_eq!(id.inner().id, expected_id, "preload {text}");
-        assert_eq!(interner.extract_utf8_str(id), text, "preload {expected_id}");
+        assert_eq!(id.inner(), expected_id, "preload {text}");
+        assert_eq!(interner.extract_utf8_str(id), text, "preload {}", expected_id.id);
     }
     assert_eq!(
         interner.intern_str("first_user_string").inner().id as usize,

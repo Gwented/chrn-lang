@@ -185,7 +185,7 @@ fn resolve_generic(
     scope_type: ScopeType,
     env: &ResolverEnv,
 ) -> TypeExprResult {
-    match BuiltinTypeKind::try_from_interned_id(generic.base.inner().id) {
+    match BuiltinTypeKind::try_from_interned_id(generic.base.inner()) {
         Some(kind) => match kind {
             BuiltinTypeKind::List | BuiltinTypeKind::Set => {
                 if generic.inputs.len() != 1 {
@@ -214,16 +214,10 @@ fn resolve_generic(
 
                 let (interned_id, ty) = if kind == BuiltinTypeKind::List {
                     let ty = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(inner)));
-                    (
-                        InternedId::new(intern::INTERNED_LIST).into_tagged::<UTF8Tag>(),
-                        ty,
-                    )
+                    (intern::INTERNED_LIST.into_tagged::<UTF8Tag>(), ty)
                 } else {
                     let ty = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::Set(inner)));
-                    (
-                        InternedId::new(intern::INTERNED_SET).into_tagged::<UTF8Tag>(),
-                        ty,
-                    )
+                    (intern::INTERNED_SET.into_tagged::<UTF8Tag>(), ty)
                 };
 
                 //WARN: Definitely not sure about this setup
@@ -268,7 +262,7 @@ fn resolve_generic(
 
                 //WARN: Definitely not sure about this setup
                 let sym = Symbol::new(
-                    InternedId::new(intern::INTERNED_TUPLE).into_tagged::<UTF8Tag>(),
+                    intern::INTERNED_TUPLE.into_tagged::<UTF8Tag>(),
                     sym_id,
                     None,
                     SymbolOrigin::Module(env.current_mod),
@@ -324,7 +318,7 @@ fn resolve_generic(
                 let type_id = compiler.types.make_id();
 
                 let sym = Symbol::new(
-                    InternedId::new(intern::INTERNED_MAP).into_tagged::<UTF8Tag>(),
+                    intern::INTERNED_MAP.into_tagged::<UTF8Tag>(),
                     sym_id,
                     None,
                     SymbolOrigin::Module(env.current_mod),

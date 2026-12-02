@@ -35,9 +35,7 @@ fn nested_config_without_a_member_type_still_offers_member_options() {
         type_id: None,
         scope_id: None,
         is_root: false,
-        configured_options: vec![
-            InternedId::new(chrn_utils::intern::INTERNED_IDENTS).into_tagged::<UTF8Tag>(),
-        ],
+        configured_options: vec![chrn_utils::intern::INTERNED_IDENTS.into_tagged::<UTF8Tag>()],
         configured_members: Vec::new(),
     };
 
@@ -152,7 +150,7 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
     let text = "// header 😀\n@def\n#\n#max_\n#max_numeric_bits\n#max_no\n// #max_\n/* #max_ */\nlet text = \"#max_\"\n@end\nserialized: #max_\n";
     let uri = workspace.uri("main.chrn");
     let expected_documentation =
-        Document::directive_docs(InternedId::new(INTERNED_MAX_NUMERIC_BITS).into_tagged::<UTF8Tag>())
+        Document::directive_docs(INTERNED_MAX_NUMERIC_BITS.into_tagged::<UTF8Tag>())
             .expect("the numeric bit limit has directive documentation")
             .compose();
 

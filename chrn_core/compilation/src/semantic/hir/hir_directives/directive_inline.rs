@@ -53,7 +53,7 @@ impl DirectiveUnparameterized {
     pub const fn try_from_interned_str(
         interned_id: InternedIdUTF8,
     ) -> Option<DirectiveUnparameterized> {
-        match interned_id.inner().id {
+        match interned_id.inner() {
             intern::INTERNED_WARN => Some(DirectiveUnparameterized::Warn),
             intern::INTERNED_IGNORE => Some(DirectiveUnparameterized::Ignore),
             // Ok this looks confusing
@@ -163,7 +163,7 @@ impl TypeDirective {
     }
 
     pub const fn try_from_interned_str(interned_id: InternedIdUTF8) -> Option<TypeDirective> {
-        match interned_id.inner().id {
+        match interned_id.inner() {
             intern::INTERNED_SCIENT => Some(TypeDirective::Scient),
             intern::INTERNED_HEX => Some(TypeDirective::Hex),
             intern::INTERNED_BIN => Some(TypeDirective::Bin),

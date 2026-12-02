@@ -494,9 +494,7 @@ fn intrinsic_constants() -> [(&'static str, TypeId, Value); 4] {
         (
             "str::NEWLINE",
             TypeId::new(CORE_STR),
-            Value::InternedStr(
-                InternedId::new(intern::INTERNED_NEWLINE_VALUE).into_tagged::<UTF8Tag>(),
-            ),
+            Value::InternedStr(intern::INTERNED_NEWLINE_VALUE.into_tagged::<UTF8Tag>()),
         ),
     ]
 }

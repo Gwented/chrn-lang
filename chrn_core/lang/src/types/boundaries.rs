@@ -162,7 +162,7 @@ impl TypeBoundaryFlags {
             TypeBoundaryFlags::NIL => intern::INTERNED_NIL,
             _ => unreachable!("`i_am_a_bug`"),
         };
-        Some(InternedId::new(id).into_tagged::<UTF8Tag>())
+        Some(id.into_tagged::<UTF8Tag>())
     }
 
     /// Expand these constraints into the set of concrete built-in types that

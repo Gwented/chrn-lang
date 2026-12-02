@@ -776,9 +776,7 @@ impl ScriptCompiler {
             //
             // Phrases like "The type `Unknown`" sound wrong because it's not a type it's a state
             // NOTE: Mind this for now.
-            Type::Unknown => InternedId::new(intern::INTERNED_UNKNOWN)
-                .into_tagged::<UTF8Tag>()
-                .into(),
+            Type::Unknown => intern::INTERNED_UNKNOWN.into_tagged::<UTF8Tag>().into(),
             Type::Deferred(_) => unreachable!(),
         }
     }
@@ -875,7 +873,7 @@ impl ScriptCompiler {
     /// Loads the core module
     fn load_core(&mut self) -> BuiltinIdRepository {
         //TODO: If namespace core exists as a module then should error earlier
-        let core_name_id = InternedId::new(intern::INTERNED_CORE).into_tagged::<UTF8Tag>();
+        let core_name_id = intern::INTERNED_CORE.into_tagged::<UTF8Tag>();
         let core_mod_id = self.mods.make_id();
 
         let core_scope_id = self.scopes.make_id();
@@ -1242,7 +1240,7 @@ impl ScriptCompiler {
     fn load_core_funcs(&mut self, core_mod_id: ModuleId, core_scope_id: ScopeId) {
         //TODO:
         let funcs_ns_base = InstantiationSymbolBase::new(
-            InternedId::new(intern::INTERNED_FUNCS).into_tagged::<UTF8Tag>(),
+            intern::INTERNED_FUNCS.into_tagged::<UTF8Tag>(),
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
             false,
@@ -1258,7 +1256,7 @@ impl ScriptCompiler {
 
         //TODO: Add `InstantiationFunc`
         for core_func in &core_helpers::CORE_FUNCS_DATASET {
-            let name_id = InternedId::new(core_func.name).into_tagged::<UTF8Tag>();
+            let name_id = core_func.name.into_tagged::<UTF8Tag>();
             let sym_id = self.register_core_func(core_func, funcs_scope_id, core_mod_id);
             self.intrinsic_registry
                 .glob_implicit_idents
@@ -1275,7 +1273,7 @@ impl ScriptCompiler {
     ) -> SymbolId {
         let type_id = self.types.make_id();
         let sym_id = self.syms.make_id();
-        let name_id = InternedId::new(core_func.name).into_tagged::<UTF8Tag>();
+        let name_id = core_func.name.into_tagged::<UTF8Tag>();
 
         let func_def = FuncDef::new(
             sym_id.into_tagged::<FuncTag>(),
@@ -1314,7 +1312,7 @@ impl ScriptCompiler {
         core_scope_id: ScopeId,
     ) -> BuiltinIdRepository {
         let types_ns_base = InstantiationSymbolBase::new(
-            InternedId::new(intern::INTERNED_TYPES_LOWER).into_tagged::<UTF8Tag>(),
+            intern::INTERNED_TYPES_LOWER.into_tagged::<UTF8Tag>(),
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
             false,

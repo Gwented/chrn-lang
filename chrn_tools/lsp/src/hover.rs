@@ -232,7 +232,7 @@ fn identifier_hover(
     }
 
     if hover_text.is_empty()
-        && let Some(kind) = BuiltinTypeKind::try_from_interned_id(id.inner().id)
+        && let Some(kind) = BuiltinTypeKind::try_from_interned_id(id.inner())
     {
         hover_text = Document::builtin_type_docs(kind).compose();
     }

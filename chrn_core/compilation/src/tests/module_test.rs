@@ -1876,7 +1876,7 @@ fn extract_all_modules_single() {
     let core_mod = &compiler.mods[core_mod_id];
     assert_eq!(
         core_mod.name_id,
-        InternedId::new(chrn_utils::intern::INTERNED_CORE).into_tagged::<UTF8Tag>(),
+        chrn_utils::intern::INTERNED_CORE.into_tagged::<UTF8Tag>(),
         "last module must be core"
     );
 

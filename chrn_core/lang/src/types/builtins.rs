@@ -57,7 +57,7 @@ pub enum BuiltinType {
 impl BuiltinType {
     /// Returns the corresponding builtin type from a pre-determined interned id (Excluding data
     /// structures)
-    pub fn try_from_interned_id(id: u32) -> Option<BuiltinType> {
+    pub fn try_from_interned_id(id: InternedId) -> Option<BuiltinType> {
         match id {
             intern::INTERNED_I8 => Some(BuiltinType::I8),
             intern::INTERNED_U8 => Some(BuiltinType::U8),
@@ -372,10 +372,10 @@ impl BuiltinTypeKind {
             BuiltinTypeKind::Tuple => intern::INTERNED_TUPLE,
             BuiltinTypeKind::Runtime => intern::INTERNED_RUNTIME,
         };
-        InternedId::new(id).into_tagged::<UTF8Tag>()
+        id.into_tagged::<UTF8Tag>()
     }
 
-    pub fn try_from_interned_id(id: u32) -> Option<BuiltinTypeKind> {
+    pub fn try_from_interned_id(id: InternedId) -> Option<BuiltinTypeKind> {
         match id {
             intern::INTERNED_I8 => Some(BuiltinTypeKind::I8),
             intern::INTERNED_U8 => Some(BuiltinTypeKind::U8),

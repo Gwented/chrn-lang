@@ -318,11 +318,11 @@ fn ns_scope_of(compiler: &ScriptCompiler, type_id: TypeId) -> ScopeId {
 #[test]
 fn scope_core_type_namespace_test() {
     let (compiler, _) = ns_resolve("let CONSTANT = 3");
-    let max_id = InternedId::new(intern::INTERNED_MAX_UPPER).into_tagged::<UTF8Tag>();
-    let min_id = InternedId::new(intern::INTERNED_MIN_UPPER).into_tagged::<UTF8Tag>();
-    let bits_id = InternedId::new(intern::INTERNED_BITS_UPPER).into_tagged::<UTF8Tag>();
-    let bytes_id = InternedId::new(intern::INTERNED_BYTES_UPPER).into_tagged::<UTF8Tag>();
-    let tab_id = InternedId::new(intern::INTERNED_TAB_UPPER).into_tagged::<UTF8Tag>();
+    let max_id = intern::INTERNED_MAX_UPPER.into_tagged::<UTF8Tag>();
+    let min_id = intern::INTERNED_MIN_UPPER.into_tagged::<UTF8Tag>();
+    let bits_id = intern::INTERNED_BITS_UPPER.into_tagged::<UTF8Tag>();
+    let bytes_id = intern::INTERNED_BYTES_UPPER.into_tagged::<UTF8Tag>();
+    let tab_id = intern::INTERNED_TAB_UPPER.into_tagged::<UTF8Tag>();
 
     for (name, type_id) in namespaced_builtins() {
         let scope_id = ns_scope_of(&compiler, type_id);

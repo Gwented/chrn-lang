@@ -504,9 +504,9 @@ impl<'a> ConstraintResolver<'a> {
                         // };
 
                         //TODO: Be more specific maybe
-                        let core_msg = format!(
-                            "given value is not compatible with config's type `{cfg_ty_repre}",
-                        );
+                        //Tried to be more specific and got generated val info ids so span couldn't
+                        //be extracted. Fix me later.
+                        let core_msg = format!("Expected the config's type `{cfg_ty_repre}`",);
 
                         //
                         // let err_expr_id = opt_expr.inputs[err_idx_opt];
@@ -526,7 +526,7 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             opt_ctx.sp_opt_name_id.span,
                             AnnotationKind::Secondary,
-                            "Requires type of config".to_string().into(),
+                            "Requires type of the config".to_string().into(),
                         )
                     }
                     SchemaResult::TypeMismatch {
@@ -534,8 +534,6 @@ impl<'a> ConstraintResolver<'a> {
                         required_opt_ty,
                         invalid_type_id,
                     } => {
-                        //TODO: We still need to do something about typedef
-                        //May just do canonical_repre_with_opts where canonical_repre calls with defaults
                         let err_repre =
                             Type::canonical_repre(self.compiler, self.interner, invalid_type_id);
                         let required_opt_repre = required_opt_ty.canonical_repre();

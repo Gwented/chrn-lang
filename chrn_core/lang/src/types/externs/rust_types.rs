@@ -64,14 +64,14 @@ impl RustTypeKind {
         };
 
         ExternTypeMetadata {
-            name_id: InternedId::new(self.name_id()).into_tagged::<UTF8Tag>(),
+            name_id: self.name_id().into_tagged::<UTF8Tag>(),
             representation,
         }
     }
 }
 
 impl RustTypeKind {
-    const fn name_id(self) -> u32 {
+    const fn name_id(self) -> InternedId {
         match self {
             Self::U8 => intern::INTERNED_U8,
             Self::I8 => intern::INTERNED_I8,

@@ -91,19 +91,14 @@ pub fn get_schema_from_type_id(
     }
 }
 
-/// GIVE ME THE RIGHT SCHEMA question_mark
+/// Returns `SchemaResult` depending on the validity of the given opt
 pub fn validate_opt(
     compiler: &ScriptCompiler,
     schema: &ConfigSchema,
-    // User as in the config member/root's boundaries not an actual user
-    //
-    // This is more like, cfg_ty_boundaries
-    // user_boundaries_opt: Option<TypeBoundaryFlags>,
-    // Given like this so it doesn't matter if it's a root or member option
     opt_name_id: InternedIdUTF8,
     opt_val_info: &ValueInfo,
     opt_val_id: ValueId,
-    user_type_id: TypeId,
+    cfg_type_id: TypeId,
 ) -> SchemaResult {
     // This messes with past conventions of opt meaning Option<T> not option option Options..
     let Some(schema_opt) = schema.get_opt(opt_name_id) else {
@@ -115,9 +110,6 @@ pub fn validate_opt(
     // if opt_val_info.is_empty() {
     //     return SchemaResult::Valid;
     // }
-
-    // Change me
-    // let const_val_id = opt_val_info.const_val_id.expect("Should be const");
 
     // Specific checks like, if this is a field, can this use this option, are answered by the
     // schema itself, assuming the schema given is right.
@@ -154,86 +146,11 @@ pub fn validate_opt(
                 // }
                 // [2]
                 OptionSchemaConstraint::SameTypeAsConfig => {
-                    // TODO: The metadata extraction depends on the type.
-                    // We need to iteratively check if all const values fit within `user_type_id` .
-                    // We're missing the List -> List -> i32, traversal so currently a
-                    // List<List<i32>> will be a failed typecheck since we're asking if "40" fits in
-                    // `List` which is just incompatible.
-                    // let ty_meta = type_metadata::get_type_metadata(&compiler.types, user_type_id);
-                    // Don't we still need a shape check?
-                    // let user_shape = OptionSchemaInputShape::from_ty(&compiler.types, user_type_id);
-
-                    // match user_shape {
-                    //     OptionSchemaInputShape::Scalar => {
-                    //         if opt_val_info {
-                    //             return SchemaResult::ShapeMismatch {
-                    //                 expected_shape: user_shape,
-                    //                 found_shape: OptionSchemaInputShape::Composite,
-                    //             };
-                    //         }
-                    //     }
-                    //     OptionSchemaInputShape::Composite => (),
-                    // }
-
-                    if !typechecker::val_aligns_with_ty(compiler, user_type_id, opt_val_id) {
+                    if !typechecker::val_aligns_with_ty(compiler, cfg_type_id, opt_val_id) {
                         return SchemaResult::SameTypeAsUserMismatch {};
                     }
-                    //FIX: Should have a function that uses a left type id as the absolute source of
-                    //what the type structure should look like, and compare each value inside the
-                    //right const val. Type to value alignment check.
-                    // match &compiler.vals[opt_val_id] {
-                    //     Value::Tuple(value_info_ids) | Value::List(value_info_ids) => {
-                    //         for (i, val_info_id) in value_info_ids.iter().enumerate() {
-                    //             let val_info = &compiler.val_infos[*val_info_id];
-                    //             let val_id =
-                    //                 val_info.const_val_id.expect("Must be given a const value");
-                    //
-                    //             if !typechecker::val_aligns_with_ty(compiler, user_type_id, val_id)
-                    //             {
-                    //                 return SchemaResult::SameTypeAsUserMismatch {
-                    //                     err_idx_opt: Some(i),
-                    //                 };
-                    //             }
-                    //             // Want something like "The value given does not fit in type `type`"
-                    //         }
-                    //     }
-                    //     Value::ArbitraryInt(_)
-                    //     | Value::ArbitraryFloat(_)
-                    //     | Value::Bool(_)
-                    //     | Value::Char(_)
-                    //     | Value::Unknown
-                    //     | Value::InternedStr(_)
-                    //     | Value::RuntimeStr(_) => {
-                    //         if !typechecker::val_aligns_with_ty(compiler, user_type_id, opt_val_id)
-                    //         {
-                    //             return SchemaResult::SameTypeAsUserMismatch { err_idx_opt: None };
-                    //         }
-                    //     }
-                    //     Value::Func(sym_id) => todo!(),
-                    // }
                 }
                 OptionSchemaConstraint::Type(opt_ty) => {
-                    //TODO: Take variableeeeeeeeeeeeeeeefebaehfai
-                    // let true_type_id = match opt_ty.input_shape() {
-                    //     // Needs this shape check so that we properly discard of the `List` type and
-                    //     // only account for the inner type.
-                    //     OptionSchemaInputShape::Scalar => {
-                    //         if opt_const_val.is_data_structure(compiler) {
-                    //             return SchemaResult::ShapeMismatch {
-                    //                 expected_shape: opt_ty.input_shape(),
-                    //                 found_shape: OptionSchemaInputShape::Composite,
-                    //             };
-                    //         }
-                    //
-                    //         compiler.val_infos[opt_val_info[0]].type_id
-                    //     }
-                    //     OptionSchemaInputShape::Composite => {
-                    //         // No extra step since it's `List` innately
-                    //         opt_type_id
-                    //     }
-                    // };
-
-                    // todo!();
                     if !opt_ty.allows_ty(&compiler.types, opt_val_info.type_id) {
                         return SchemaResult::TypeMismatch {
                             // err_idx: 0,
@@ -246,7 +163,7 @@ pub fn validate_opt(
 
             SchemaResult::Valid
         }
-        // Nothing to actually check against
+        // Nothing to check against
         None => SchemaResult::Valid,
     }
 }

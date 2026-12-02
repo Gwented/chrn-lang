@@ -105,37 +105,32 @@ pub static PRESET_CONFIG_SCHEMAS: [ConfigSchema; 3] = [
 /// Types of option restrictions
 #[derive(Debug)]
 pub enum OptionSchemaConstraint {
-    // Boundaries(TypeBoundaryFlags),
     Type(OptionSchemaType),
-    // The issue with concrete is very rarely is the type expected to be the EXACT same type,
-    // especially since chrn internally uses arbitrary types for certain values.
-    // Concrete(ConcreteThing),
     SameTypeAsConfig,
-    // None,
 }
-//TODO: We need to be able to lock things like "List<str>" but we can't do that with `Type`
-//as well. Technically could use built-in. I guessssssssssssssssssssss. s. :(
 
 const fn new_list(opt: &'static OptionSchemaType) -> OptionSchemaType {
     OptionSchemaType::List(opt)
 }
 
+static SERIALIZE_AS_VALS: [Value; 1] = [Value::InternedStr(intern::INTERNED_OCTAL.into_tagged::<UTF8Tag>())];
+
 //TODO: Need a more sophisticated type checking system here since we need something like #bin to be
 //an integer AND the actual given input to be integer.
 //TODO: Should check if it's something like bin, scient, etc.
 const OPT_SERIALIZE_AS: OptionSchema = OptionSchema::new(
-    InternedId::new(intern::INTERNED_SERIALIZE_AS).into_tagged::<UTF8Tag>(),
+    intern::INTERNED_SERIALIZE_AS.into_tagged::<UTF8Tag>(),
     // str
     Some(&OptionSchemaConstraint::Type(OptionSchemaType::Str)),
 );
 
 const OPT_DEFAULT_VAL: OptionSchema = OptionSchema::new(
-    InternedId::new(intern::INTERNED_DEFAULT_VAL).into_tagged::<UTF8Tag>(),
+    intern::INTERNED_DEFAULT_VAL.into_tagged::<UTF8Tag>(),
     Some(&OptionSchemaConstraint::SameTypeAsConfig),
 );
 
 const OPT_IDENTS: OptionSchema = OptionSchema::new(
-    InternedId::new(intern::INTERNED_IDENTS).into_tagged::<UTF8Tag>(),
+    intern::INTERNED_IDENTS.into_tagged::<UTF8Tag>(),
     // List<str>
     Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,
@@ -143,7 +138,7 @@ const OPT_IDENTS: OptionSchema = OptionSchema::new(
 );
 
 const OPT_CASES: OptionSchema = OptionSchema::new(
-    InternedId::new(intern::INTERNED_CASES).into_tagged::<UTF8Tag>(),
+    intern::INTERNED_CASES.into_tagged::<UTF8Tag>(),
     // List<str>
     Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,

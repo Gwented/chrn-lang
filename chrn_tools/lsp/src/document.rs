@@ -85,7 +85,7 @@ impl Document {
 
     /// Returns the document for a directive by interned id, or `None` if unknown.
     pub const fn directive_docs(name_id: InternedIdUTF8) -> Option<&'static Document> {
-        match name_id.inner().id {
+        match name_id.inner() {
             INTERNED_WARN => Some(&DIRECTIVE_DOCS[0]),
             INTERNED_IGNORE => Some(&DIRECTIVE_DOCS[1]),
             INTERNED_SCIENT => Some(&DIRECTIVE_DOCS[2]),
@@ -99,7 +99,7 @@ impl Document {
 
     /// Returns the document for a config option by interned id, or `None` if unknown.
     pub const fn config_option_docs(name_id: InternedIdUTF8) -> Option<&'static Document> {
-        match name_id.inner().id {
+        match name_id.inner() {
             INTERNED_CASES => Some(&CONFIG_OPTION_DOCS[0]),
             INTERNED_IDENTS => Some(&CONFIG_OPTION_DOCS[1]),
             INTERNED_DEFAULT_VAL => Some(&CONFIG_OPTION_DOCS[2]),
@@ -1229,10 +1229,11 @@ mod tests {
 
         for (id, key) in expected {
             assert_eq!(
-                Document::directive_docs(InternedId::new(id).into_tagged::<UTF8Tag>())
+                Document::directive_docs(id.into_tagged::<UTF8Tag>())
                     .map(|document| document.key),
                 Some(key),
-                "directive id {id} should resolve to {key} documentation"
+                "directive id {} should resolve to {key} documentation",
+                id.id
             );
         }
     }
@@ -1247,28 +1248,23 @@ mod tests {
 
         for (id, key) in expected {
             assert_eq!(
-                Document::config_option_docs(InternedId::new(id).into_tagged::<UTF8Tag>())
+                Document::config_option_docs(id.into_tagged::<UTF8Tag>())
                     .map(|document| document.key),
                 Some(key),
-                "config option id {id} should resolve to {key} documentation"
+                "config option id {} should resolve to {key} documentation",
+                id.id
             );
         }
     }
 
     #[test]
     fn interned_document_lookups_reject_unknown_ids() {
-        assert!(
-            Document::directive_docs(InternedId::new(INTERNED_CASES).into_tagged::<UTF8Tag>())
-                .is_none()
-        );
+        assert!(Document::directive_docs(INTERNED_CASES.into_tagged::<UTF8Tag>()).is_none());
         assert!(
             Document::directive_docs(InternedId::new(u32::MAX).into_tagged::<UTF8Tag>()).is_none()
         );
 
-        assert!(
-            Document::config_option_docs(InternedId::new(INTERNED_WARN).into_tagged::<UTF8Tag>())
-                .is_none()
-        );
+        assert!(Document::config_option_docs(INTERNED_WARN.into_tagged::<UTF8Tag>()).is_none());
         assert!(
             Document::config_option_docs(InternedId::new(u32::MAX).into_tagged::<UTF8Tag>())
                 .is_none()

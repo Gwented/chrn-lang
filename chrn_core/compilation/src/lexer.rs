@@ -584,14 +584,14 @@ impl Lexer<'_> {
         let span = SourceSpan::new(self.current_region_id, span_start, end as u32);
 
         if !is_escaped {
-            if interned_id.inner().id == intern::INTERNED_TRUE {
+            if interned_id.inner() == intern::INTERNED_TRUE {
                 return TokenInfo {
                     tok: Token::BoolLiteral(true),
                     span,
                     leading_trivia_indices: self.trivia_start_idx as u32
                         ..self.trivia_end_idx as u32,
                 };
-            } else if interned_id.inner().id == intern::INTERNED_FALSE {
+            } else if interned_id.inner() == intern::INTERNED_FALSE {
                 return TokenInfo {
                     tok: Token::BoolLiteral(false),
                     span,

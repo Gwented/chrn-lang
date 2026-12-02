@@ -1,5 +1,4 @@
 use crate::types::externs::{java_types::JavaTypeKind, rust_types::RustTypeKind};
-use chrn_utils::id_types::InternedId;
 use chrn_utils::intern::UTF8Tag;
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 //TEST: None of this is finalityily finallliality final. Question mark.
@@ -23,7 +22,7 @@ impl ExternPlatformType {
             ExternPlatformType::Java(_) => intern::INTERNED_JAVA_LOWER,
             ExternPlatformType::Rust(_) => intern::INTERNED_RUST_LOWER,
         };
-        InternedId::new(id).into_tagged::<UTF8Tag>()
+        id.into_tagged::<UTF8Tag>()
     }
 }
 

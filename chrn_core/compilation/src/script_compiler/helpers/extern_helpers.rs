@@ -28,11 +28,11 @@ const EXTERN_IS_PRIV: bool = true;
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
 const fn new_extern_namespace(
-    name_id: u32,
+    name_id: InternedId,
     syms: &'static [InstantiationSymbolBase],
 ) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        InternedId::new(name_id).into_tagged::<UTF8Tag>(),
+        name_id.into_tagged::<UTF8Tag>(),
         EXTERN_SYM_ORIGIN,
         EXTERN_SCOPE_TYPE,
         EXTERN_IS_PRIV,
@@ -41,9 +41,12 @@ const fn new_extern_namespace(
 }
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
-const fn new_extern_sym(name_id: u32, extern_ty: ExternPlatformType) -> InstantiationSymbolBase {
+const fn new_extern_sym(
+    name_id: InternedId,
+    extern_ty: ExternPlatformType,
+) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        InternedId::new(name_id).into_tagged::<UTF8Tag>(),
+        name_id.into_tagged::<UTF8Tag>(),
         EXTERN_SYM_ORIGIN,
         EXTERN_SCOPE_TYPE,
         EXTERN_IS_PRIV,

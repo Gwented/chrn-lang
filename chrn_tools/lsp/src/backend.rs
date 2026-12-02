@@ -1390,8 +1390,8 @@ fn override_root_completion_items(
         // materialized its intrinsic scope yet. These names are stable interner
         // preloads and are the roots core will install once the target parses.
         vec![
-            InternedId::new(chrn_utils::intern::INTERNED_JAVA_UPPER).into_tagged::<UTF8Tag>(),
-            InternedId::new(chrn_utils::intern::INTERNED_RUST_UPPER).into_tagged::<UTF8Tag>(),
+            chrn_utils::intern::INTERNED_JAVA_UPPER.into_tagged::<UTF8Tag>(),
+            chrn_utils::intern::INTERNED_RUST_UPPER.into_tagged::<UTF8Tag>(),
         ]
     };
 
@@ -1615,7 +1615,7 @@ fn classify_id_token(
         }
     }
 
-    if ChBuiltinTypeKind::try_from_interned_id(id).is_some() {
+    if ChBuiltinTypeKind::try_from_interned_id(InternedId::new(id)).is_some() {
         return Some(SemanticTokenType::Type.as_u32());
     }
 

@@ -1,4 +1,4 @@
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use chrn_utils::intern::UTF8Tag;
 use std::ops::RangeInclusive;
 
 use chrn_utils::{id_types::InternedIdUTF8, intern};
@@ -62,7 +62,7 @@ impl Keyword {
             Keyword::For => intern::INTERNED_FOR,
             Keyword::Virtual => intern::INTERNED_VIRTUAL,
         };
-        InternedId::new(id).into_tagged::<UTF8Tag>()
+        id.into_tagged::<UTF8Tag>()
     }
 
     /// `name_id()` returned as `&'static str`
@@ -79,7 +79,7 @@ impl Keyword {
 
     /// Returns Some keyword that matches the given id or None
     pub fn try_from_interned_id(interned_id: InternedIdUTF8) -> Option<Keyword> {
-        match interned_id.inner().id {
+        match interned_id.inner() {
             // Using literal because scared of if
             intern::INTERNED_STRUCT => Some(Keyword::Struct),
             intern::INTERNED_ENUM => Some(Keyword::Enum),
