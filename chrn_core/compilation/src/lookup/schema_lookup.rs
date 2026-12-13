@@ -1,6 +1,7 @@
 use chrn_utils::{
     arena::Arena,
     id_types::{InternedIdUTF8, TypeId, ValueId, ValueInfoId},
+    intern::Intern,
 };
 use lang::types::boundaries::TypeBoundaryFlags;
 
@@ -10,12 +11,12 @@ use crate::{
     script_compiler::ScriptCompiler,
     semantic::{
         config_schemas::{
-            self, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint, OptionSchemaInputShape,
-            OptionSchemaType,
+            self, AllowedOptionValueProc, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint,
+            OptionSchemaInputShape, OptionSchemaType,
         },
         hir::hir_concepts::{Type, TypeInfo},
         type_metadata::{self},
-        values::{Value, ValueInfo},
+        values::{Value, ValueInfo, ValueReduceToOptions, ValueReduceToOutput},
     },
     walk_type_id_deferred,
 };
@@ -48,7 +49,7 @@ pub enum SchemaResult {
     /// since `state` cannot support boundaries.
     CannotSupportBoundaries,
     /// Expected each value to be the same type as the config
-    SameTypeAsUserMismatch {},
+    SameTypeAsUserMismatch,
     /// Identifier given doesn't exist for the particular schema
     UnknownOptionName,
     //TODO: Remove when ready
@@ -94,9 +95,11 @@ pub fn get_schema_from_type_id(
 /// Returns `SchemaResult` depending on the validity of the given opt
 pub fn validate_opt(
     compiler: &ScriptCompiler,
+    interner: &Intern,
     schema: &ConfigSchema,
     opt_name_id: InternedIdUTF8,
     opt_val_info: &ValueInfo,
+    // Confirms that we are being given a const value
     opt_val_id: ValueId,
     cfg_type_id: TypeId,
 ) -> SchemaResult {
@@ -105,65 +108,183 @@ pub fn validate_opt(
         return SchemaResult::UnknownOptionName;
     };
 
-    // WARN: This SHOULD be valid (I think)
-    // (Probably should remove)
+    // WARN: When arrays can be typed with no values inside without always being an error this
+    // will be valid or at least sometimes valid
     // if opt_val_info.is_empty() {
     //     return SchemaResult::Valid;
     // }
 
     // Specific checks like, if this is a field, can this use this option, are answered by the
     // schema itself, assuming the schema given is right.
-    match &schema_opt.constraints {
-        Some(required_opt_constraints) => {
-            match required_opt_constraints {
-                // [1]
-                //TODO: Merge into `OptionSchemaType`
-                // OptionSchemaConstraint::Boundaries(required_boundaries) => {
-                //     let required_boundaries = *required_boundaries;
-                //     // Ok
-                //     for (i, val_info_id) in opt_val_info.iter().enumerate() {
-                //         let val_id = compiler.val_infos[*val_info_id]
-                //             .const_val_id
-                //             .expect("Must have be given const array");
-                //         let val = &compiler.vals[val_id];
-                //         // Since valid or not is not descriptive, we should probably have this
-                //         // as spanned as the other non-assuming result types
-                //         let Some(current_boundaries) = val.kind().boundaries() else {
-                //             return SchemaResult::NoBoundariesInValue {
-                //                 err_idx: i,
-                //                 required_boundaries,
-                //             };
-                //         };
-                //
-                //         if !current_boundaries.overlaps(required_boundaries) {
-                //             return SchemaResult::BoundariesMismatch {
-                //                 err_idx: i,
-                //                 required_boundaries,
-                //                 err_boundaries: current_boundaries,
-                //             };
-                //         }
-                //     }
-                // }
-                // [2]
-                OptionSchemaConstraint::SameTypeAsConfig => {
-                    if !typechecker::val_aligns_with_ty(compiler, cfg_type_id, opt_val_id) {
-                        return SchemaResult::SameTypeAsUserMismatch {};
-                    }
-                }
-                OptionSchemaConstraint::Type(opt_ty) => {
-                    if !opt_ty.allows_ty(&compiler.types, opt_val_info.type_id) {
-                        return SchemaResult::TypeMismatch {
-                            // err_idx: 0,
-                            required_opt_ty: opt_ty,
-                            invalid_type_id: opt_val_info.type_id,
-                        };
-                    }
+    if let Some(opt_constraints) = schema_opt.constraints {
+        match opt_constraints {
+            // [1]
+            //TODO: Merge into `OptionSchemaType`
+            // OptionSchemaConstraint::Boundaries(required_boundaries) => {
+            //     let required_boundaries = *required_boundaries;
+            //     // Ok
+            //     for (i, val_info_id) in opt_val_info.iter().enumerate() {
+            //         let val_id = compiler.val_infos[*val_info_id]
+            //             .const_val_id
+            //             .expect("Must have be given const array");
+            //         let val = &compiler.vals[val_id];
+            //         // Since valid or not is not descriptive, we should probably have this
+            //         // as spanned as the other non-assuming result types
+            //         let Some(current_boundaries) = val.kind().boundaries() else {
+            //             return SchemaResult::NoBoundariesInValue {
+            //                 err_idx: i,
+            //                 required_boundaries,
+            //             };
+            //         };
+            //
+            //         if !current_boundaries.overlaps(required_boundaries) {
+            //             return SchemaResult::BoundariesMismatch {
+            //                 err_idx: i,
+            //                 required_boundaries,
+            //                 err_boundaries: current_boundaries,
+            //             };
+            //         }
+            //     }
+            // }
+            // [2]
+            OptionSchemaConstraint::SameTypeAsConfig => {
+                if !typechecker::check_val_aligns_with_ty(compiler, cfg_type_id, opt_val_id) {
+                    return SchemaResult::SameTypeAsUserMismatch;
                 }
             }
-
-            SchemaResult::Valid
+            OptionSchemaConstraint::Type(opt_ty) => {
+                if !opt_ty.allows_ty(&compiler.types, opt_val_info.type_id) {
+                    return SchemaResult::TypeMismatch {
+                        // err_idx: 0,
+                        required_opt_ty: opt_ty,
+                        invalid_type_id: opt_val_info.type_id,
+                    };
+                }
+            }
         }
-        // Nothing to check against
-        None => SchemaResult::Valid,
     }
+    //TODO:
+    //- Exact value match
+    //- Concept of `or`
+    //- Depth to ensure value comparison is aligned
+
+    // Composite or scalar has to be correct in alignment to get here
+    if let Some(allowed_val_base) = &schema_opt.allowed_vals {
+        let mut reduced_opt_val = &compiler.vals[opt_val_id];
+
+        // Since the constraints check is done before this allowed check there is no way this will
+        // fail since it's already the required type.
+        let reduced_output = reduced_opt_val.reduce(
+            compiler,
+            ValueReduceToOptions::Depth(allowed_val_base.depth),
+            0,
+        );
+
+        match &allowed_val_base.proc {
+            AllowedOptionValueProc::Or { or_vals } => {
+                match reduced_output {
+                    ValueReduceToOutput::Val(reduced_val) => {
+                        match reduced_val {
+                            Value::ArbitraryInt(_)
+                            | Value::ArbitraryFloat(_)
+                            | Value::Bool(_)
+                            | Value::Char(_)
+                            | Value::InternedStr(_)
+                            | Value::RuntimeStr(_) => {
+                                let mut is_valid = false;
+                                for allowed_val in or_vals.iter() {
+                                    // Should return allowed value candidates, print at least 5, ...
+                                    // Or maybe check similar first
+                                    is_valid = typechecker::is_same_val(
+                                        compiler,
+                                        interner,
+                                        allowed_val,
+                                        reduced_val,
+                                    );
+
+                                    if is_valid {
+                                        break;
+                                    }
+                                }
+
+                                if !is_valid {
+                                    todo!("Not valid");
+                                }
+                            }
+                            Value::Func(symbol_id) => todo!(),
+                            Value::Tuple(value_info_ids) | Value::List(value_info_ids) => {
+                                //
+                                unreachable!("Compile-time failure?")
+                            }
+                            // WHO ARE YOU
+                            Value::Unknown => todo!(),
+                        }
+                    }
+                    ValueReduceToOutput::Lists(vals) | ValueReduceToOutput::Tuples(vals) => todo!(),
+                }
+            }
+            AllowedOptionValueProc::Exact(val) => {
+                todo!("Exact");
+                todo!();
+                // if !typechecker::is_same_val(compiler, interner, val, reduced_opt_val) {
+                //     todo!("Failed")
+                // }
+            }
+            AllowedOptionValueProc::OrContainsAny { or_vals } => {
+                match reduced_output {
+                    ValueReduceToOutput::Val(reduced_val) => match reduced_val {
+                        Value::List(reduced_val_elems) => {
+                            // Duplicates don't matter. Inputs just must all be valid.
+
+                            let mut is_valid = false;
+                            for current_val_info_id in reduced_val_elems.iter().copied() {
+                                let current_val_info = &compiler.val_infos[current_val_info_id];
+                                // opt_val_id means the value must be const
+                                let const_val_id =
+                                    current_val_info.const_val_id.expect("Should be const");
+                                let current_val = &compiler.vals[const_val_id];
+
+                                //TODO: Use `OptionSchemaKind` to encode things like a match
+                                //statement or some optimization or or oro ro OR
+                                for allowed_val in or_vals.iter() {
+                                    is_valid = typechecker::is_same_val(
+                                        compiler,
+                                        interner,
+                                        allowed_val,
+                                        current_val,
+                                    );
+
+                                    if is_valid {
+                                        break;
+                                    }
+                                }
+                                if !is_valid {
+                                    break;
+                                }
+                            }
+                            // Ok but did you check if it was REALLY valid?
+                            if !is_valid {
+                                todo!("Not valid")
+                            }
+                        }
+                        // unreachables :(
+                        Value::Func(symbol_id) => todo!(),
+                        Value::Tuple(value_info_ids) => todo!(),
+                        Value::Unknown => todo!(),
+                        Value::ArbitraryInt(_)
+                        | Value::ArbitraryFloat(_)
+                        | Value::Bool(_)
+                        | Value::Char(_)
+                        | Value::InternedStr(_)
+                        | Value::RuntimeStr(_) => todo!(),
+                    },
+                    // Unreachables for now. No case can hit these.
+                    ValueReduceToOutput::Lists(values) => todo!(),
+                    ValueReduceToOutput::Tuples(values) => todo!(),
+                }
+            }
+        }
+    }
+
+    SchemaResult::Valid
 }

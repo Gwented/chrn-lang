@@ -87,11 +87,17 @@ for front capacity {
     // idents = ["hi", "hi"]
     //
     // We need map syntax and anything else missing since this requires expressing them
+    // Map is an array of two tuples. So it's like a type alias with different encoded
+    // functionality. Which is a different type entirely.
     // Maybe just use [(k, v)]
     // default_val = [u32::MAX]
     // This should fail later so that the type & opt can get semantic analysis
     // serialize_as = [A, A]
-    default_val = 2.3
+    // Emit help pleaseee
+    //serialized_as = 2
+    // serialize_as = "k"
+    cases = ["snake_case", "camelCase", ]
+    // default_val = 2.3
     // This reports unknown which may be bad since redundant reporting
     // Also arrays should not be invalid by default just from being empty. Should only err if
     // used and unknown.

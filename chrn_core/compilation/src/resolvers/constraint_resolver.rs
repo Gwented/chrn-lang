@@ -442,6 +442,7 @@ impl<'a> ConstraintResolver<'a> {
 
         match schema_lookup::validate_opt(
             self.compiler,
+            self.interner,
             schema,
             opt_ctx.sp_opt_name_id.inner,
             val_info,
@@ -454,7 +455,7 @@ impl<'a> ConstraintResolver<'a> {
                 // Could just be if data struct && len > 1, which would reduce some idx noise for
                 // all data structures.
                 let should_mention_idx =
-                    self.compiler.vals[const_val_id].is_data_structure(self.compiler);
+                    self.compiler.vals[const_val_id].is_composite(self.compiler);
 
                 let src_diag = match res {
                     //WARN: Unused
@@ -487,7 +488,7 @@ impl<'a> ConstraintResolver<'a> {
                             "Required by this option".to_string().into(),
                         )
                     }
-                    SchemaResult::SameTypeAsUserMismatch {} => {
+                    SchemaResult::SameTypeAsUserMismatch => {
                         let cfg_ty_repre = Type::canonical_repre_with_opts(
                             self.compiler,
                             self.interner,

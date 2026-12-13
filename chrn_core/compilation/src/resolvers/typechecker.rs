@@ -8,6 +8,7 @@ pub mod typechecker_concepts;
 use chrn_utils::{
     arena::Arena,
     id_types::{SymbolId, TypeId, ValueId},
+    intern::Intern,
 };
 use lang::types::builtins::BuiltinType;
 
@@ -26,11 +27,86 @@ use crate::{
     walk_type_id_deferred,
 };
 
-//TODO: Checks for type to value alignment
-pub fn val_aligns_with_ty(
+//TODO: Need to figure out if these functions shoudl default to ids or just get a ref to the actual
+//`Type`, `Value`, etc.
+pub fn is_same_val(
+    compiler: &ScriptCompiler,
+    interner: &Intern,
+    val_a: &Value,
+    val_b: &Value,
+) -> bool {
+    match (val_a, val_b) {
+        (Value::ArbitraryInt(a), Value::ArbitraryInt(b)) => a == b,
+        // NOTE: But does function make sense at all here? A value of function doesn't really make sense
+        // since the function is supposed to ouptut the value itself. Are functions SUPPOSED to be
+        // values? I don't think they are. Should maybe remove Value::Func.
+        // For typechecking return type yes. For a literal value function no.
+        // (Value::ArbitraryInt(arbitrary_int_kind), Value::Func(symbol_id)) => todo!(),
+        (Value::ArbitraryFloat(a), Value::ArbitraryFloat(b)) => a == b,
+        // (Value::ArbitraryFloat(arbitrary_float_kind), Value::Func(symbol_id)) => todo!(),
+        (Value::Bool(a), Value::Bool(b)) => a == b,
+        (Value::Char(a), Value::Char(b)) => a == b,
+        // Maybe
+        // (Value::Char(_), Value::InternedStr(tagged_id)) => todo!(),
+        // (Value::Char(_), Value::RuntimeStr(_)) => todo!(),
+        (Value::Func(a_sym_id), Value::Func(b_sym_id)) => todo!("Why?"),
+        // (Value::List(value_info_ids), Value::Func(symbol_id)) => todo!(),
+        (Value::Tuple(a_val_info_ids), Value::Tuple(b_val_info_ids))
+        | (Value::List(a_val_info_ids), Value::List(b_val_info_ids)) => {
+            if a_val_info_ids.len() != b_val_info_ids.len() {
+                return false;
+            }
+
+            for i in 0..a_val_info_ids.len() {
+                let a_val_info_id = a_val_info_ids[i];
+                let b_val_info_id = b_val_info_ids[i];
+
+                let a_val_info = &compiler.val_infos[a_val_info_id];
+                let b_val_info = &compiler.val_infos[b_val_info_id];
+
+                let Some(a_const_val_id) = a_val_info.const_val_id else {
+                    return false;
+                };
+                let Some(b_const_val_id) = b_val_info.const_val_id else {
+                    return false;
+                };
+
+                let a_const = &compiler.vals[a_const_val_id];
+                let b_const = &compiler.vals[b_const_val_id];
+
+                if !is_same_val(compiler, interner, a_const, b_const) {
+                    return false;
+                }
+            }
+            true
+        }
+        // Maybe
+        // (Value::List(value_info_ids), Value::InternedStr(tagged_id)) => todo!(),
+        // (Value::List(value_info_ids), Value::RuntimeStr(_)) => todo!(),
+        // (Value::InternedStr(tagged_id), Value::Char(_)) => todo!(),
+        // (Value::InternedStr(tagged_id), Value::List(value_info_ids)) => todo!(),
+        // (Value::InternedStr(tagged_id), Value::Func(symbol_id)) => todo!(),
+        (Value::InternedStr(a), Value::InternedStr(b)) => a == b,
+        // (Value::RuntimeStr(_), Value::List(value_info_ids)) => todo!(),
+        (Value::InternedStr(a_interned), Value::RuntimeStr(b_runtime)) => {
+            let a_str = interner.extract_utf8_str(*a_interned);
+            a_str == b_runtime
+        }
+        (Value::RuntimeStr(a_runtime), Value::InternedStr(b_interned)) => {
+            let b_str = interner.extract_utf8_str(*b_interned);
+            a_runtime == b_str
+        }
+        (Value::RuntimeStr(a), Value::RuntimeStr(b)) => a == b,
+        (Value::Unknown, Value::Unknown) => true,
+        _ => false,
+    }
+}
+
+/// Returns `true` if the given `ValueId` satisfies the constraints of the given `TypeId`
+pub fn check_val_aligns_with_ty(
     compiler: &ScriptCompiler,
     mut required_type_id: TypeId,
-    mut constrained_val_id: ValueId,
+    constrained_val_id: ValueId,
 ) -> bool {
     loop {
         let ground_required_type_id = Type::grind_type(&compiler.types, required_type_id);
@@ -53,7 +129,7 @@ pub fn val_aligns_with_ty(
             // (Type::BuiltinTypeInfo(builtin_type_info), Value::RuntimeStr(_)) => todo!(),
             // (Type::BuiltinTypeInfo(info), Value::Unknown) => {todo!()}
             (Type::BuiltinTypeInfo(info), _) => {
-                break val_aligns_with_ty_builtin(compiler, &info.ty, constrained_val_id);
+                break check_val_aligns_with_ty_builtin(compiler, &info.ty, constrained_val_id);
             }
             (Type::Func(func_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
             (Type::Func(func_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
@@ -106,7 +182,8 @@ pub fn val_aligns_with_ty(
     }
 }
 
-pub fn val_aligns_with_ty_builtin(
+/// Returns `true` if the given `ValueId` satisfies the constraints of the given `BuiltinType`
+pub fn check_val_aligns_with_ty_builtin(
     compiler: &ScriptCompiler,
     required_builtin: &BuiltinType,
     constrained_val_id: ValueId,
@@ -159,7 +236,11 @@ pub fn val_aligns_with_ty_builtin(
                     return false;
                 };
                 // Need to at least return the val info failed at
-                if !val_aligns_with_ty(compiler, *new_required_type_id, new_constrained_val_id) {
+                if !check_val_aligns_with_ty(
+                    compiler,
+                    *new_required_type_id,
+                    new_constrained_val_id,
+                ) {
                     return false;
                 }
             }

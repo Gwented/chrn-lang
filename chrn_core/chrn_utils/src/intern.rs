@@ -170,6 +170,10 @@ pub const INTERNED_VIRTUAL: InternedId = InternedId::new(155);
 pub const INTERNED_FUNCS: InternedId = InternedId::new(156);
 pub const INTERNED_MATH: InternedId = InternedId::new(157);
 pub const INTERNED_SERIALIZE_AS: InternedId = InternedId::new(158);
+pub const INTERNED_CAMEL_CASE: InternedId = InternedId::new(159);
+pub const INTERNED_UPPER_CAMEL_CASE: InternedId = InternedId::new(160);
+pub const INTERNED_SNAKE_CASE: InternedId = InternedId::new(161);
+pub const INTERNED_SCREAMING_SNAKE_CASE: InternedId = InternedId::new(162);
 
 // Collection,
 // CharacterMappable,
@@ -351,9 +355,13 @@ pub static PRELOADED_STRINGS: [(&str, InternedId); INTERNER_PRELOAD_LEN] = [
     ("funcs", INTERNED_FUNCS),
     ("math", INTERNED_MATH),
     ("serialize_as", INTERNED_SERIALIZE_AS),
+    ("camelCase", INTERNED_CAMEL_CASE),
+    ("UpperCamelCase", INTERNED_UPPER_CAMEL_CASE),
+    ("snake_case", INTERNED_SNAKE_CASE),
+    ("SCREAMING_SNAKE_CASE", INTERNED_SCREAMING_SNAKE_CASE),
 ];
 
-pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_SERIALIZE_AS.id + 1) as usize;
+pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_SCREAMING_SNAKE_CASE.id + 1) as usize;
 
 #[derive(Debug)]
 struct InternedOffsetData {

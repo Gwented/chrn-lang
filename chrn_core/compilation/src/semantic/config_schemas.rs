@@ -1,9 +1,5 @@
 //TODO: Refactor?
-use chrn_utils::{
-    arena::Arena,
-    id_types::{InternedId, TypeId},
-    intern::UTF8Tag,
-};
+use chrn_utils::{arena::Arena, id_types::TypeId, intern::UTF8Tag};
 use lang::types::{
     boundaries::TypeBoundaryFlags,
     builtins::{
@@ -39,7 +35,7 @@ impl ConfigSchema {
         let mut i = 0;
         while i < self.opt_schema.len() {
             let opt = &self.opt_schema[i];
-            if opt.name_id.inner().id == target_name_id.inner().id {
+            if opt.kind.name_id().inner().id == target_name_id.inner().id {
                 return Some(opt);
             }
             i += 1;
@@ -55,21 +51,49 @@ impl ConfigSchema {
     }
 }
 
-/// Represents a configs options, that are preloaded by the compiler as schemas to follow
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OptionSchemaKind {
+    Cases,
+    SerializeAs,
+    DefaultVal,
+    Idents,
+}
+
+impl OptionSchemaKind {
+    pub const fn name_id(self) -> InternedIdUTF8 {
+        let id = match self {
+            OptionSchemaKind::Cases => intern::INTERNED_CASES,
+            OptionSchemaKind::SerializeAs => intern::INTERNED_SERIALIZE_AS,
+            OptionSchemaKind::DefaultVal => intern::INTERNED_DEFAULT_VAL,
+            OptionSchemaKind::Idents => intern::INTERNED_IDENTS,
+        };
+        InternedIdUTF8::new(id)
+    }
+}
+
+/// Compile-time schema for options
 #[derive(Debug)]
 pub struct OptionSchema {
-    pub name_id: InternedIdUTF8,
+    /// Idnetifier of `self`
+    pub kind: OptionSchemaKind,
+    /// Constraints that must be met to use this option
+    /// `None` means that there are no expected constraints,
     pub constraints: Option<&'static OptionSchemaConstraint>,
+    /// Specified values that are allowed
+    /// `None` means that there is no value restriction.
+    pub allowed_vals: Option<AllowedOptionValue>,
 }
 
 impl OptionSchema {
     pub const fn new(
-        name_id: InternedIdUTF8,
+        kind: OptionSchemaKind,
         constraints: Option<&'static OptionSchemaConstraint>,
+        allowed_vals: Option<AllowedOptionValue>,
     ) -> OptionSchema {
         OptionSchema {
-            name_id,
+            kind,
             constraints,
+            allowed_vals,
         }
     }
 }
@@ -92,14 +116,17 @@ impl Display for ConfigSchemaKind {
     }
 }
 
+//Ask me things
+static STRUCT_OPT_SCHEMA: [OptionSchema; 2] = [OPT_CASES, OPT_IDENTS];
+static ENUM_OPT_SCHEMA: [OptionSchema; 2] = [OPT_CASES, OPT_IDENTS];
+static MEMBER_OPT_SCHEMA: [OptionSchema; 4] =
+    [OPT_CASES, OPT_IDENTS, OPT_DEFAULT_VAL, OPT_SERIALIZE_AS];
+
 /// All known preset schemas and the options associated with them
 pub static PRESET_CONFIG_SCHEMAS: [ConfigSchema; 3] = [
-    ConfigSchema::new(ConfigSchemaKind::Struct, &[OPT_CASES, OPT_IDENTS]),
-    ConfigSchema::new(ConfigSchemaKind::Enum, &[OPT_CASES, OPT_IDENTS]),
-    ConfigSchema::new(
-        ConfigSchemaKind::Member,
-        &[OPT_CASES, OPT_IDENTS, OPT_DEFAULT_VAL, OPT_SERIALIZE_AS],
-    ),
+    ConfigSchema::new(ConfigSchemaKind::Struct, &STRUCT_OPT_SCHEMA),
+    ConfigSchema::new(ConfigSchemaKind::Enum, &ENUM_OPT_SCHEMA),
+    ConfigSchema::new(ConfigSchemaKind::Member, &MEMBER_OPT_SCHEMA),
 ];
 
 /// Types of option restrictions
@@ -113,36 +140,109 @@ const fn new_list(opt: &'static OptionSchemaType) -> OptionSchemaType {
     OptionSchemaType::List(opt)
 }
 
-static SERIALIZE_AS_VALS: [Value; 1] = [Value::InternedStr(intern::INTERNED_OCTAL.into_tagged::<UTF8Tag>())];
+// Maybe specify in name thsi is for compeitmeoeamo nes
+#[derive(Debug)]
+pub struct AllowedOptionValue {
+    /// Depth the value this allowed value is being compared to should be.
+    /// Example: If we are given List<i32>, we may want to ask for it to increment it's depth to
+    /// just i32 so we can compare on a scalar level.
+    pub depth: u32,
+    pub proc: AllowedOptionValueProc,
+}
+
+impl AllowedOptionValue {
+    pub const fn new(depth: u32, proc: AllowedOptionValueProc) -> Self {
+        Self { depth, proc }
+    }
+
+    pub const fn new_one_depth(proc: AllowedOptionValueProc) -> Self {
+        Self { depth: 1, proc }
+    }
+
+    pub const fn new_zero_depth(proc: AllowedOptionValueProc) -> Self {
+        Self { depth: 0, proc }
+    }
+}
+
+// Option value procedure? Really?
+// YES REALLY
+/// Procedure for a restricted value/values
+#[derive(Debug)]
+pub enum AllowedOptionValueProc {
+    // -- Would require composite --
+    // And { and: &'static [Value] },
+    Or { or_vals: &'static [Value] },
+    OrContainsAny { or_vals: &'static [Value] },
+    // -- Would require composite --
+    Exact(Value),
+}
+
+// This works with allowed vals because it's using scalars
+static SERIALIZE_AS_VALS: [Value; 5] = [
+    //TODO: Will probably rename these to being in full
+    //Will probably need to make a struct where it holds this value, but it also has an `Option`
+    //constraint itself which is likely to be `TypeBoundaryFlags`.
+    Value::InternedStr(intern::INTERNED_OCTAL.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_HEX.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_SCIENT.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_BIN.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_UNICODE.into_tagged::<UTF8Tag>()),
+];
 
 //TODO: Need a more sophisticated type checking system here since we need something like #bin to be
 //an integer AND the actual given input to be integer.
 //TODO: Should check if it's something like bin, scient, etc.
 const OPT_SERIALIZE_AS: OptionSchema = OptionSchema::new(
-    intern::INTERNED_SERIALIZE_AS.into_tagged::<UTF8Tag>(),
+    OptionSchemaKind::SerializeAs,
     // str
     Some(&OptionSchemaConstraint::Type(OptionSchemaType::Str)),
+    Some(AllowedOptionValue::new_zero_depth(
+        AllowedOptionValueProc::Or {
+            or_vals: &SERIALIZE_AS_VALS,
+        },
+    )),
 );
 
 const OPT_DEFAULT_VAL: OptionSchema = OptionSchema::new(
-    intern::INTERNED_DEFAULT_VAL.into_tagged::<UTF8Tag>(),
+    OptionSchemaKind::DefaultVal,
     Some(&OptionSchemaConstraint::SameTypeAsConfig),
+    None,
 );
 
 const OPT_IDENTS: OptionSchema = OptionSchema::new(
-    intern::INTERNED_IDENTS.into_tagged::<UTF8Tag>(),
+    OptionSchemaKind::Idents,
     // List<str>
     Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,
     ))),
+    None,
 );
 
+// FIXME: This doesn't work with allowed vals because it's causing a val cmp that is more so does
+// List == Integer rather than does the thing being looked at Contain an integer regardless of if
+// it's a scalar or not.
+// We need to know whether to go inside
+static CASES_VALS: [Value; 4] = [
+    Value::InternedStr(intern::INTERNED_CAMEL_CASE.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+    Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+];
+
 const OPT_CASES: OptionSchema = OptionSchema::new(
-    intern::INTERNED_CASES.into_tagged::<UTF8Tag>(),
+    OptionSchemaKind::Cases,
     // List<str>
     Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,
     ))),
+    // Since `reduce` for `Value` produces `C<T>` regardless of if depth = 0 OR 1 it doesn't really
+    // matter if this is one or two. The contains check is encoded into the enum itself so there is
+    // no actual discernment.
+    Some(AllowedOptionValue::new_zero_depth(
+        AllowedOptionValueProc::OrContainsAny {
+            or_vals: &CASES_VALS,
+        },
+    )),
 );
 
 //TODO: Split modules
@@ -198,6 +298,7 @@ impl OptionSchemaInputShape {
     }
 }
 
+/// Compile-time recursive type representation for config schemas
 #[derive(Debug)]
 pub enum OptionSchemaType {
     Integer(IntegerMetadata),

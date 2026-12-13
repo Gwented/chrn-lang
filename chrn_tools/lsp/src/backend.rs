@@ -1399,9 +1399,8 @@ fn override_root_completion_items(
         .into_iter()
         .filter_map(|name_id| {
             let name = state.interner.extract_utf8_str(name_id);
-            (prefix.is_empty() || name.starts_with(prefix)).then(|| {
-                completion_item(name.to_string(), CompletionItemKind::MODULE, false)
-            })
+            (prefix.is_empty() || name.starts_with(prefix))
+                .then(|| completion_item(name.to_string(), CompletionItemKind::MODULE, false))
         })
         .collect()
 }
@@ -1466,10 +1465,10 @@ pub(crate) fn config_completion_items(
     }
 
     for option in get_cfg_schema(schema_kind).opt_schema {
-        if configured_options.contains(&option.name_id) {
+        if configured_options.contains(&option.kind.name_id()) {
             continue;
         }
-        let name = state.interner.extract_utf8_str(option.name_id);
+        let name = state.interner.extract_utf8_str(option.kind.name_id());
         if prefix.is_empty() || name.starts_with(prefix) {
             items.push(CompletionItem {
                 label: format!("{name} ="),
@@ -2485,9 +2484,7 @@ impl LanguageServer for Backend {
                 .next()
                 .is_none_or(|rest| rest.trim().is_empty());
         for (label, kind) in SUGGESTIONS {
-            if (prefix.is_empty() || label.starts_with(prefix))
-                && seen.insert(label.to_string())
-            {
+            if (prefix.is_empty() || label.starts_with(prefix)) && seen.insert(label.to_string()) {
                 let mut item = completion_item(label.to_string(), *kind, module_suffix);
                 if declaration_snippet {
                     let snippet = match *label {
