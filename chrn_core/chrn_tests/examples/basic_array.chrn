@@ -30,7 +30,6 @@ print(x: i32, x: char)
 
 // Need this
 // let x = f128::MAX
-// Error handling is worse because ":="
 // let x: List<ArbitraryInteger> = [[24]]
 
 // Should have a note to put keywords that can only be used in a particular section to be put in
@@ -96,7 +95,8 @@ for front capacity {
     // Emit help pleaseee
     //serialized_as = 2
     // serialize_as = "k"
-    cases = ["snake_case", "camelCase", ]
+    serialize_as = "bin"
+    cases = ["snake_case", "camelCase"]
     // default_val = 2.3
     // This reports unknown which may be bad since redundant reporting
     // Also arrays should not be invalid by default just from being empty. Should only err if

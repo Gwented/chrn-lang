@@ -1,12 +1,11 @@
 use chrn_utils::{
     arena::Arena,
-    id_types::{InternedIdUTF8, TypeId, ValueId, ValueInfoId},
+    id_types::{InternedIdUTF8, TypeId, ValueId},
     intern::Intern,
 };
 use lang::types::boundaries::TypeBoundaryFlags;
 
 use crate::{
-    constraints,
     resolvers::typechecker,
     script_compiler::ScriptCompiler,
     semantic::{
@@ -15,7 +14,6 @@ use crate::{
             OptionSchemaInputShape, OptionSchemaType,
         },
         hir::hir_concepts::{Type, TypeInfo},
-        type_metadata::{self},
         values::{Value, ValueInfo, ValueReduceToOptions, ValueReduceToOutput},
     },
     walk_type_id_deferred,
@@ -49,7 +47,7 @@ pub enum SchemaResult {
     /// since `state` cannot support boundaries.
     CannotSupportBoundaries,
     /// Expected each value to be the same type as the config
-    SameTypeAsUserMismatch,
+    SameTypeAsConfigMismatch,
     /// Identifier given doesn't exist for the particular schema
     UnknownOptionName,
     //TODO: Remove when ready
@@ -109,7 +107,7 @@ pub fn validate_opt(
     };
 
     // WARN: When arrays can be typed with no values inside without always being an error this
-    // will be valid or at least sometimes valid
+    // will be valid
     // if opt_val_info.is_empty() {
     //     return SchemaResult::Valid;
     // }
@@ -149,7 +147,7 @@ pub fn validate_opt(
             // [2]
             OptionSchemaConstraint::SameTypeAsConfig => {
                 if !typechecker::check_val_aligns_with_ty(compiler, cfg_type_id, opt_val_id) {
-                    return SchemaResult::SameTypeAsUserMismatch;
+                    return SchemaResult::SameTypeAsConfigMismatch;
                 }
             }
             OptionSchemaConstraint::Type(opt_ty) => {
@@ -163,18 +161,13 @@ pub fn validate_opt(
             }
         }
     }
-    //TODO:
-    //- Exact value match
-    //- Concept of `or`
-    //- Depth to ensure value comparison is aligned
 
-    // Composite or scalar has to be correct in alignment to get here
     if let Some(allowed_val_base) = &schema_opt.allowed_vals {
-        let mut reduced_opt_val = &compiler.vals[opt_val_id];
+        let opt_val = &compiler.vals[opt_val_id];
 
         // Since the constraints check is done before this allowed check there is no way this will
         // fail since it's already the required type.
-        let reduced_output = reduced_opt_val.reduce(
+        let reduced_output = opt_val.reduce(
             compiler,
             ValueReduceToOptions::Depth(allowed_val_base.depth),
             0,
@@ -192,17 +185,30 @@ pub fn validate_opt(
                             | Value::InternedStr(_)
                             | Value::RuntimeStr(_) => {
                                 let mut is_valid = false;
-                                for allowed_val in or_vals.iter() {
+                                for restricted_val in or_vals.iter() {
                                     // Should return allowed value candidates, print at least 5, ...
                                     // Or maybe check similar first
                                     is_valid = typechecker::is_same_val(
                                         compiler,
                                         interner,
-                                        allowed_val,
+                                        &restricted_val.val,
                                         reduced_val,
                                     );
 
                                     if is_valid {
+                                        if let Some(restricted_val_boundaries) =
+                                            restricted_val.boundaries
+                                        {
+                                            let Some(cfg_boundaries) =
+                                                Type::boundaries(compiler, cfg_type_id)
+                                            else {
+                                                todo!("Errno")
+                                            };
+                                            if !restricted_val_boundaries.overlaps(cfg_boundaries) {
+                                                todo!("Error")
+                                            }
+                                        }
+
                                         break;
                                     }
                                 }
@@ -212,11 +218,11 @@ pub fn validate_opt(
                                 }
                             }
                             Value::Func(symbol_id) => todo!(),
+                            // The contains match arms are the only ones that should be feasibly
+                            // able to accept a list as composite as of right now.
                             Value::Tuple(value_info_ids) | Value::List(value_info_ids) => {
-                                //
-                                unreachable!("Compile-time failure?")
+                                unreachable!()
                             }
-                            // WHO ARE YOU
                             Value::Unknown => todo!(),
                         }
                     }
@@ -244,18 +250,28 @@ pub fn validate_opt(
                                     current_val_info.const_val_id.expect("Should be const");
                                 let current_val = &compiler.vals[const_val_id];
 
-                                //TODO: Use `OptionSchemaKind` to encode things like a match
-                                //statement or some optimization or or oro ro OR
-                                for allowed_val in or_vals.iter() {
+                                for restricted_val in or_vals.iter() {
                                     is_valid = typechecker::is_same_val(
                                         compiler,
                                         interner,
-                                        allowed_val,
+                                        &restricted_val.val,
                                         current_val,
                                     );
-
                                     if is_valid {
-                                        break;
+                                        if let Some(restricted_val_boundaries) =
+                                            restricted_val.boundaries
+                                        {
+                                            let Some(cfg_boundaries) =
+                                                Type::boundaries(compiler, cfg_type_id)
+                                            else {
+                                                todo!("Errno")
+                                            };
+                                            if !restricted_val_boundaries.overlaps(cfg_boundaries) {
+                                                todo!("Error")
+                                            }
+                                        } else {
+                                            break;
+                                        }
                                     }
                                 }
                                 if !is_valid {
@@ -267,9 +283,9 @@ pub fn validate_opt(
                                 todo!("Not valid")
                             }
                         }
-                        // unreachables :(
-                        Value::Func(symbol_id) => todo!(),
                         Value::Tuple(value_info_ids) => todo!(),
+                        // OrContains is only given composites
+                        Value::Func(symbol_id) => todo!(),
                         Value::Unknown => todo!(),
                         Value::ArbitraryInt(_)
                         | Value::ArbitraryFloat(_)
@@ -278,7 +294,7 @@ pub fn validate_opt(
                         | Value::InternedStr(_)
                         | Value::RuntimeStr(_) => todo!(),
                     },
-                    // Unreachables for now. No case can hit these.
+                    // Not used yet or supported by `Value::reduce`
                     ValueReduceToOutput::Lists(values) => todo!(),
                     ValueReduceToOutput::Tuples(values) => todo!(),
                 }

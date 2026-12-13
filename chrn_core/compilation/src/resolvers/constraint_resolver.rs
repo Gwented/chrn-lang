@@ -488,7 +488,7 @@ impl<'a> ConstraintResolver<'a> {
                             "Required by this option".to_string().into(),
                         )
                     }
-                    SchemaResult::SameTypeAsUserMismatch => {
+                    SchemaResult::SameTypeAsConfigMismatch => {
                         let cfg_ty_repre = Type::canonical_repre_with_opts(
                             self.compiler,
                             self.interner,

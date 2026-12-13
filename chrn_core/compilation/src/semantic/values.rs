@@ -39,6 +39,7 @@ pub enum Value {
     ArbitraryFloat(ArbitraryFloatKind),
     Bool(bool),
     Char(char),
+    // Are you supposed to be on the team?
     Func(SymbolId),
     Tuple(Vec<ValueInfoId>),
     List(Vec<ValueInfoId>),
@@ -135,39 +136,6 @@ impl Value {
         }
     }
 
-    // Want to return a reference to the most granular orientation of a value
-    // pub fn reduce_to(
-    //     compiler: &ScriptCompiler,
-    //     mut current_val_id: ValueId,
-    //     opt: ValueReduceToOptions,
-    // ) -> (ValueId, ValueReduceToOutput) {
-    //     let mut depth: u32 = 0;
-    //
-    //     loop {
-    //         match &compiler.vals[current_val_id] {
-    //             Value::ArbitraryInt(_)
-    //             | Value::ArbitraryFloat(_)
-    //             | Value::Bool(_)
-    //             | Value::Char(_)
-    //             | Value::InternedStr(_)
-    //             | Value::Unknown
-    //             | Value::RuntimeStr(_) => return current_val_id,
-    //             Value::Func(symbol_id) => todo!("Please dont use functions yet :("),
-    //             Value::Tuple(value_info_ids) => todo!(),
-    //             Value::List(value_info_ids) => todo!(),
-    //         }
-    //
-    //         if let ValueReduceToOptions::Depth(required_depth) = opt {
-    //             if depth == required_depth {
-    //                 break;
-    //             }
-    //         }
-    //     }
-    //
-    //     (current_val_id, ValueReduceToOutput::FullyReduced)
-    // }
-
-    // TODO:
     // A property where a type such as List<List<List<i32>>> can be lowered to it's identity,
     // List<List<i32>> and List<i32>.
     // Let C = Composite.
@@ -181,7 +149,7 @@ impl Value {
     //
     // May consider returning a tuple where (Self, bool) has a bool representing if the depth was
     // fully met
-    /// Returns a reduced `Self` depending on the given options.
+    /// Reduces `Self`
     pub fn reduce(
         &self,
         compiler: &ScriptCompiler,
@@ -191,8 +159,6 @@ impl Value {
         if opt.has_zero_depth() {
             return ValueReduceToOutput::Val(self);
         }
-
-        let mut depth = 0;
 
         match self {
             Value::ArbitraryInt(_)

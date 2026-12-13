@@ -27,9 +27,8 @@ impl ConfigSchema {
     pub const fn new(kind: ConfigSchemaKind, opt_schema: &'static [OptionSchema]) -> ConfigSchema {
         ConfigSchema { kind, opt_schema }
     }
-    //TODO: Change to O(1) with interned id -> idx mapppppppppppppppppppppppppppppping
-    //Huh
 
+    //TODO: Use match if it grows further.
     /// Attempts to find option from the given identifier and returns it's `OptionSchema`
     pub const fn get_opt(&self, target_name_id: InternedIdUTF8) -> Option<&OptionSchema> {
         let mut i = 0;
@@ -144,8 +143,8 @@ const fn new_list(opt: &'static OptionSchemaType) -> OptionSchemaType {
 #[derive(Debug)]
 pub struct AllowedOptionValue {
     /// Depth the value this allowed value is being compared to should be.
-    /// Example: If we are given List<i32>, we may want to ask for it to increment it's depth to
-    /// just i32 so we can compare on a scalar level.
+    /// Example: If we are given List<List<i32>>, we may want to ask for it to increment it's
+    /// depth to just List<i32> so we can compare on a deeper level.
     pub depth: u32,
     pub proc: AllowedOptionValueProc,
 }
@@ -169,24 +168,55 @@ impl AllowedOptionValue {
 /// Procedure for a restricted value/values
 #[derive(Debug)]
 pub enum AllowedOptionValueProc {
-    // -- Would require composite --
     // And { and: &'static [Value] },
-    Or { or_vals: &'static [Value] },
-    OrContainsAny { or_vals: &'static [Value] },
-    // -- Would require composite --
+    /// OR comparison
+    Or {
+        or_vals: &'static [OptionSchemaRestrictedValue],
+    },
+    /// Expects to be compared to the inside of a composite
+    OrContainsAny {
+        or_vals: &'static [OptionSchemaRestrictedValue],
+    },
     Exact(Value),
 }
 
+#[derive(Debug)]
+pub struct OptionSchemaRestrictedValue {
+    pub val: Value,
+    pub boundaries: Option<TypeBoundaryFlags>,
+}
+
+impl OptionSchemaRestrictedValue {
+    pub const fn new(val: Value, boundaries: Option<TypeBoundaryFlags>) -> Self {
+        Self { val, boundaries }
+    }
+}
+
 // This works with allowed vals because it's using scalars
-static SERIALIZE_AS_VALS: [Value; 5] = [
+static SERIALIZE_AS_VALS: [OptionSchemaRestrictedValue; 5] = [
     //TODO: Will probably rename these to being in full
     //Will probably need to make a struct where it holds this value, but it also has an `Option`
     //constraint itself which is likely to be `TypeBoundaryFlags`.
-    Value::InternedStr(intern::INTERNED_OCTAL.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_HEX.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_SCIENT.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_BIN.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_UNICODE.into_tagged::<UTF8Tag>()),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_OCTAL.into_tagged::<UTF8Tag>()),
+        Some(TypeBoundaryFlags::INTEGER),
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_HEX.into_tagged::<UTF8Tag>()),
+        Some(TypeBoundaryFlags::INTEGER),
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_BIN.into_tagged::<UTF8Tag>()),
+        Some(TypeBoundaryFlags::INTEGER),
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_SCIENT.into_tagged::<UTF8Tag>()),
+        Some(TypeBoundaryFlags::FLOAT),
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_UNICODE.into_tagged::<UTF8Tag>()),
+        Some(TypeBoundaryFlags::CHARACTER_MAPPABLE),
+    ),
 ];
 
 //TODO: Need a more sophisticated type checking system here since we need something like #bin to be
@@ -218,15 +248,23 @@ const OPT_IDENTS: OptionSchema = OptionSchema::new(
     None,
 );
 
-// FIXME: This doesn't work with allowed vals because it's causing a val cmp that is more so does
-// List == Integer rather than does the thing being looked at Contain an integer regardless of if
-// it's a scalar or not.
-// We need to know whether to go inside
-static CASES_VALS: [Value; 4] = [
-    Value::InternedStr(intern::INTERNED_CAMEL_CASE.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_SNAKE_CASE.into_tagged::<UTF8Tag>()),
-    Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+static CASES_VALS: [OptionSchemaRestrictedValue; 4] = [
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_CAMEL_CASE.into_tagged::<UTF8Tag>()),
+        None,
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE.into_tagged::<UTF8Tag>()),
+        None,
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+        None,
+    ),
+    OptionSchemaRestrictedValue::new(
+        Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+        None,
+    ),
 ];
 
 const OPT_CASES: OptionSchema = OptionSchema::new(
@@ -235,9 +273,6 @@ const OPT_CASES: OptionSchema = OptionSchema::new(
     Some(&OptionSchemaConstraint::Type(new_list(
         &OptionSchemaType::Str,
     ))),
-    // Since `reduce` for `Value` produces `C<T>` regardless of if depth = 0 OR 1 it doesn't really
-    // matter if this is one or two. The contains check is encoded into the enum itself so there is
-    // no actual discernment.
     Some(AllowedOptionValue::new_zero_depth(
         AllowedOptionValueProc::OrContainsAny {
             or_vals: &CASES_VALS,
