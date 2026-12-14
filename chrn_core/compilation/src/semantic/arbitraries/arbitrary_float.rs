@@ -9,6 +9,8 @@ use dashu_int::{IBig, ops::BitTest};
 
 use crate::script_compiler::compiler_consts;
 
+const FINITE_FLOAT_CONVERSION_EXPECTED: &str = "finite float converts to DBig";
+
 /// Representable `chrn` floating points.
 #[derive(Debug, Clone)]
 pub enum ArbitraryFloatKind {
@@ -310,8 +312,8 @@ impl ArbitraryFloatKind {
                     return Self::op_with_non_finite(a, b, f64_op, is_rem);
                 }
                 let zero_sign = f64_op(a.ieee_proxy(), b.ieee_proxy()).is_sign_negative();
-                let a_big = lhs.into_bigfloat().expect("finite float converts to DBig");
-                let b_big = rhs.into_bigfloat().expect("finite float converts to DBig");
+                let a_big = lhs.into_bigfloat().expect(FINITE_FLOAT_CONVERSION_EXPECTED);
+                let b_big = rhs.into_bigfloat().expect(FINITE_FLOAT_CONVERSION_EXPECTED);
                 let result = dbig_op(a_big, b_big);
                 if !result.repr().is_infinite() && result.repr().significand().is_zero() {
                     Self::F64(if zero_sign { -0.0 } else { 0.0 })

@@ -472,36 +472,32 @@ impl BuiltinIdRepositoryBuilder {
     }
 
     pub fn build(self) -> BuiltinIdRepository {
+        const BUILTIN_ID_EXPECTED: &str = "BuiltinIdRepository requires every builtin ID";
+
         BuiltinIdRepository {
-            i8: self.i8.expect("i8 must be set in BuiltinIdRepository"),
-            u8: self.u8.expect("u8 must be set in BuiltinIdRepository"),
-            i16: self.i16.expect("i16 must be set in BuiltinIdRepository"),
-            u16: self.u16.expect("u16 must be set in BuiltinIdRepository"),
-            f16: self.f16.expect("f16 must be set in BuiltinIdRepository"),
-            i32: self.i32.expect("i32 must be set in BuiltinIdRepository"),
-            u32: self.u32.expect("u32 must be set in BuiltinIdRepository"),
-            f32: self.f32.expect("f32 must be set in BuiltinIdRepository"),
-            i64: self.i64.expect("i64 must be set in BuiltinIdRepository"),
-            u64: self.u64.expect("u64 must be set in BuiltinIdRepository"),
-            f64: self.f64.expect("f64 must be set in BuiltinIdRepository"),
-            i128: self.i128.expect("i128 must be set in BuiltinIdRepository"),
-            u128: self.u128.expect("u128 must be set in BuiltinIdRepository"),
-            f128: self.f128.expect("f128 must be set in BuiltinIdRepository"),
-            iptr: self.iptr.expect("iptr must be set in BuiltinIdRepository"),
-            uptr: self.uptr.expect("uptr must be set in BuiltinIdRepository"),
-            str: self.str.expect("str must be set in BuiltinIdRepository"),
-            char: self.char.expect("char must be set in BuiltinIdRepository"),
-            nil: self.nil.expect("nil must be set in BuiltinIdRepository"),
-            bool: self.bool.expect("bool must be set in BuiltinIdRepository"),
-            bigint: self
-                .bigint
-                .expect("bigint must be set in BuiltinIdRepository"),
-            bigfloat: self
-                .bigfloat
-                .expect("bigfloat must be set in BuiltinIdRepository"),
-            runtime: self
-                .runtime
-                .expect("runtime must be set in BuiltinIdRepository"),
+            i8: self.i8.expect(BUILTIN_ID_EXPECTED),
+            u8: self.u8.expect(BUILTIN_ID_EXPECTED),
+            i16: self.i16.expect(BUILTIN_ID_EXPECTED),
+            u16: self.u16.expect(BUILTIN_ID_EXPECTED),
+            f16: self.f16.expect(BUILTIN_ID_EXPECTED),
+            i32: self.i32.expect(BUILTIN_ID_EXPECTED),
+            u32: self.u32.expect(BUILTIN_ID_EXPECTED),
+            f32: self.f32.expect(BUILTIN_ID_EXPECTED),
+            i64: self.i64.expect(BUILTIN_ID_EXPECTED),
+            u64: self.u64.expect(BUILTIN_ID_EXPECTED),
+            f64: self.f64.expect(BUILTIN_ID_EXPECTED),
+            i128: self.i128.expect(BUILTIN_ID_EXPECTED),
+            u128: self.u128.expect(BUILTIN_ID_EXPECTED),
+            f128: self.f128.expect(BUILTIN_ID_EXPECTED),
+            iptr: self.iptr.expect(BUILTIN_ID_EXPECTED),
+            uptr: self.uptr.expect(BUILTIN_ID_EXPECTED),
+            str: self.str.expect(BUILTIN_ID_EXPECTED),
+            char: self.char.expect(BUILTIN_ID_EXPECTED),
+            nil: self.nil.expect(BUILTIN_ID_EXPECTED),
+            bool: self.bool.expect(BUILTIN_ID_EXPECTED),
+            bigint: self.bigint.expect(BUILTIN_ID_EXPECTED),
+            bigfloat: self.bigfloat.expect(BUILTIN_ID_EXPECTED),
+            runtime: self.runtime.expect(BUILTIN_ID_EXPECTED),
         }
     }
 }

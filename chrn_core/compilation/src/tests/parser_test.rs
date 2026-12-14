@@ -8,6 +8,10 @@ use crate::parser::ast::ast_exprs::{AstExpr, PathSegment, TypeExpr};
 use crate::parser::ast::ast_stmts::AstStmt;
 use chrn_utils::id_types::AstId;
 
+const FRONT_SECTION_EXPECTED: &str = "expected a front section";
+const NEST_SECTION_EXPECTED: &str = "expected a nest section";
+const COMPLEX_SECTION_EXPECTED: &str = "expected a complex section";
+
 // =============================================================================
 // Helpers
 // =============================================================================
@@ -381,7 +385,7 @@ fn parse_front_section_single_typedef() {
 
     let sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected a front section");
+        .expect(FRONT_SECTION_EXPECTED);
     assert_eq!(sect.nodes.len(), 1);
 
     let typedef = ast.get_typedef(sect.nodes[0]);
@@ -406,7 +410,7 @@ fn parse_front_section_multiple_typedefs() {
 
     let sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected a front section");
+        .expect(FRONT_SECTION_EXPECTED);
     assert_eq!(sect.nodes.len(), 2);
 
     let td0 = ast.get_typedef(sect.nodes[0]);
@@ -460,7 +464,7 @@ fn parse_front_typedef_with_trailing_comma() {
 
     let sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected a front section");
+        .expect(FRONT_SECTION_EXPECTED);
     assert_eq!(sect.nodes.len(), 1);
     let td = ast.get_typedef(sect.nodes[0]);
     assert_eq!(interner.extract_utf8_str(td.name_id), "x");
@@ -493,7 +497,7 @@ fn parse_nest_struct_empty() {
 
     let sect = ast.sections[SectionKind::Nest as usize]
         .as_ref()
-        .expect("expected a nest section");
+        .expect(NEST_SECTION_EXPECTED);
     assert_eq!(sect.nodes.len(), 1);
 
     let st = ast.get_struct(sect.nodes[0]);
@@ -620,7 +624,7 @@ fn parse_complex_config_root() {
 
     let sect = ast.sections[SectionKind::Complex as usize]
         .as_ref()
-        .expect("expected a complex section");
+        .expect(COMPLEX_SECTION_EXPECTED);
     assert_eq!(sect.nodes.len(), 1);
 
     let cfg = ast.get_cfg_root(sect.nodes[0]);
@@ -1554,19 +1558,19 @@ fn parse_full_script_with_all_sections() {
     // Front section
     let front_sect = ast.sections[SectionKind::Front as usize]
         .as_ref()
-        .expect("expected front section");
+        .expect(FRONT_SECTION_EXPECTED);
     assert_eq!(front_sect.nodes.len(), 2); // name, age
 
     // Nest section
     let nest_sect = ast.sections[SectionKind::Nest as usize]
         .as_ref()
-        .expect("expected nest section");
+        .expect(NEST_SECTION_EXPECTED);
     assert_eq!(nest_sect.nodes.len(), 2); // Person, Role
 
     // Complex section
     let complex_sect = ast.sections[SectionKind::Complex as usize]
         .as_ref()
-        .expect("expected complex section");
+        .expect(COMPLEX_SECTION_EXPECTED);
     assert_eq!(complex_sect.nodes.len(), 1); // App
 
     // Verify the let variable

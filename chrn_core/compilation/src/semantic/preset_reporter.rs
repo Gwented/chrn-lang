@@ -18,7 +18,7 @@ use crate::semantic::preset_reporter::engine_concepts::{
     AvailableKind, EngineOption, EngineOptionBase, ListAvailable,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    DirectiveError, LookupError, MathError, PresetErr,
+    DirectiveError, LookupError, MathError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::{StaticAccessResult, TypeExprResult};
 use crate::semantic::values::ValueKind;
@@ -35,6 +35,8 @@ use lang::chrn_classifier::ChrnClassifiable;
 use macrosc::s_suffix;
 
 use super::hir::hir_directives::directive_preprocess_args::DirectiveIntegerArgConstraintErrorKind;
+
+pub(crate) const RESOLUTION_ERROR_EXPECTED: &str = "Failed resolution should yield a preset error";
 
 // These take ownership because `PresetErr::General` will clone otherwise, which isn't expensive.
 // Ok maybe this should just be a reference.
@@ -232,12 +234,16 @@ pub(crate) fn create_diag_builder_preset(
         }
         PresetErr::NumericLimitExceeded { spans, max_bits } => {
             let core_msg = format!("Numeric value exceeds the configured {max_bits}-bit limit");
-            let mut builder =
+            let builder =
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id);
-            for span in spans {
-                builder = builder.add_annotation(span, AnnotationKind::Primary, None);
+            match spans {
+                NumericLimitSpans::Unary(span) => {
+                    builder.add_annotation(span, AnnotationKind::Primary, None)
+                }
+                NumericLimitSpans::Binary { lhs_span, rhs_span } => builder
+                    .add_annotation(lhs_span, AnnotationKind::Primary, None)
+                    .add_annotation(rhs_span, AnnotationKind::Primary, None),
             }
-            builder
         }
         PresetErr::General(src_diag) => src_diag,
         PresetErr::Lookup(lookup_err) => match lookup_err {

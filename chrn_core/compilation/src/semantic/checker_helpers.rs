@@ -7,6 +7,8 @@ use chrn_utils::{id_types::InternedIdUTF8, utils::containers::SpannedContainer};
 
 //TODO: Should be in utils actually. Maybe
 
+const DUPLICATE_ORIGINAL_EXPECTED: &str = "Duplicate should have an original entry";
+
 // ????
 /// Hashes and tracks types
 #[derive(Debug)]
@@ -35,7 +37,7 @@ impl<T: Clone + Hash + Eq> DuplicateTracker<T> {
     /// If the given element already exists, it is stored inside `found_dups`. Returns `false`.
     pub(crate) fn insert_or_store(&mut self, given: T) -> bool {
         if self.contains(&given) {
-            let original = self.seen.get(&given).expect("Just checked");
+            let original = self.seen.get(&given).expect(DUPLICATE_ORIGINAL_EXPECTED);
             let duplicate = DuplicateFound::new(original.clone(), given);
             self.found_dups.push(duplicate);
             return false;
@@ -56,7 +58,7 @@ impl<T: Clone + Hash + Eq> DuplicateTracker<T> {
                 return;
             }
 
-            let original = self.seen.get(&given).expect("Just checked");
+            let original = self.seen.get(&given).expect(DUPLICATE_ORIGINAL_EXPECTED);
             let duplicate = DuplicateFound::new(original.clone(), given);
             self.found_dups.push(duplicate);
             return;

@@ -20,7 +20,9 @@ use crate::{
         AbstractDirectiveParameterized, AbstractEnum, AbstractImpl, AbstractStruct,
         AbstractTypeDef, AbstractVar, Item,
     },
-    resolvers::{resolver_env::RegistrationEnv, resolver_state::CompilerStage},
+    resolvers::{
+        USER_SYMBOL_EXPECTED, resolver_env::RegistrationEnv, resolver_state::CompilerStage,
+    },
     script_compiler::ScriptCompiler,
     semantic::{
         compilation_unit::CompilationUnit,
@@ -586,11 +588,11 @@ impl NamespaceResolver<'_> {
     ) {
         //NOTE: Suspicious
         let orig_sym = &self.compiler.syms[orig_sym_id];
-        let orig_ast_id = orig_sym.ast_id.expect("Core should not be resolved");
+        let orig_ast_id = orig_sym.ast_id.expect(USER_SYMBOL_EXPECTED);
 
         let dup_ast_id = self.compiler.syms[dup_sym_id]
             .ast_id
-            .expect("Core should not be resolved");
+            .expect(USER_SYMBOL_EXPECTED);
 
         let dup_name = self.interner.extract_utf8_str(orig_sym.name_id);
         let scope_type = orig_sym.scope_origin;

@@ -691,7 +691,7 @@ fn format_type_declaration(
 /// Formats a compile-time constant [`Value`] as a display string.
 ///
 /// Used in variable hover to show `name: Type = <value>` when the value is
-/// statically known.  Returns `"Unknown"` for runtime / unresolved values.
+/// statically known.
 fn format_value(v: &Value, compiler: &ScriptCompiler, interner: &Intern) -> String {
     // Shared collections can represent exponentially many displayed elements.
     let mut remaining = 64;
@@ -721,10 +721,10 @@ fn format_value_inner(
                     parts.push("..".to_string());
                     break;
                 }
-                let val = compiler.val_infos[*val_info_id]
+                let const_val_id = compiler.val_infos[*val_info_id]
                     .const_val_id
-                    .map(|id| &compiler.vals[id])
-                    .unwrap_or(&Value::Nil);
+                    .expect("Value must only hold consts");
+                let val = &compiler.vals[const_val_id];
                 parts.push(format_value_inner(val, compiler, interner, remaining));
             }
             format!("({})", parts.join(", "))
@@ -741,10 +741,10 @@ fn format_value_inner(
                     parts.push("..".to_string());
                     break;
                 }
-                let val = compiler.val_infos[*val_info_id]
+                let const_val_id = compiler.val_infos[*val_info_id]
                     .const_val_id
-                    .map(|id| &compiler.vals[id])
-                    .unwrap_or(&Value::Nil);
+                    .expect("Value must only hold consts");
+                let val = &compiler.vals[const_val_id];
                 parts.push(format_value_inner(val, compiler, interner, remaining));
             }
             format!("\\[{}\\]", parts.join(", "))

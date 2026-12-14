@@ -74,6 +74,8 @@ use crate::{
     walk_type_id_deferred,
 };
 
+const SYMBOL_IN_ARENA_EXPECTED: &str = "Symbol ID should exist in the arena";
+
 // TODO: Rename me
 /// Script compiler that holds all essential data for incremental updates through resolution
 pub struct ScriptCompiler {
@@ -320,7 +322,11 @@ impl ScriptCompiler {
         &mut self,
         sym_id: TaggedId<SymbolId, StructTag>,
     ) -> &mut StructDef {
-        match self.syms.get_mut(sym_id.inner()).expect("misusage") {
+        match self
+            .syms
+            .get_mut(sym_id.inner())
+            .expect(SYMBOL_IN_ARENA_EXPECTED)
+        {
             sym_info => match &mut sym_info.kind {
                 SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
                     Type::Struct(struct_def) => struct_def,
@@ -344,7 +350,11 @@ impl ScriptCompiler {
     }
 
     pub(super) fn get_func_mut(&mut self, sym_id: TaggedId<SymbolId, FuncTag>) -> &mut FuncDef {
-        match self.syms.get_mut(sym_id.inner()).expect("misusage") {
+        match self
+            .syms
+            .get_mut(sym_id.inner())
+            .expect(SYMBOL_IN_ARENA_EXPECTED)
+        {
             sym_info => match &mut sym_info.kind {
                 SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
                     Type::Func(func_def) => func_def,
@@ -371,7 +381,11 @@ impl ScriptCompiler {
     }
 
     pub(super) fn get_enum_mut(&mut self, sym_id: TaggedId<SymbolId, EnumTag>) -> &mut EnumDef {
-        match self.syms.get_mut(sym_id.inner()).expect("misusage") {
+        match self
+            .syms
+            .get_mut(sym_id.inner())
+            .expect(SYMBOL_IN_ARENA_EXPECTED)
+        {
             sym_info => match &mut sym_info.kind {
                 SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
                     Type::Enum(enum_def) => enum_def,
@@ -395,7 +409,11 @@ impl ScriptCompiler {
     }
 
     pub(super) fn get_alias_mut(&mut self, sym_id: TaggedId<SymbolId, AliasTag>) -> &mut AliasDef {
-        match self.syms.get_mut(sym_id.inner()).expect("Misusage") {
+        match self
+            .syms
+            .get_mut(sym_id.inner())
+            .expect(SYMBOL_IN_ARENA_EXPECTED)
+        {
             sym_info => match &mut sym_info.kind {
                 SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
                     Type::Alias(alias_def) => alias_def,

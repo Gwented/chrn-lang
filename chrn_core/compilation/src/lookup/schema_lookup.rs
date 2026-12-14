@@ -14,7 +14,9 @@ use crate::{
             OptionSchemaInputShape, OptionSchemaRestrictedValue, OptionSchemaType,
         },
         hir::hir_concepts::{Type, TypeInfo},
-        values::{Value, ValueInfo, ValueReduceToOptions, ValueReduceToOutput},
+        values::{
+            CONST_VALUE_EXPECTED, Value, ValueInfo, ValueReduceToOptions, ValueReduceToOutput,
+        },
     },
     walk_type_id_deferred,
 };
@@ -273,7 +275,7 @@ pub fn validate_opt(
                                 let current_val_info = &compiler.val_infos[current_val_info_id];
                                 // opt_val_id means the value must be const
                                 let const_val_id =
-                                    current_val_info.const_val_id.expect("Should be const");
+                                    current_val_info.const_val_id.expect(CONST_VALUE_EXPECTED);
                                 let current_val = &compiler.vals[const_val_id];
 
                                 //TODO: intrinsic match instead

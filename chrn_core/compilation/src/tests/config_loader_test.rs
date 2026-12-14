@@ -4,6 +4,10 @@ use chrn_utils::id_types::SourceId;
 use super::helpers::*;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
 
+const PRIMARY_ANNOTATION_EXPECTED: &str = "diagnostic should have a primary annotation";
+const LAST_IN_BUDGET_BYTE_EXPECTED: &str =
+    "missing-end diagnostic must identify the last in-budget byte";
+
 #[test]
 fn cfg_at_def_no_separator_before_at_end_test() {
     let res = load_cfg("@def@end").expect_success();
@@ -139,7 +143,7 @@ fn cfg_unclosed_double_quote_errors_test() {
                 .annotations
                 .iter()
                 .find(|a| a.kind == AnnotationKind::Primary)
-                .expect("diagnostic should have a primary annotation");
+                .expect(PRIMARY_ANNOTATION_EXPECTED);
             assert_eq!(
                 primary.span.start, 6,
                 "span should point at the opening double-quote"
@@ -161,7 +165,7 @@ fn cfg_unclosed_single_quote_errors_test() {
                 .annotations
                 .iter()
                 .find(|a| a.kind == AnnotationKind::Primary)
-                .expect("diagnostic should have a primary annotation");
+                .expect(PRIMARY_ANNOTATION_EXPECTED);
             assert_eq!(
                 primary.span.start, 6,
                 "span should point at the opening single-quote"
@@ -183,7 +187,7 @@ fn cfg_escape_at_eof_in_string_errors_test() {
                 .annotations
                 .iter()
                 .find(|a| a.kind == AnnotationKind::Primary)
-                .expect("diagnostic should have a primary annotation");
+                .expect(PRIMARY_ANNOTATION_EXPECTED);
             assert_eq!(
                 primary.span.start, 0,
                 "span should point at the opening double-quote"
@@ -685,7 +689,7 @@ fn cfg_missing_at_end_at_region_limit_has_in_bounds_eof_span_test() {
                 .annotations
                 .iter()
                 .find(|annotation| annotation.kind == AnnotationKind::Primary)
-                .expect("missing-end diagnostic must identify the last in-budget byte");
+                .expect(LAST_IN_BUDGET_BYTE_EXPECTED);
             assert_eq!(
                 primary.span.start..primary.span.end,
                 (LIMIT - 1) as u32..LIMIT as u32,
@@ -811,7 +815,7 @@ fn cfg_unclosed_multi_comment_retains_final_byte_and_in_bounds_span_test() {
                 .annotations
                 .iter()
                 .find(|a| a.kind == AnnotationKind::Primary)
-                .expect("must have primary annotation");
+                .expect(PRIMARY_ANNOTATION_EXPECTED);
             assert_eq!(
                 primary.span.end as usize,
                 region.src_bytes.len(),
@@ -873,7 +877,7 @@ fn cfg_quote_beyond_embedding_limit_is_not_scanned_test() {
                 .annotations
                 .iter()
                 .find(|annotation| annotation.kind == AnnotationKind::Primary)
-                .expect("missing-end diagnostic must identify the last in-budget byte");
+                .expect(LAST_IN_BUDGET_BYTE_EXPECTED);
             assert_eq!(
                 primary.span.start..primary.span.end,
                 (LIMIT - 1) as u32..LIMIT as u32,

@@ -15,6 +15,8 @@ use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
 use chrn_utils::source_utils::source_span::SourceSpan;
 use lang::types::builtins::BuiltinType;
 
+const PRIMITIVE_SYMBOL_EXPECTED: &str = "primitive symbol should exist";
+
 fn config_with_numeric_limit(max_numeric_bits: u32) -> ChrnConfig {
     ChrnConfig::builder()
         .add_max_numeric_bits(max_numeric_bits)
@@ -279,7 +281,7 @@ fn type_resolver_simple_test() {
         .syms
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "primitive")
-        .expect("primitive symbol should exist");
+        .expect(PRIMITIVE_SYMBOL_EXPECTED);
     let primitive_type_id = match &primitive_sym.kind {
         SymbolKind::Type(type_id) => *type_id,
         other => panic!("primitive symbol should be Type, got {:?}", other),
@@ -336,7 +338,7 @@ fn type_resolver_simple_test() {
         .syms
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "primitive")
-        .expect("primitive symbol should exist");
+        .expect(PRIMITIVE_SYMBOL_EXPECTED);
     let primitive_type_id = match &primitive_sym.kind {
         SymbolKind::Type(type_id) => *type_id,
         other => panic!("primitive symbol should be Type, got {:?}", other),

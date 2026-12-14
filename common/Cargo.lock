@@ -18,6 +18,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "fmtc"
+version = "0.1.0"
+
+[[package]]
 name = "macrosc"
 version = "0.1.0"
 

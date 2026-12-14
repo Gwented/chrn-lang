@@ -15,6 +15,8 @@ use crate::{
     semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
 };
 
+pub(crate) const CONST_VALUE_EXPECTED: &str = "Should have a const value";
+
 // This is supposed to represent something like, let x = 4, where 4 may or may not have a constant
 // value, 4 is the expression, and it's type is whatever is inferred
 /// Metadata over `Value`
@@ -134,7 +136,7 @@ impl Value {
 
                 for (i, val_info_id) in val_info_ids.iter().enumerate() {
                     let val_info = &compiler.val_infos[*val_info_id];
-                    let const_val_id = val_info.const_val_id.expect("Value must only hold consts");
+                    let const_val_id = val_info.const_val_id.expect(CONST_VALUE_EXPECTED);
                     let val = &compiler.vals[const_val_id];
                     let val_str = val.to_string(compiler, interner);
                     s.push_str(&val_str);

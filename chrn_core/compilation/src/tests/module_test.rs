@@ -30,6 +30,15 @@ use chrn_utils::{
     },
 };
 
+const IDENT_EXPR_EXPECTED: &str =
+    "identifier expressions must remain available for later type checking";
+const EXTRACT_MAIN_EXPECTED: &str = "extract_main must succeed";
+const EXTRACT_ALL_MODULES_EXPECTED: &str = "extract_all_modules must succeed";
+const MAIN_MODULE_EXPECTED: &str = "main module must be present";
+const A_MODULE_EXPECTED: &str = "a must be present";
+const B_MODULE_EXPECTED: &str = "b must be present";
+const SUB_MODULE_EXPECTED: &str = "sub module must be present";
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -801,7 +810,7 @@ fn modfinder_underscore_identifiers_do_not_create_module_edges() {
     let (input, interner, src_manager) = sources.into_input(&main);
     let (module, graph, mut interner, diags) =
         extract_main(input, interner, src_manager, &mut ChrnConfig::default())
-            .expect("identifier expressions must remain available for later type checking");
+            .expect(IDENT_EXPR_EXPECTED);
 
     let mut cfg = ChrnConfig::default();
     let region = get_module_region(&graph.region_arena, &module);
@@ -940,7 +949,7 @@ fn modfinder_keyword_prefix_identifier_does_not_resolve_virtual_source() {
     let (input, interner, src_manager) = sources.into_input(&main);
     let (module, graph, mut interner, diags) =
         extract_main(input, interner, src_manager, &mut ChrnConfig::default())
-            .expect("identifier expressions must remain available for later type checking");
+            .expect(IDENT_EXPR_EXPECTED);
 
     let mut cfg = ChrnConfig::default();
     let region = get_module_region(&graph.region_arena, &module);
@@ -1278,7 +1287,7 @@ fn modfinder_string_comment_marker_preserves_following_import() {
     let (input, interner, src_manager) = sources.into_input(&main);
     let (module, graph, interner, diags) =
         extract_main(input, interner, src_manager, &mut ChrnConfig::default())
-            .expect("valid source must load");
+            .expect(EXTRACT_MAIN_EXPECTED);
 
     assert!(diags.diags.is_empty(), "unexpected diagnostics: {diags:?}");
     assert_eq!(module.imports.len(), 1, "string content must stay opaque");
@@ -1313,7 +1322,7 @@ fn modfinder_comments_between_statement_tokens() {
     let (input, interner, src_manager) = sources.into_input(&main);
     let (module, graph, interner, diags) =
         extract_main(input, interner, src_manager, &mut ChrnConfig::default())
-            .expect("valid source must load");
+            .expect(EXTRACT_MAIN_EXPECTED);
 
     assert!(diags.diags.is_empty(), "unexpected diagnostics: {diags:?}");
     let aliases: Vec<_> = module
@@ -1433,7 +1442,7 @@ fn modfinder_statement_immediately_after_block_comment() {
     let (input, interner, src_manager) = sources.into_input(&main);
     let (module, graph, interner, diags) =
         extract_main(input, interner, src_manager, &mut ChrnConfig::default())
-            .expect("valid source must load");
+            .expect(EXTRACT_MAIN_EXPECTED);
 
     assert!(diags.diags.is_empty(), "unexpected diagnostics: {diags:?}");
     assert_eq!(
@@ -1589,7 +1598,7 @@ fn extract_main_simple_script() {
 
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (main_mod, graph, interner, diags) =
-        extract_main(input, interner, src_manager, &mut cfg).expect("extract_main must succeed");
+        extract_main(input, interner, src_manager, &mut cfg).expect(EXTRACT_MAIN_EXPECTED);
 
     // ---- Module assertions ----
     assert_eq!(
@@ -1646,7 +1655,7 @@ fn extract_main_with_import() {
 
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (main_mod, graph, interner, diags) =
-        extract_main(input, interner, src_manager, &mut cfg).expect("extract_main must succeed");
+        extract_main(input, interner, src_manager, &mut cfg).expect(EXTRACT_MAIN_EXPECTED);
 
     assert_eq!(main_mod.state, ModuleState::Loaded);
     // Wait for import - there should be one import found
@@ -1776,7 +1785,7 @@ fn extract_main_with_bind() {
 
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (main_mod, graph, interner, diags) =
-        extract_main(input, interner, src_manager, &mut cfg).expect("extract_main must succeed");
+        extract_main(input, interner, src_manager, &mut cfg).expect(EXTRACT_MAIN_EXPECTED);
 
     assert_eq!(main_mod.state, ModuleState::Loaded);
     assert!(
@@ -1809,7 +1818,7 @@ fn extract_main_with_at_def_block() {
 
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (main_mod, graph, _interner, diags) =
-        extract_main(input, interner, src_manager, &mut cfg).expect("extract_main must succeed");
+        extract_main(input, interner, src_manager, &mut cfg).expect(EXTRACT_MAIN_EXPECTED);
 
     assert_eq!(main_mod.state, ModuleState::Loaded);
 
@@ -1857,7 +1866,7 @@ fn extract_all_modules_single() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     // Number of user modules = total mods - 1 (core module is injected last)
     let user_count = get_user_mod_count(&compiler);
@@ -1909,15 +1918,14 @@ fn extract_all_modules_with_sub_module() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     let user_count = get_user_mod_count(&compiler);
     assert_eq!(user_count, 2, "expected 2 user modules (main + sub)");
 
     // Find the sub module by name
     let interner = &store.interner;
-    let sub_mod = find_module_by_name(&compiler, interner, "sub")
-        .expect("sub module must be present in compiler");
+    let sub_mod = find_module_by_name(&compiler, interner, "sub").expect(SUB_MODULE_EXPECTED);
     assert_eq!(
         sub_mod.state,
         ModuleState::Loaded,
@@ -1929,8 +1937,7 @@ fn extract_all_modules_with_sub_module() {
     );
 
     // Main module must still be Loaded
-    let main_mod =
-        find_module_by_name(&compiler, interner, "main").expect("main module must be present");
+    let main_mod = find_module_by_name(&compiler, interner, "main").expect(MAIN_MODULE_EXPECTED);
     assert_eq!(main_mod.state, ModuleState::Loaded);
 
     assert!(
@@ -1957,13 +1964,12 @@ fn extract_all_modules_submodule_broken() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     let interner = &store.interner;
 
     // Main module stays Loaded
-    let main_mod =
-        find_module_by_name(&compiler, interner, "main").expect("main module must be present");
+    let main_mod = find_module_by_name(&compiler, interner, "main").expect(MAIN_MODULE_EXPECTED);
     assert_eq!(
         main_mod.state,
         ModuleState::Loaded,
@@ -2011,8 +2017,7 @@ fn extract_all_modules_import_to_nonexistent() {
 
     // Main module should still be present
     let interner = &store.interner;
-    let main_mod =
-        find_module_by_name(&compiler, interner, "main").expect("main module must be present");
+    let main_mod = find_module_by_name(&compiler, interner, "main").expect(MAIN_MODULE_EXPECTED);
     assert_eq!(
         main_mod.state,
         ModuleState::Loaded,
@@ -2055,7 +2060,7 @@ fn extract_all_modules_duplicate_import() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     let interner = &store.interner;
 
@@ -2067,8 +2072,7 @@ fn extract_all_modules_duplicate_import() {
     );
 
     // The sub module exists
-    let sub_mod =
-        find_module_by_name(&compiler, interner, "sub").expect("sub module must be present");
+    let sub_mod = find_module_by_name(&compiler, interner, "sub").expect(SUB_MODULE_EXPECTED);
     assert_eq!(sub_mod.state, ModuleState::Loaded);
 
     // Importing the same path twice still registers `sub` twice
@@ -2106,7 +2110,7 @@ fn import_kind_span_preserved() {
 
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (main_mod, graph, _interner, diags) =
-        extract_main(input, interner, src_manager, &mut cfg).expect("extract_main must succeed");
+        extract_main(input, interner, src_manager, &mut cfg).expect(EXTRACT_MAIN_EXPECTED);
 
     assert!(!main_mod.imports.is_empty(), "at least one import expected");
     let import = &main_mod.imports[0];
@@ -2164,7 +2168,7 @@ fn module_graph_initial_state() {
 
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (_main_mod, graph, interner, diags) =
-        extract_main(input, interner, src_manager, &mut cfg).expect("extract_main must succeed");
+        extract_main(input, interner, src_manager, &mut cfg).expect(EXTRACT_MAIN_EXPECTED);
 
     let main_path_id = memory_source_id(&graph.src_manager, &interner, &main_path);
 
@@ -2283,7 +2287,7 @@ fn mod_ids_sequential_chain() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     assert!(
         diags.diags.is_empty(),
@@ -2300,17 +2304,17 @@ fn mod_ids_sequential_chain() {
     let interner = &store.interner;
 
     // -- Exact mod_id checks --
-    let main_mod = find_module_by_name(&compiler, interner, "main").expect("main must be present");
+    let main_mod = find_module_by_name(&compiler, interner, "main").expect(MAIN_MODULE_EXPECTED);
     assert_eq!(main_mod.self_id, ModuleId::new(0), "main gets mod_id 0");
 
-    let a_mod = find_module_by_name(&compiler, interner, "a").expect("a must be present");
+    let a_mod = find_module_by_name(&compiler, interner, "a").expect(A_MODULE_EXPECTED);
     assert_eq!(
         a_mod.self_id,
         ModuleId::new(1),
         "a (imported first) gets mod_id 1"
     );
 
-    let b_mod = find_module_by_name(&compiler, interner, "b").expect("b must be present");
+    let b_mod = find_module_by_name(&compiler, interner, "b").expect(B_MODULE_EXPECTED);
     assert_eq!(b_mod.self_id, ModuleId::new(2), "b (leaf) gets mod_id 2");
 
     // -- Import numbering --
@@ -2400,7 +2404,7 @@ fn mod_ids_diamond_dedup() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     assert!(
         diags.diags.is_empty(),
@@ -2417,17 +2421,17 @@ fn mod_ids_diamond_dedup() {
     let interner = &store.interner;
 
     // — Exact mod_id checks (deterministic registration order) —
-    let main_mod = find_module_by_name(&compiler, interner, "main").expect("main must be present");
+    let main_mod = find_module_by_name(&compiler, interner, "main").expect(MAIN_MODULE_EXPECTED);
     assert_eq!(main_mod.self_id, ModuleId::new(0), "main gets mod_id 0");
 
-    let a_mod = find_module_by_name(&compiler, interner, "a").expect("a must be present");
+    let a_mod = find_module_by_name(&compiler, interner, "a").expect(A_MODULE_EXPECTED);
     assert_eq!(
         a_mod.self_id,
         ModuleId::new(1),
         "a (first import of main) gets mod_id 1"
     );
 
-    let b_mod = find_module_by_name(&compiler, interner, "b").expect("b must be present");
+    let b_mod = find_module_by_name(&compiler, interner, "b").expect(B_MODULE_EXPECTED);
     assert_eq!(
         b_mod.self_id,
         ModuleId::new(2),
@@ -2537,7 +2541,7 @@ fn mod_ids_nonexistent_import_does_not_consume_id() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, store, diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     let interner = &store.interner;
 
@@ -2550,7 +2554,7 @@ fn mod_ids_nonexistent_import_does_not_consume_id() {
     );
     let core_mod_id = ModuleId::new(user_count as u32); // 2
 
-    let main_mod = find_module_by_name(&compiler, interner, "main").expect("main must be present");
+    let main_mod = find_module_by_name(&compiler, interner, "main").expect(MAIN_MODULE_EXPECTED);
     assert_eq!(main_mod.self_id, ModuleId::new(0), "main gets mod_id 0");
     assert_eq!(
         main_mod.state,
@@ -2623,7 +2627,7 @@ fn mod_ids_main_module_id_is_zero() {
     let (input, interner, src_manager) = sources.into_input(&main_path);
     let (compiler, _store, _diags) =
         extract_all_modules(input, interner, src_manager, cfg, &mut reporter)
-            .expect("extract_all_modules must succeed");
+            .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     let user_count = 1;
     assert_eq!(get_user_mod_count(&compiler), user_count);
@@ -2659,7 +2663,7 @@ fn extract_msgs(main_path: &Path) -> Vec<String> {
         ChrnConfig::default(),
         &mut reporter,
     )
-    .expect("extract_all_modules must succeed");
+    .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     diags.diags.iter().map(|d| d.core_msg.clone()).collect()
 }
@@ -2879,7 +2883,7 @@ fn bind_path_interning_preserves_module_deduplication() {
         ChrnConfig::default(),
         &mut reporter,
     )
-    .expect("module extraction must succeed");
+    .expect(EXTRACT_ALL_MODULES_EXPECTED);
     _ = fs::remove_dir_all(&dir);
 
     assert!(diags.diags.is_empty(), "unexpected diagnostics: {diags:?}");
@@ -2911,7 +2915,7 @@ fn parent_import_alias_does_not_rename_child_module() {
         ChrnConfig::default(),
         &mut reporter,
     )
-    .expect("module extraction must succeed");
+    .expect(EXTRACT_ALL_MODULES_EXPECTED);
 
     assert!(
         diags.diags.is_empty(),

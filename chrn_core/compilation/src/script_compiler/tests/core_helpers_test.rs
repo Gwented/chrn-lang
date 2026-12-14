@@ -42,6 +42,9 @@ use crate::{
     semantic::values::{Value, ValueInfo},
 };
 
+const BUILTIN_SYMBOL_EXPECTED: &str = "builtin symbol id in repository";
+const IEEE_FLOAT_EXPECTED: &str = "IEEE float type should be present in the core dataset";
+
 /// Builds the core module the same way `ScriptCompiler::init` does, with no user modules
 fn core_only_compiler() -> ScriptCompiler {
     ScriptCompiler::init(Arena::new())
@@ -271,7 +274,7 @@ fn core_builtin_type_id_alignment() {
             .builtin_repo
             .as_ref()
             .and_then(|repo| repo.get(info.ty.kind()))
-            .expect("builtin symbol id in repository");
+            .expect(BUILTIN_SYMBOL_EXPECTED);
         let name_id = InternedId::new(interned).into_tagged::<UTF8Tag>();
         assert_eq!(
             compiler.scopes[types_scope_id].scope.table.interned_to_sym[&name_id], sym_id,
@@ -643,7 +646,7 @@ fn builtin_ns_scope(
         .builtin_repo
         .as_ref()
         .and_then(|repo| repo.get(info.ty.kind()))
-        .expect("builtin symbol id in repository");
+        .expect(BUILTIN_SYMBOL_EXPECTED);
 
     match compiler.syms[sym_id].associated_scope {
         Some(AssociatedScopeKind::Scope(scope_id)) => {
@@ -702,7 +705,7 @@ fn core_namespaced_builtins_own_a_core_scope() {
             .builtin_repo
             .as_ref()
             .and_then(|repo| repo.get(info.ty.kind()))
-            .expect("builtin symbol id in repository");
+            .expect(BUILTIN_SYMBOL_EXPECTED);
 
         assert_eq!(
             scope_info.sym_owner,
@@ -791,7 +794,7 @@ fn core_float_namespace_ieee_metadata_is_append_only() {
             .iter()
             .map(builtin_type_entry)
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == kind)
-            .expect("IEEE float type should be present in the core dataset");
+            .expect(IEEE_FLOAT_EXPECTED);
         let names: Vec<InternedId> = namespace
             .iter()
             .map(|base| base.name_id.inner())
@@ -1462,7 +1465,7 @@ fn representative_float_attributes_are_loaded() {
             .iter()
             .map(builtin_type_entry)
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == kind)
-            .expect("IEEE float type should be present in the core dataset");
+            .expect(IEEE_FLOAT_EXPECTED);
         let scope_id = builtin_ns_scope(&compiler, TypeId::new(builtin_ty_to_id(kind)), entry.2)
             .expect("IEEE float type should own a metadata namespace");
 

@@ -113,13 +113,22 @@ pub enum PresetErr {
     },
     /// A literal or constant computation exceeded the configured numeric limit.
     NumericLimitExceeded {
-        spans: Vec<SourceSpan>,
+        spans: NumericLimitSpans,
         max_bits: u32,
     },
     //TODO: Maybe option name id?
     UndefinedMember(SourceSpan),
     Math(MathError),
     // Schema(*const u8),
+}
+
+#[derive(Debug)]
+pub enum NumericLimitSpans {
+    Unary(SourceSpan),
+    Binary {
+        lhs_span: SourceSpan,
+        rhs_span: SourceSpan,
+    },
 }
 
 // #[derive(Debug)]

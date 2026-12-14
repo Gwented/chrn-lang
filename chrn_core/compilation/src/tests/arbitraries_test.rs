@@ -13,6 +13,9 @@ use crate::semantic::arbitraries::{
     int_from_u64,
 };
 
+const ZERO_EXP_LITERAL_PARSES: &str = "0e10 parses";
+const DISPLAYED_ZERO_REPARSES: &str = "displayed zero reparses";
+
 #[test]
 fn arbitrary_int_from_str_radixes() {
     // Binary radix
@@ -1288,7 +1291,7 @@ fn arbitrary_float_from_str_precision_and_zeros() {
     assert!(matches!(z3, ArbitraryFloatKind::F64(v) if v == 0.0));
     assert!(z3.is_zero());
 
-    let z4 = ArbitraryFloatKind::from_str("0e10").expect("0e10 parses");
+    let z4 = ArbitraryFloatKind::from_str("0e10").expect(ZERO_EXP_LITERAL_PARSES);
     assert!(matches!(z4, ArbitraryFloatKind::F64(v) if v == 0.0));
     assert!(z4.is_zero());
 
@@ -1985,7 +1988,7 @@ fn arbitrary_float_signed_zero_parsing() {
     assert!(z_neg_frac_exp.is_zero());
     assert!(z_neg_frac_exp.to_f64().is_sign_negative());
 
-    let z_pos_exp = ArbitraryFloatKind::from_str("0e10").expect("0e10 parses");
+    let z_pos_exp = ArbitraryFloatKind::from_str("0e10").expect(ZERO_EXP_LITERAL_PARSES);
     assert!(z_pos_exp.is_zero());
     assert!(z_pos_exp.to_f64().is_sign_positive());
 }
@@ -1997,7 +2000,7 @@ fn arbitrary_float_signed_zero_display_round_trips_its_ieee_sign() {
         ArbitraryFloatKind::BigFloat(-DBig::ZERO),
     ] {
         let displayed = value.to_string();
-        let reparsed = ArbitraryFloatKind::from_str(&displayed).expect("displayed zero reparses");
+        let reparsed = ArbitraryFloatKind::from_str(&displayed).expect(DISPLAYED_ZERO_REPARSES);
 
         assert_eq!(displayed, "-0");
         assert_eq!(reparsed.to_bits(), (-0.0f64).to_bits());
@@ -2005,7 +2008,7 @@ fn arbitrary_float_signed_zero_display_round_trips_its_ieee_sign() {
 
     let positive_zero = ArbitraryFloatKind::BigFloat(DBig::ZERO);
     let displayed = positive_zero.to_string();
-    let reparsed = ArbitraryFloatKind::from_str(&displayed).expect("displayed zero reparses");
+    let reparsed = ArbitraryFloatKind::from_str(&displayed).expect(DISPLAYED_ZERO_REPARSES);
     assert_eq!(displayed, "0");
     assert_eq!(reparsed.to_bits(), 0.0f64.to_bits());
 }

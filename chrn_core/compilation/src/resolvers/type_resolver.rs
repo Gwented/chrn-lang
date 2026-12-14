@@ -57,8 +57,8 @@ use crate::resolvers::type_resolver::cfg_context::{
     ConfigMemberComplexContext, ConfigMemberContextKind, ConfigMemberOverrideContext,
     ConfigRootComplexContext, ConfigRootContextKind, ConfigRootOverrideContext,
 };
-use crate::resolvers::typechecker;
 use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
+use crate::resolvers::{USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED, typechecker};
 use crate::script_compiler::{self, ScriptCompiler, compiler_consts};
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, ArbitraryIntKind, NumericFloatParseError, NumericIntParseError,
@@ -80,7 +80,9 @@ use crate::semantic::hir::hir_impls::{
 use crate::semantic::hir::hir_symbols::{
     Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata, VariableState,
 };
-use crate::semantic::preset_reporter::preset_err::{LookupError, MathError, PresetErr};
+use crate::semantic::preset_reporter::preset_err::{
+    LookupError, MathError, NumericLimitSpans, PresetErr,
+};
 use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
 use crate::semantic::resolution::resolution_helpers;
 use crate::semantic::values::{Value, ValueInfo};
@@ -90,6 +92,11 @@ use crate::resolvers::type_resolver::type_context::{
     ParentInfo, ParentState, ParentStateBase, PendingEnv, PendingExpr, PendingExprKind,
     PendingSymbol, StandingExprState, TypeContext,
 };
+
+const PENDING_SYMBOL_EXPECTED: &str = "Pending symbol should still be queued";
+const USER_IMPL_EXPECTED: &str = "Should be user impls only";
+const ACCESSED_TYPE_SPAN_EXPECTED: &str =
+    "Type searched for a member should have a declaration span";
 
 /// Resolves types and builds the rest of compilation units that can be const
 /// evaluated. Does so by mutating the compiler given, and maintaining context to retain it's last
@@ -360,7 +367,7 @@ impl<'res> TypeResolver<'res> {
                         .ty_ctx
                         .sym_queue
                         .get_mut(&pending_sym_id)
-                        .expect("Previous loop failed");
+                        .expect(PENDING_SYMBOL_EXPECTED);
 
                     let PendingExprKind::Parent(parent_base) =
                         &mut pending_sym.pending_exprs[pending_expr_idx].kind
@@ -378,7 +385,7 @@ impl<'res> TypeResolver<'res> {
                         .ty_ctx
                         .sym_queue
                         .get_mut(&parent_info.pending_sym_id)
-                        .expect("Previous loop failed");
+                        .expect(PENDING_SYMBOL_EXPECTED);
 
                     parent.has_resolved_ty = parent_info.has_resolved_ty;
                     parent.has_const_val = parent_info.has_const_val;
@@ -467,7 +474,7 @@ impl<'res> TypeResolver<'res> {
     ) {
         let impl_hir = &self.compiler.impls[parent_impl_id.inner()];
         let scope_type = impl_hir.scope_origin;
-        let ast_id = impl_hir.ast_id.expect("Should be user impls only");
+        let ast_id = impl_hir.ast_id.expect(USER_IMPL_EXPECTED);
         let abs_direct = env.ast_info.get_directive(ast_id);
 
         let initial_scope = AssociatedScopeKind::Module(env.current_mod);
@@ -523,7 +530,7 @@ impl<'res> TypeResolver<'res> {
     fn resolve_var(&mut self, parent_sym_id: TaggedId<SymbolId, VarTag>, env: &ResolverEnv) {
         // Maybe we should get ast id from the outside since this is a little awkward
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let scope_type = sym.scope_origin;
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
         let default_lookup_pat = ScopeLookupPattern::NoRestrictions;
@@ -619,7 +626,7 @@ impl<'res> TypeResolver<'res> {
         env: &ResolverEnv,
     ) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let scope_type = sym.scope_origin;
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
         let default_lookup_pat = ScopeLookupPattern::NoRestrictions;
@@ -727,7 +734,7 @@ impl<'res> TypeResolver<'res> {
 
     fn resolve_struct(&mut self, parent_sym_id: TaggedId<SymbolId, StructTag>, env: &ResolverEnv) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let abs_struct = env.ast_info.get_struct(ast_id);
         // Not sure of if this should stay a Field type or just be a TypeDef since their intent
         // somewhat conflicts. For now, typedef is just consumed differently depending on if it's a
@@ -838,7 +845,7 @@ impl<'res> TypeResolver<'res> {
 
     fn resolve_enum(&mut self, parent_sym_id: TaggedId<SymbolId, EnumTag>, env: &ResolverEnv) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
         let scope_type = sym.scope_origin;
         let default_lookup_pat = ScopeLookupPattern::NoRestrictions;
@@ -957,7 +964,7 @@ impl<'res> TypeResolver<'res> {
         env: &ResolverEnv,
     ) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let scope_type = sym.scope_origin;
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
         let local_scope_id = self.compiler.get_alias(parent_sym_id).local_scope_id;
@@ -1146,7 +1153,7 @@ impl<'res> TypeResolver<'res> {
     ) {
         let impl_hir = &self.compiler.impls[parent_impl_id.inner()];
         let scope_type = impl_hir.scope_origin;
-        let ast_id = impl_hir.ast_id.expect("Should be user impls only");
+        let ast_id = impl_hir.ast_id.expect(USER_IMPL_EXPECTED);
         let abs_cfg_root = env.ast_info.get_cfg_root(ast_id);
 
         let initial_scope = AssociatedScopeKind::Module(env.current_mod);
@@ -1519,9 +1526,10 @@ impl<'res> TypeResolver<'res> {
                             let src_diag = match lookup_res {
                                 MemberLookupResult::ImpossibleTypeMemberAccess(type_id) => {
                                     should_break = true;
-                                    let decl_span = self.compiler.get_span_from_type_id(type_id).expect(
-                                "Should have a span since it has members and was searched for",
-                            );
+                                    let decl_span = self
+                                        .compiler
+                                        .get_span_from_type_id(type_id)
+                                        .expect(ACCESSED_TYPE_SPAN_EXPECTED);
 
                                     //FIX:
                                     let found_type_name_id = self
@@ -1567,14 +1575,14 @@ impl<'res> TypeResolver<'res> {
                                     let decl_span = self
                                         .compiler
                                         .get_span_from_type_id(type_id)
-                                        .expect("Should have a span since it has members and was searched");
+                                        .expect(ACCESSED_TYPE_SPAN_EXPECTED);
                                     let fmtted_ty =
                                         Type::to_classified(&self.compiler.types, type_id);
 
                                     let found_type_name_id = self
                                         .compiler
                                         .get_name_id_from_type_id(type_id)
-                                        .expect("Should be user defined");
+                                        .expect(USER_DEFINED_TYPE_EXPECTED);
 
                                     let start = sp_path_segs[0].span.start;
                                     let end = sp_path_segs[sp_path_segs.len() - 1].span.end;
@@ -2386,7 +2394,7 @@ impl<'res> TypeResolver<'res> {
                                                 let ty_sym_id = self
                                                     .compiler
                                                     .get_sym_id_from_type_id(type_id)
-                                                    .expect("Should be user defined");
+                                                    .expect(USER_DEFINED_TYPE_EXPECTED);
 
                                                 // May change depending on if structural types are compiler built-in to
                                                 // where they don't have an innate attached span anymore.
@@ -2395,7 +2403,7 @@ impl<'res> TypeResolver<'res> {
                                                 let ty_span = self
                                                     .compiler
                                                     .get_span_from_type_id(type_id)
-                                                    .expect("Should be user defined");
+                                                    .expect(USER_DEFINED_TYPE_EXPECTED);
                                                 // End of type declaration info
 
                                                 let preset_err = PresetErr::Lookup(
@@ -3014,7 +3022,7 @@ impl<'res> TypeResolver<'res> {
                         UnaryOpResult::Output(val) => Some(val),
                         UnaryOpResult::NumericLimitExceeded => {
                             return Err(PresetErr::NumericLimitExceeded {
-                                spans: vec![operand_span],
+                                spans: NumericLimitSpans::Unary(operand_span),
                                 max_bits: pending_env.cfg.max_numeric_bits(),
                             });
                         }
@@ -3106,7 +3114,7 @@ impl<'res> TypeResolver<'res> {
                             }
                             BinaryOpResult::NumericLimitExceeded => {
                                 return Err(PresetErr::NumericLimitExceeded {
-                                    spans: vec![lhs_span, rhs_span],
+                                    spans: NumericLimitSpans::Binary { lhs_span, rhs_span },
                                     max_bits: pending_env.cfg.max_numeric_bits(),
                                 });
                             }
@@ -3575,7 +3583,7 @@ impl<'res> TypeResolver<'res> {
                     Err(err) => match err {
                         NumericIntParseError::LimitExceeded => {
                             return Err(PresetErr::NumericLimitExceeded {
-                                spans: vec![spanned_expr.span],
+                                spans: NumericLimitSpans::Unary(spanned_expr.span),
                                 max_bits: self.cfg.max_numeric_bits(),
                             });
                         }
@@ -3622,7 +3630,7 @@ impl<'res> TypeResolver<'res> {
                     Err(err) => match err {
                         NumericFloatParseError::LimitExceeded => {
                             return Err(PresetErr::NumericLimitExceeded {
-                                spans: vec![spanned_expr.span],
+                                spans: NumericLimitSpans::Unary(spanned_expr.span),
                                 max_bits: self.cfg.max_numeric_bits(),
                             });
                         }
@@ -3717,7 +3725,7 @@ impl<'res> TypeResolver<'res> {
                             }
                             BinaryOpResult::NumericLimitExceeded => {
                                 return Err(PresetErr::NumericLimitExceeded {
-                                    spans: vec![lhs_span, rhs_span],
+                                    spans: NumericLimitSpans::Binary { lhs_span, rhs_span },
                                     max_bits: self.cfg.max_numeric_bits(),
                                 });
                             }
@@ -3932,7 +3940,7 @@ impl<'res> TypeResolver<'res> {
                         UnaryOpResult::Output(val) => Some(val),
                         UnaryOpResult::NumericLimitExceeded => {
                             return Err(PresetErr::NumericLimitExceeded {
-                                spans: vec![operand_span],
+                                spans: NumericLimitSpans::Unary(operand_span),
                                 max_bits: self.cfg.max_numeric_bits(),
                             });
                         }
@@ -4382,10 +4390,10 @@ impl<'res> TypeResolver<'res> {
             if current == parent_sym_id {
                 let current_sym = &self.compiler.syms[parent_sym_id];
                 let current_name = self.interner.extract_utf8_str(current_sym.name_id);
-                let current_ast_id = current_sym.ast_id.expect("Should be user symbols only");
+                let current_ast_id = current_sym.ast_id.expect(USER_SYMBOL_EXPECTED);
 
                 let cycled_sym = &self.compiler.syms[found_sym_id];
-                let cycled_ast_id = cycled_sym.ast_id.expect("Should be user symbols only");
+                let cycled_ast_id = cycled_sym.ast_id.expect(USER_SYMBOL_EXPECTED);
                 let cycled_name = self.interner.extract_utf8_str(cycled_sym.name_id);
 
                 let cycled_span = env.ast_info.get_name_span(cycled_ast_id);

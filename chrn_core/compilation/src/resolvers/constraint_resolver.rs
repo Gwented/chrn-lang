@@ -29,6 +29,7 @@ use crate::{
     },
     lookup::schema_lookup::{self, MismatchTarget, SchemaResult},
     resolvers::{
+        USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED,
         constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
         resolver_state::CompilerStage,
     },
@@ -50,9 +51,11 @@ use crate::{
             self,
             preset_err::{DirectiveError, PresetErr},
         },
-        values::Value,
+        values::{CONST_VALUE_EXPECTED, Value},
     },
 };
+
+const VARIANT_TYPE_EXPR_EXPECTED: &str = "Typed enum variant should have a type expression";
 
 /// This resolver is focused on ensuring correctness in the semantic information collected from
 /// previous stages.
@@ -209,7 +212,7 @@ impl<'a> ConstraintResolver<'a> {
     fn resolve_var(&mut self, parent_sym_id: TaggedId<SymbolId, VarTag>, env: &ResolverEnv) {
         // Not sure what this might need checked yet other than privacy
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let abs_var = env.ast_info.get_var(ast_id);
 
         // let val_info = self.compiler.get_var(sym_id);
@@ -272,7 +275,7 @@ impl<'a> ConstraintResolver<'a> {
                 let cfg_root_ty_span = self
                     .compiler
                     .get_span_from_type_id(initial_linked_type_id)
-                    .expect("Should be user defined");
+                    .expect(USER_DEFINED_TYPE_EXPECTED);
 
                 // If this isn't done it will for a front defined type "len: uptr" in error
                 // messages say `is type len` when the type is actually `uptr`"
@@ -433,7 +436,7 @@ impl<'a> ConstraintResolver<'a> {
         let const_val_id = *opt_val_info
             .const_val_id
             .as_ref()
-            .expect("Should have a const value");
+            .expect(CONST_VALUE_EXPECTED);
 
         match schema_lookup::validate_opt(
             self.compiler,
@@ -662,9 +665,7 @@ impl<'a> ConstraintResolver<'a> {
                                 let val_info = &self.compiler.val_infos[val_info_id];
                                 let err_expr = &self.compiler.exprs[val_info.expr_id];
                                 let err_span = err_expr.meta.expect_user();
-                                //TODO: Lets just make some const strings that are used in these
-                                //expects instead of inlining please thank you yes you
-                                let val_id = val_info.const_val_id.expect("Should be const");
+                                let val_id = val_info.const_val_id.expect(CONST_VALUE_EXPECTED);
                                 let val = &self.compiler.vals[val_id];
                                 let val_str = val.to_string(self.compiler, self.interner);
                                 (format!(" (index `{idx}`)"), err_span, val_str)
@@ -723,7 +724,7 @@ impl<'a> ConstraintResolver<'a> {
         env: &ResolverEnv,
     ) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let abs_typedef = env.ast_info.get_typedef(ast_id);
 
         let type_def = self.compiler.get_typedef(parent_sym_id);
@@ -835,7 +836,7 @@ impl<'a> ConstraintResolver<'a> {
     // Also needs to infer it's own constraints
     fn resolve_alias(&mut self, parent_sym_id: TaggedId<SymbolId, AliasTag>, env: &ResolverEnv) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let abs_alias = env.ast_info.get_alias(ast_id);
 
         //TODO: Need to typecheck based off of the conditional expressions found
@@ -1110,7 +1111,7 @@ impl<'a> ConstraintResolver<'a> {
         //same for enums.
 
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let abs_struct = env.ast_info.get_struct(ast_id);
 
         let struct_def = self.compiler.get_struct(parent_sym_id);
@@ -1217,7 +1218,7 @@ impl<'a> ConstraintResolver<'a> {
 
     fn resolve_enum(&mut self, parent_sym_id: TaggedId<SymbolId, EnumTag>, env: &ResolverEnv) {
         let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect("Should be user symbols only");
+        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
         let abs_enum = env.ast_info.get_enum(ast_id);
 
         let enum_def = &self.compiler.get_enum(parent_sym_id);
@@ -1229,7 +1230,7 @@ impl<'a> ConstraintResolver<'a> {
                 let ty_span = abs_enum.variants[i]
                     .sp_ty_expr
                     .as_ref()
-                    .expect("Already checked")
+                    .expect(VARIANT_TYPE_EXPR_EXPECTED)
                     .span;
 
                 for cond_expr in &enum_def.glob_conds {
@@ -1256,7 +1257,7 @@ impl<'a> ConstraintResolver<'a> {
                 let ty_span = abs_enum.variants[i]
                     .sp_ty_expr
                     .as_ref()
-                    .expect("Already checked")
+                    .expect(VARIANT_TYPE_EXPR_EXPECTED)
                     .span;
 
                 for cond_expr in &variant.conds {
@@ -1283,7 +1284,7 @@ impl<'a> ConstraintResolver<'a> {
                 let ty_span = abs_enum.variants[i]
                     .sp_ty_expr
                     .as_ref()
-                    .expect("Just checked")
+                    .expect(VARIANT_TYPE_EXPR_EXPECTED)
                     .span;
 
                 for sp_directive in &enum_def.glob_directives {
@@ -1315,7 +1316,11 @@ impl<'a> ConstraintResolver<'a> {
             let variant = self.compiler.get_variant(*memb_id);
             if let Some(inner_id) = variant.type_id {
                 let abs_variant = &abs_enum.variants[i];
-                let variant_ty_span = abs_variant.sp_ty_expr.as_ref().expect("Just checked").span;
+                let variant_ty_span = abs_variant
+                    .sp_ty_expr
+                    .as_ref()
+                    .expect(VARIANT_TYPE_EXPR_EXPECTED)
+                    .span;
 
                 for sp_directive in &variant.directives {
                     let directive = &self.compiler.directives[sp_directive.inner];

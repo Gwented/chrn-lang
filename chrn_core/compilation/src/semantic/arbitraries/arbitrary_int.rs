@@ -7,6 +7,8 @@ use dashu_int::ops::BitTest;
 use crate::lexer::notations::IntegerNotation;
 use crate::script_compiler::compiler_consts;
 
+const SHIFT_AMOUNT_OUT_OF_RANGE: &str = "shift amount out of range or exceeds limit";
+
 /// Representable `chrn` integers.
 #[derive(Debug, Clone)]
 pub enum ArbitraryIntKind {
@@ -626,8 +628,7 @@ impl std::ops::Shl<ArbitraryIntKind> for ArbitraryIntKind {
     fn shl(self, rhs: ArbitraryIntKind) -> Self::Output {
         // Direct operator use panics on out-of-range shifts like `Div` panics
         // on zero. Compiler paths must use `checked_shl` and emit a diagnostic.
-        self.checked_shl(&rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shl(&rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -635,8 +636,7 @@ impl<'a, 'b> std::ops::Shl<&'b ArbitraryIntKind> for &'a ArbitraryIntKind {
     type Output = ArbitraryIntKind;
 
     fn shl(self, rhs: &'b ArbitraryIntKind) -> Self::Output {
-        self.checked_shl(rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shl(rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -644,8 +644,7 @@ impl<'a> std::ops::Shl<&'a ArbitraryIntKind> for ArbitraryIntKind {
     type Output = ArbitraryIntKind;
 
     fn shl(self, rhs: &'a ArbitraryIntKind) -> Self::Output {
-        self.checked_shl(rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shl(rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -653,8 +652,7 @@ impl<'a> std::ops::Shl<ArbitraryIntKind> for &'a ArbitraryIntKind {
     type Output = ArbitraryIntKind;
 
     fn shl(self, rhs: ArbitraryIntKind) -> Self::Output {
-        self.checked_shl(&rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shl(&rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -664,8 +662,7 @@ impl std::ops::Shr<ArbitraryIntKind> for ArbitraryIntKind {
     fn shr(self, rhs: ArbitraryIntKind) -> Self::Output {
         // Direct operator use panics on out-of-range shifts like `Div` panics
         // on zero. Compiler paths must use `checked_shr` and emit a diagnostic.
-        self.checked_shr(&rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shr(&rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -673,8 +670,7 @@ impl<'a, 'b> std::ops::Shr<&'b ArbitraryIntKind> for &'a ArbitraryIntKind {
     type Output = ArbitraryIntKind;
 
     fn shr(self, rhs: &'b ArbitraryIntKind) -> Self::Output {
-        self.checked_shr(rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shr(rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -682,8 +678,7 @@ impl<'a> std::ops::Shr<&'a ArbitraryIntKind> for ArbitraryIntKind {
     type Output = ArbitraryIntKind;
 
     fn shr(self, rhs: &'a ArbitraryIntKind) -> Self::Output {
-        self.checked_shr(rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shr(rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }
 
@@ -691,7 +686,6 @@ impl<'a> std::ops::Shr<ArbitraryIntKind> for &'a ArbitraryIntKind {
     type Output = ArbitraryIntKind;
 
     fn shr(self, rhs: ArbitraryIntKind) -> Self::Output {
-        self.checked_shr(&rhs)
-            .expect("shift amount out of range or exceeds limit")
+        self.checked_shr(&rhs).expect(SHIFT_AMOUNT_OUT_OF_RANGE)
     }
 }

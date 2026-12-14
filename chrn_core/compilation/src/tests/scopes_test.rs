@@ -26,6 +26,9 @@ use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
 use lang::types::builtins::BuiltinType;
 use lang::types::builtins::BuiltinTypeKind;
 
+const SYMBOL_EXPECTED: &str = "Symbol should be found";
+const FALLBACK_SYMBOL_EXPECTED: &str = "Fallback should return the non-preferred symbol";
+
 /// Runs lexing, parsing, and namespace resolution on a single-module script, returning the
 /// compiler and interner so scope lookups can be performed directly.
 fn ns_resolve(text: &str) -> (ScriptCompiler, Intern) {
@@ -171,7 +174,7 @@ fn scope_lookup_pref_found_test() {
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into()),
     )
-    .expect("Symbol should be found");
+    .expect(SYMBOL_EXPECTED);
 
     let (neutral_scope_id, var_sym_id) =
         sym_in_scope(&compiler, &interner, ScopeType::Neutral, "Thing");
@@ -191,7 +194,7 @@ fn scope_lookup_pref_found_test() {
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::TYPE.into()),
     )
-    .expect("Symbol should be found");
+    .expect(SYMBOL_EXPECTED);
 
     let (nest_scope_id, struct_sym_id) =
         sym_in_scope(&compiler, &interner, ScopeType::Nest, "Thing");
@@ -223,7 +226,7 @@ fn scope_lookup_pref_fallback_test() {
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into()),
     )
-    .expect("Fallback should return the non-preferred symbol");
+    .expect(FALLBACK_SYMBOL_EXPECTED);
 
     let (nest_scope_id, struct_sym_id) =
         sym_in_scope(&compiler, &interner, ScopeType::Nest, "Thing");
@@ -246,7 +249,7 @@ fn scope_lookup_pref_fallback_test() {
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::TYPE.into()),
     )
-    .expect("Fallback should return the non-preferred symbol");
+    .expect(FALLBACK_SYMBOL_EXPECTED);
 
     let (neutral_scope_id, var_sym_id) =
         sym_in_scope(&compiler, &interner, ScopeType::Neutral, "Thing");
@@ -275,7 +278,7 @@ fn scope_lookup_no_preference_test() {
         ScopeLookupPattern::NoRestrictions,
         ScopeLookupPreferenceFlags::none(),
     )
-    .expect("Symbol should be found");
+    .expect(SYMBOL_EXPECTED);
 
     let (_, struct_sym_id) = sym_in_scope(&compiler, &interner, ScopeType::Nest, "Thing");
     assert_eq!(found.found_sym_id, struct_sym_id);

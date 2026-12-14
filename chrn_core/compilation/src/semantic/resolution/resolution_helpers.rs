@@ -15,7 +15,7 @@ use crate::{
     resolvers::resolver_env::ResolverEnv,
     script_compiler::ScriptCompiler,
     semantic::{
-        preset_reporter::{self, preset_err::PresetErr},
+        preset_reporter::{self, RESOLUTION_ERROR_EXPECTED, preset_err::PresetErr},
         resolution::{
             self, StaticAccessOption, StaticAccessResult, TypeExprResult,
             resolution_concepts::FoundStaticAccessInfo,
@@ -48,7 +48,7 @@ pub(crate) fn resolve_type_expr_ret_preset(
         res => {
             let preset_err =
                 preset_reporter::type_expr_result_to_preset_err(compiler, interner, &res, env)
-                    .expect("Confirmed by match");
+                    .expect(RESOLUTION_ERROR_EXPECTED);
             Err(preset_err)
         }
     }
@@ -77,7 +77,7 @@ pub(crate) fn resolve_static_access_ret_preset(
         res => {
             let preset_err =
                 preset_reporter::static_access_result_to_preset_err(interner, &res, env)
-                    .expect("Confirmed by match");
+                    .expect(RESOLUTION_ERROR_EXPECTED);
             Err(preset_err)
         }
     }
@@ -106,7 +106,7 @@ pub(crate) fn resolve_generic_ret_preset(
         res => {
             let preset_err =
                 preset_reporter::type_expr_result_to_preset_err(compiler, interner, &res, env)
-                    .expect("Confirmed by match");
+                    .expect(RESOLUTION_ERROR_EXPECTED);
             Err(preset_err)
         }
     }

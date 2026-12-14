@@ -13,7 +13,9 @@ use crate::{
     chrn_config::{ChrnConfig, chrn_perf::ChrnPerfStage},
     id_tag_decls::{EnumTag, FieldTag, StructTag, VariantTag},
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeLookupPattern, ScopeType},
-    resolvers::{resolver_env::ResolverEnv, resolver_state::CompilerStage, typechecker},
+    resolvers::{
+        USER_SYMBOL_EXPECTED, resolver_env::ResolverEnv, resolver_state::CompilerStage, typechecker,
+    },
     script_compiler::{ScriptCompiler, compiler_consts},
     semantic::{
         checker_helpers::DuplicateTracker,
@@ -22,7 +24,7 @@ use crate::{
             hir_concepts::Type,
             hir_symbols::{FieldRepre, MemberSymbolKind, VariantRepre},
         },
-        preset_reporter::{self, preset_err::PresetErr},
+        preset_reporter::{self, RESOLUTION_ERROR_EXPECTED, preset_err::PresetErr},
         resolution::{self, resolution_concepts::TypeExprResult},
     },
 };
@@ -108,7 +110,7 @@ impl MemberResolver<'_> {
     ) {
         let ast_id = self.compiler.syms[parent_sym_id.inner()]
             .ast_id
-            .expect("Should be user symbols only");
+            .expect(USER_SYMBOL_EXPECTED);
         let abs_struct = env.ast_info.get_struct(ast_id);
         let associated_scope = AssociatedScopeKind::Module(env.current_mod);
 
@@ -159,7 +161,7 @@ impl MemberResolver<'_> {
                         &res,
                         env,
                     )
-                    .expect("Result enforced by `match`");
+                    .expect(RESOLUTION_ERROR_EXPECTED);
 
                     // `another` failed here
                     preset_reporter::report_preset(
@@ -245,7 +247,7 @@ impl MemberResolver<'_> {
     ) {
         let ast_id = self.compiler.syms[parent_sym_id.inner()]
             .ast_id
-            .expect("Should be user symbols only");
+            .expect(USER_SYMBOL_EXPECTED);
         let abs_enum = env.ast_info.get_enum(ast_id);
 
         let mut variants: Vec<TaggedId<MemberId, VariantTag>> =
@@ -297,7 +299,7 @@ impl MemberResolver<'_> {
                             &res,
                             env,
                         )
-                        .expect("Result enforced by `match`");
+                        .expect(RESOLUTION_ERROR_EXPECTED);
 
                         preset_reporter::report_preset(
                             &self.compiler,
