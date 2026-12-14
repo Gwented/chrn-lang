@@ -1,16 +1,12 @@
 use chrn_utils::{id_types::InternedIdUTF8, intern::UTF8Tag};
 use std::fmt::Display;
 
-//TODO: Adjust behavior as needed for the type system since some oddities from the original
-//hallucinated idea are still in place since.
 use bitflags::bitflags;
 
 use chrn_utils::intern;
 
 use crate::chrn_classifier::ChrnClassified;
 
-// Even though an internal implementation of this existed before-hand, the subject to error and pro
-// of learning bitflags outweighs the )@$)#835j435jl yes
 bitflags! {
     /// Constraints that describe what built-in types a value may have.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]

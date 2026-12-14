@@ -1,7 +1,7 @@
 use chrn_utils::id_types::DirectiveId;
 use lang::types::builtins::BuiltinTypeKind;
 
-use crate::semantic::hir::hir_directives::{DirectiveUnparameterized, TypeDirective};
+use crate::semantic::hir::hir_directives::DirectiveUnparameterized;
 
 // -- CORE TYPE CONSTANTS --
 //NOTE: I think these can be removed. Maybe. I don't know actually.
@@ -80,11 +80,7 @@ pub const fn builtin_ty_to_id(ty: BuiltinTypeKind) -> u32 {
 
 pub const DIRECTIVE_WARN_IDX: usize = 0;
 pub const DIRECTIVE_IGNORE_IDX: usize = 1;
-pub const DIRECTIVE_SCIENT_IDX: usize = 2;
-pub const DIRECTIVE_HEX_IDX: usize = 3;
-pub const DIRECTIVE_BIN_IDX: usize = 4;
-pub const DIRECTIVE_OCTAL_IDX: usize = 5;
-pub const DIRECTIVE_UNICODE_IDX: usize = 6;
+pub const DIRECTIVE_IGNORE_IDENT_IDX: usize = 2;
 
 // May be able to pout this in reigsitertry
 /// Maps given directive to it's built-in `DirectiveId`
@@ -92,13 +88,10 @@ pub const fn directive_to_id_const(directive: &DirectiveUnparameterized) -> Dire
     let idx = match directive {
         DirectiveUnparameterized::Warn => DIRECTIVE_WARN_IDX,
         DirectiveUnparameterized::Ignore => DIRECTIVE_IGNORE_IDX,
-        DirectiveUnparameterized::Type(type_directive) => match type_directive {
-            TypeDirective::Scient => DIRECTIVE_SCIENT_IDX,
-            TypeDirective::Hex => DIRECTIVE_HEX_IDX,
-            TypeDirective::Bin => DIRECTIVE_BIN_IDX,
-            TypeDirective::Octal => DIRECTIVE_OCTAL_IDX,
-            TypeDirective::Unicode => DIRECTIVE_UNICODE_IDX,
-        },
+        DirectiveUnparameterized::IgnoreIdent => DIRECTIVE_IGNORE_IDENT_IDX,
+        // DirectiveUnparameterized::Type(type_directive) => {
+        //     unimplemented!()
+        // }
     };
     DirectiveId::new(idx as u32)
 }

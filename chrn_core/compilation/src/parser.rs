@@ -531,7 +531,7 @@ fn parse_alias_stmt(
     };
 
     let directives = if ctx.peek_kind() == TokenKind::HashSymbol {
-        handle_inline_directives(ctx, interner).unwrap_or_default()
+        handle_unparameterized_directives(ctx, interner).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -662,7 +662,7 @@ fn parse_typedef(
     };
 
     let directives = if ctx.peek_kind() == TokenKind::HashSymbol {
-        handle_inline_directives(ctx, interner).unwrap_or_default()
+        handle_unparameterized_directives(ctx, interner).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -740,7 +740,7 @@ fn parse_nest_sect(
             };
 
             let args = if ctx.peek_kind() == TokenKind::HashSymbol {
-                handle_inline_directives(ctx, interner).unwrap_or_default()
+                handle_unparameterized_directives(ctx, interner).unwrap_or_default()
             } else {
                 Vec::new()
             };
@@ -801,7 +801,7 @@ fn parse_nest_sect(
             };
 
             let glob_directives = if ctx.peek_kind() == TokenKind::HashSymbol {
-                handle_inline_directives(ctx, interner).unwrap_or_default()
+                handle_unparameterized_directives(ctx, interner).unwrap_or_default()
             } else {
                 Vec::new()
             };
@@ -2195,7 +2195,7 @@ fn parse_variant(
     };
 
     let args = if ctx.peek_kind() == TokenKind::HashSymbol {
-        handle_inline_directives(ctx, interner).unwrap_or_default()
+        handle_unparameterized_directives(ctx, interner).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -2205,7 +2205,7 @@ fn parse_variant(
     Ok(variant)
 }
 
-fn handle_inline_directives(
+fn handle_unparameterized_directives(
     ctx: &mut ParserContext,
     interner: &Intern,
 ) -> Result<Vec<AbstractDirectiveUnparameterized>, Token> {
@@ -2215,14 +2215,13 @@ fn handle_inline_directives(
     // user-intent for this to not just error
     while ctx.peek_kind() == TokenKind::HashSymbol {
         ctx.advance_tok();
-        args.push(parse_inline_directive(ctx, interner)?);
+        args.push(parse_unparameterized_directive(ctx, interner)?);
     }
 
     Ok(args)
 }
 
-/// Inline as in: `#warn`, `#octal`, etsy.
-fn parse_inline_directive(
+fn parse_unparameterized_directive(
     ctx: &mut ParserContext,
     interner: &Intern,
 ) -> Result<AbstractDirectiveUnparameterized, Token> {

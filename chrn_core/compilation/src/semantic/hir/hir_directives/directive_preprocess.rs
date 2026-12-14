@@ -36,7 +36,7 @@ pub enum DirectivePreprocessEffect {
 }
 
 impl DirectivePreprocessEffect {
-    pub fn from_preprocess_field(kind: DirectivePreprocessKind) -> Self {
+    pub const fn from_preprocess_kind(kind: DirectivePreprocessKind) -> Self {
         match kind {
             DirectivePreprocessKind::MaxNumericBits(_) => Self::Compiler,
         }
@@ -63,6 +63,8 @@ impl<'a> DirectivePreprocessExpectInput<'a> {
         let kind = match tok {
             Token::Integer(tok_int) => {
                 let s = interner.extract_utf8_str(tok_int.interned_id);
+                //WARN: This input will be processed twice because for complexity avoidance reasons
+                //making an arena to store these would not fit the current scope.
                 let arbitrary = ArbitraryIntKind::from_str(s, tok_int.notation)?;
                 DirectivePreprocessExpectInputKind::Integer(Cow::Owned(arbitrary))
             }
@@ -130,12 +132,12 @@ impl DirectivePreprocessValueSource {
 impl std::fmt::Display for DirectivePreprocessValueSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
-            DirectivePreprocessValueSource::Literal => "Literal",
-            DirectivePreprocessValueSource::Var => "Variable",
+            DirectivePreprocessValueSource::Literal => "literal",
+            DirectivePreprocessValueSource::Var => "variable",
             // Not sure if these will actually be used because why would it want to restrict
             // something to only unary or binary?
-            DirectivePreprocessValueSource::BinaryOp => "Binary op",
-            DirectivePreprocessValueSource::UnaryOp => "Unary op",
+            DirectivePreprocessValueSource::BinaryOp => "binary op",
+            DirectivePreprocessValueSource::UnaryOp => "unary op",
         };
         write!(f, "{s}")
     }
@@ -309,10 +311,7 @@ impl DirectivePreprocess {
         id.into_tagged::<UTF8Tag>()
     }
     pub const fn new(kind: DirectivePreprocessKind) -> Self {
-        //TODO:
-        let effect = match kind {
-            DirectivePreprocessKind::MaxNumericBits(_) => DirectivePreprocessEffect::Compiler,
-        };
+        let effect = DirectivePreprocessEffect::from_preprocess_kind(kind);
         Self { kind, effect }
     }
 }
@@ -320,12 +319,11 @@ impl DirectivePreprocess {
 /// General directives not specific to anything
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DirectivePreprocessKind {
-    /// Assumed to be `TokenInteger`
     MaxNumericBits(u32),
 }
 
 impl DirectivePreprocessKind {
-    /// Returns `true` if the given identifier is an existent directive.
+    /// Returns `true` if the given identifier is an existing preprocessed directive.
     pub const fn exists(interned_id: InternedIdUTF8) -> bool {
         match interned_id.inner() {
             intern::INTERNED_MAX_NUMERIC_BITS => true,

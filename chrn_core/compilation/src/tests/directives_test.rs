@@ -19,7 +19,7 @@ use crate::{
             hir_concepts::IntegerRangeKind,
             hir_directives::{
                 Directive, DirectivePreprocessExpectInputKind, DirectivePreprocessSchema,
-                DirectivePreprocessSchemaKind, DirectiveUnparameterized, TypeDirective,
+                DirectivePreprocessSchemaKind, DirectiveUnparameterized,
                 directive_preprocess_args::{
                     DirectiveIntegerArgConstraint, DirectiveIntegerArgConstraintErrorKind,
                     DirectivePreprocessArgConstraint, DirectivePreprocessConstraintErrorKind,
@@ -31,30 +31,17 @@ use crate::{
     },
 };
 
-//NOTE: Array positions are the stable pre-registered inline directive IDs. Preprocess
+//NOTE: Array positions are the stable pre-registered unparameterized directive IDs. Preprocess
 // directives are recognized through schemas and do not occupy these arena slots.
-const INLINE_DIRECTIVES: [(&str, DirectiveUnparameterized); 7] = [
+const UNPARAMETERIZED_DIRECTIVES: [(&str, DirectiveUnparameterized); 3] = [
     ("warn", DirectiveUnparameterized::Warn),
     ("ignore", DirectiveUnparameterized::Ignore),
-    (
-        "scient",
-        DirectiveUnparameterized::Type(TypeDirective::Scient),
-    ),
-    ("hex", DirectiveUnparameterized::Type(TypeDirective::Hex)),
-    ("bin", DirectiveUnparameterized::Type(TypeDirective::Bin)),
-    (
-        "octal",
-        DirectiveUnparameterized::Type(TypeDirective::Octal),
-    ),
-    (
-        "unicode",
-        DirectiveUnparameterized::Type(TypeDirective::Unicode),
-    ),
+    ("ignore_ident", DirectiveUnparameterized::IgnoreIdent),
 ];
 
 #[test]
 fn builtin_directives_are_preloaded_and_recognized_by_their_family() {
-    let expected_names: HashSet<_> = INLINE_DIRECTIVES
+    let expected_names: HashSet<_> = UNPARAMETERIZED_DIRECTIVES
         .iter()
         .map(|(name, _)| *name)
         .chain(["max_numeric_bits"])
@@ -75,23 +62,23 @@ fn builtin_directives_are_preloaded_and_recognized_by_their_family() {
             intern::INTERNER_PRELOAD_LEN,
         );
 
-        let inline = DirectiveUnparameterized::try_from_interned_str(id);
+        let unparameterized = DirectiveUnparameterized::try_from_interned_str(id);
         let preprocess =
             DirectivePreprocessSchema::try_from_interned_id(id).map(|schema| schema.kind);
         if name == "max_numeric_bits" {
             assert_eq!(
-                (inline, preprocess),
+                (unparameterized, preprocess),
                 (None, Some(DirectivePreprocessSchemaKind::MaxNumericBits)),
                 "directive '{name}'",
             );
         } else {
-            let expected = INLINE_DIRECTIVES
+            let expected = UNPARAMETERIZED_DIRECTIVES
                 .iter()
                 .find(|(expected_name, _)| *expected_name == name)
                 .unwrap()
                 .1;
             assert_eq!(
-                (inline, preprocess),
+                (unparameterized, preprocess),
                 (Some(expected), None),
                 "directive '{name}'"
             );
@@ -100,14 +87,14 @@ fn builtin_directives_are_preloaded_and_recognized_by_their_family() {
 }
 
 #[test]
-fn inline_directive_ids_match_pre_registered_arena_entries() {
+fn unparameterized_directive_ids_match_pre_registered_arena_entries() {
     let (_, _, _, compiler) = mock_single_module_compiler("");
-    assert_eq!(compiler.directives.len(), INLINE_DIRECTIVES.len());
-    for (index, (name, expected)) in INLINE_DIRECTIVES.iter().enumerate() {
+    assert_eq!(compiler.directives.len(), UNPARAMETERIZED_DIRECTIVES.len());
+    for (index, (name, expected)) in UNPARAMETERIZED_DIRECTIVES.iter().enumerate() {
         let id = DirectiveId::new(index as u32);
         assert_eq!(directive_to_id_const(expected), id, "directive '{name}'");
-        let Directive::Inline(actual) = &compiler.directives[id] else {
-            panic!("directive '{name}' has a preprocess entry at inline ID {index}");
+        let Directive::Unparameterized(actual) = &compiler.directives[id] else {
+            panic!("directive '{name}' has a preprocess entry at ID {index}");
         };
         assert_eq!(actual, expected, "directive '{name}' at ID {index}");
     }

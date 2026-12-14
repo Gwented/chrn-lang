@@ -6,6 +6,8 @@ use chrn_utils::{
     id_types::{ExprId, InternedIdUTF8},
     utils::containers::SpannedContainer,
 };
+
+use crate::semantic::hir::hir_directives::DirectiveClass;
 //// General directives not specific to anything
 // #[derive(Debug, Clone)]
 // pub struct DirectivePreprocess {
@@ -21,19 +23,26 @@ use chrn_utils::{
 /// Parameterized directives, which are only at compile-time
 #[derive(Debug, Clone)]
 pub struct DirectiveParameterizedHir {
+    /// Spanned identifier of `Self`
     pub sp_name_id: SpannedContainer<InternedIdUTF8>,
     // Is spanned so that it at least captures the "()" if there are no args for err reporting
-    /// Which directive it's fields should correspond to
-    pub args: Option<SpannedContainer<Vec<ExprId>>>,
-    // pub is_preprocessed: bool,
+    /// Arguments in this directive
+    pub sp_args: SpannedContainer<Vec<ExprId>>,
+    /// Is `Option` to denote being resolved as an actual directive or just an invalid identifier.
+    pub class: Option<DirectiveClass>,
 }
 
 impl DirectiveParameterizedHir {
     pub fn new(
         sp_name_id: SpannedContainer<InternedIdUTF8>,
-        args: Option<SpannedContainer<Vec<ExprId>>>,
+        sp_args: SpannedContainer<Vec<ExprId>>,
+        class: Option<DirectiveClass>,
     ) -> Self {
-        Self { sp_name_id, args }
+        Self {
+            sp_name_id,
+            sp_args,
+            class,
+        }
     }
 
     pub const fn try_from_interned_str(interned_id: InternedIdUTF8) -> Option<Self> {

@@ -8,9 +8,7 @@ use crate::{
     parser::parser_helpers::DelimiterContext,
     semantic::hir::hir_directives::{
         DirectivePreprocessExpectInput,
-        directive_preprocess::{
-            DirectivePreprocess, DirectivePreprocessExpectInputKind, DirectivePreprocessSchema,
-        },
+        directive_preprocess::{DirectivePreprocess, DirectivePreprocessSchema},
     },
 };
 

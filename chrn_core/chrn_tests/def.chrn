@@ -37,8 +37,7 @@ nest->
         // f: nothing::Person,
         // another: core::erson
         // state: State
-        // p: str #scient The error emitted by this should be able to place the directive pointers
-                          // directly under #scient. Too greedy. Feed them less.
+        // The unknown-directive diagnostic should point directly under #scient.
         // p: str #scient The
         // name: str
         // age: u8

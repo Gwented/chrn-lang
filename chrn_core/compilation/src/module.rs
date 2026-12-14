@@ -105,7 +105,6 @@ pub fn extract_main(
     // Or at least warn it's inaccurate, or just, separate stages.
     cfg.perf_tracker_mut().start(main_src_id);
 
-    //TODO: -- SHARE --
     let mut region_arena: Arena<SourceRegion, SourceRegionId> = Arena::with_capacity(1);
     let main_region_id = SourceRegionId::new(0);
 
@@ -147,7 +146,6 @@ pub fn extract_main(
                 return Err(ModuleInitError::new(None, src_manager, interner, cfg_err));
             }
         };
-    //TODO: -- SHARE --
 
     // NOTE: Aliasing maybe.
     let main_name_id = match src_manager.extract_source(main_src_id) {
@@ -706,7 +704,6 @@ pub fn load_source(
 }
 
 /// Rejects reserved module identifiers, attributing the diagnostic to `src_id`.
-/// Callers can annotate the returned builder with the declaration or import span.
 pub fn ensure_not_reserved(
     name_id: InternedIdUTF8,
     src_id: SourceId,

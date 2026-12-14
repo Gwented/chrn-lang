@@ -219,9 +219,6 @@ static SERIALIZE_AS_VALS: [OptionSchemaRestrictedValue; 5] = [
     ),
 ];
 
-//TODO: Need a more sophisticated type checking system here since we need something like #bin to be
-//an integer AND the actual given input to be integer.
-//TODO: Should check if it's something like bin, scient, etc.
 const OPT_SERIALIZE_AS: OptionSchema = OptionSchema::new(
     OptionSchemaKind::SerializeAs,
     // str

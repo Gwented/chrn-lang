@@ -22,6 +22,7 @@ use chrn_utils::{
     source_utils::source_span::SourceSpan,
 };
 
+use crate::id_tag_decls::DirectiveUnparameterizedTag;
 use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
 use crate::script_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
@@ -464,7 +465,7 @@ impl ScriptCompiler {
         }
     }
 
-    // pub(super) fn get_directive_inline(
+    // pub(super) fn get_directive_unparameterized(
     //     &self,
     //     sym_id: TaggedId<SymbolId, DirectiveTag>,
     // ) -> &DirectiveUnparameterized {
@@ -476,6 +477,58 @@ impl ScriptCompiler {
     //     }
     // }
     //
+
+    pub(super) fn get_directive(&self, impl_id: TaggedId<ImplId, DirectiveTag>) -> &Directive {
+        match &self.impls[impl_id.inner()] {
+            sym_info => match &sym_info.kind {
+                ImplHirKind::Directive(directive_id) => &self.directives[*directive_id],
+                _ => unreachable!(),
+            },
+        }
+    }
+
+    pub(super) fn get_directive_mut(
+        &mut self,
+        impl_id: TaggedId<ImplId, DirectiveTag>,
+    ) -> &mut Directive {
+        match &self.impls[impl_id.inner()] {
+            sym_info => match &sym_info.kind {
+                ImplHirKind::Directive(directive_id) => &mut self.directives[*directive_id],
+                _ => unreachable!(),
+            },
+        }
+    }
+
+    pub(super) fn get_directive_unparam(
+        &self,
+        impl_id: TaggedId<ImplId, DirectiveUnparameterizedTag>,
+    ) -> &DirectiveUnparameterized {
+        match &self.impls[impl_id.inner()] {
+            sym_info => match &sym_info.kind {
+                ImplHirKind::Directive(directive_id) => match &self.directives[*directive_id] {
+                    Directive::Unparameterized(direct) => direct,
+                    _ => unreachable!(),
+                },
+                _ => unreachable!(),
+            },
+        }
+    }
+
+    pub(super) fn get_directive_unparam_mut(
+        &mut self,
+        impl_id: TaggedId<ImplId, DirectiveUnparameterizedTag>,
+    ) -> &mut DirectiveUnparameterized {
+        match &self.impls[impl_id.inner()] {
+            sym_info => match &sym_info.kind {
+                ImplHirKind::Directive(directive_id) => match &mut self.directives[*directive_id] {
+                    Directive::Unparameterized(direct) => direct,
+                    _ => unreachable!(),
+                },
+                _ => unreachable!(),
+            },
+        }
+    }
+
     pub(super) fn get_directive_param(
         &self,
         impl_id: TaggedId<ImplId, DirectiveParameterizedTag>,
@@ -483,7 +536,7 @@ impl ScriptCompiler {
         match &self.impls[impl_id.inner()] {
             sym_info => match &sym_info.kind {
                 ImplHirKind::Directive(directive_id) => match &self.directives[*directive_id] {
-                    Directive::Preprocess(direct) => direct,
+                    Directive::Parameterized(direct) => direct,
                     _ => unreachable!(),
                 },
                 _ => unreachable!(),
@@ -498,7 +551,7 @@ impl ScriptCompiler {
         match &self.impls[impl_id.inner()] {
             sym_info => match &sym_info.kind {
                 ImplHirKind::Directive(directive_id) => match &mut self.directives[*directive_id] {
-                    Directive::Preprocess(direct) => direct,
+                    Directive::Parameterized(direct) => direct,
                     _ => unreachable!(),
                 },
                 _ => unreachable!(),
@@ -987,7 +1040,7 @@ impl ScriptCompiler {
         // );
         //
         // self.syms.push(sym);
-        self.directives.push(Directive::Inline(directive));
+        self.directives.push(Directive::Unparameterized(directive));
     }
 
     fn register_directive_const(
@@ -1012,7 +1065,7 @@ impl ScriptCompiler {
         // );
 
         // self.syms.push(sym);
-        self.directives.push(Directive::Inline(directive));
+        self.directives.push(Directive::Unparameterized(directive));
     }
 
     /// Creates scope with the constants needed for an `override` section to function then returns

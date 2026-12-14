@@ -68,7 +68,7 @@ front->
         enum Opt {
                 // o: Equals
                 o: char
-            } #unicode
+            }
         struct Forb {
             p: def::Person
             root_holder: Runtime
@@ -91,6 +91,7 @@ front->
     //
     // IDE should do the "thing: {Thing}" thing where it has the thing in grey
     complex->
+    for Opt=>o { serialize_as = "unicode" }
     List<i32> {}
     State1 {state2 {}} def::x {}/*
         // How can one field depth be enforced while still keeping the concept of generic config usage 

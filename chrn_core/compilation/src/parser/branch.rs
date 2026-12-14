@@ -24,7 +24,7 @@ pub(super) enum Branch {
     Cond,
     Type,
     ArgList,
-    /// #warn, #scient, etc
+    /// `#warn`, `#ignore`
     Directive,
 }
 

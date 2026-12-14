@@ -67,7 +67,7 @@ use crate::semantic::checker_helpers::{DuplicateIdentResult, DuplicateTracker};
 use crate::semantic::compilation_unit::CompilationUnit;
 use crate::semantic::evaluator::{BinaryOpResult, UnaryOpResult};
 use crate::semantic::hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo};
-use crate::semantic::hir::hir_directives::DirectivePreprocessSchema;
+use crate::semantic::hir::hir_directives::{DirectiveClass, DirectivePreprocessSchema};
 use crate::semantic::hir::hir_exprs::{
     ExprHir, Param, PossibleMember, ResolvedExpr, ResolvedExprMetadata,
 };
@@ -105,8 +105,6 @@ pub struct TypeResolver<'a> {
     cfg: &'a mut ChrnConfig,
     interner: &'a mut Intern,
     compiler: &'a mut ScriptCompiler,
-    //TODO: Do we detach this?
-    //No
     ty_ctx: TypeContext,
     summary: SourceDiagnosticSummary,
 }
@@ -182,8 +180,8 @@ impl<'res> TypeResolver<'res> {
                 CompilationUnit::ConfigRoot(impl_id) => {
                     self.resolve_cfg_root(impl_id, &mut ident_tracker, env)
                 }
-                CompilationUnit::DirectivePreprocess(impl_id) => {
-                    self.resolve_preprocess_directive(impl_id, env)
+                CompilationUnit::DirectiveParameterized(impl_id) => {
+                    self.resolve_parameterized_directive(impl_id, env)
                 }
             }
             ident_tracker.clear();
@@ -465,10 +463,8 @@ impl<'res> TypeResolver<'res> {
         summary
     }
 
-    fn resolve_preprocess_directive(
+    fn resolve_parameterized_directive(
         &mut self,
-        //TODO: A paramterized directive is a type of directive that CAN be preprocessed.
-        //Not innate. Encode this.
         parent_impl_id: TaggedId<ImplId, DirectiveParameterizedTag>,
         env: &ResolverEnv,
     ) {
@@ -479,17 +475,20 @@ impl<'res> TypeResolver<'res> {
 
         let initial_scope = AssociatedScopeKind::Module(env.current_mod);
 
-        if DirectivePreprocessSchema::try_from_interned_id(abs_direct.sp_name_id.inner).is_none() {
-            let preset_err = PresetErr::UnknownDirective(abs_direct.sp_name_id.clone());
-            preset_reporter::report_preset(
-                self.compiler,
-                &mut self.summary,
-                preset_err,
-                env.region,
-                self.cfg,
-                self.interner,
-            );
-            return;
+        let class = match DirectiveClass::try_from_interned_id(abs_direct.sp_name_id.inner) {
+            Some(class) => class,
+            None => {
+                let preset_err = PresetErr::UnknownDirective(abs_direct.sp_name_id.clone());
+                preset_reporter::report_preset(
+                    self.compiler,
+                    &mut self.summary,
+                    preset_err,
+                    env.region,
+                    self.cfg,
+                    self.interner,
+                );
+                return;
+            }
         };
 
         let mut args = Vec::with_capacity(abs_direct.sp_args.inner.len());
@@ -523,8 +522,10 @@ impl<'res> TypeResolver<'res> {
 
         let direct = self.compiler.get_directive_param_mut(parent_impl_id);
 
-        debug_assert_eq!(direct.args, None);
-        direct.args = Some(SpannedContainer::new(args, abs_direct.sp_args.span));
+        debug_assert_eq!(direct.sp_args.inner.is_empty(), true);
+        debug_assert_eq!(direct.class, None);
+        direct.sp_args.inner = args;
+        direct.class = Some(class);
     }
 
     fn resolve_var(&mut self, parent_sym_id: TaggedId<SymbolId, VarTag>, env: &ResolverEnv) {

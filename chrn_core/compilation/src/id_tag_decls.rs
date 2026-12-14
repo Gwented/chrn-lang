@@ -10,6 +10,7 @@ tag_decl!(
     ConfigRootTag,
     DirectiveTag,
     DirectiveParameterizedTag,
+    DirectiveUnparameterizedTag,
     FieldTag,
     VariantTag,
     ExternTypeTag,

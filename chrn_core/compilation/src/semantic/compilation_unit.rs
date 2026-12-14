@@ -13,6 +13,6 @@ pub enum CompilationUnit {
     Enum(TaggedId<SymbolId, EnumTag>),
     Alias(TaggedId<SymbolId, AliasTag>),
     Var(TaggedId<SymbolId, VarTag>),
-    DirectivePreprocess(TaggedId<ImplId, DirectiveParameterizedTag>),
+    DirectiveParameterized(TaggedId<ImplId, DirectiveParameterizedTag>),
     ConfigRoot(TaggedId<ImplId, ConfigRootTag>),
 }

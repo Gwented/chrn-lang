@@ -32,6 +32,7 @@ print(x: i32, x: char)
 // let x = f128::MAX
 // let x: List<ArbitraryInteger> = [[24]]
 
+#max_numeric_bits(1)
 // Should have a note to put keywords that can only be used in a particular section to be put in
 // said section.
 /*override JAVA {
@@ -60,19 +61,16 @@ len: uptr // #ignore_ident
 
 nest->
 export struct A { a: i32}
-// enum Enum {e }
 enum Enum {e }
-struct Many {e: u32}
+struct Many {e: u32} #ignore_ident
 complex->
-
 for Enum=>e {
-    default_val = "2"
+    default_val = cap_idents
     // Please formalize this im confused i dont know what an option is
     // "bin" <-
     //cases = ["camelCase", "UpperCamelCase", "snake_case", "SCREAMING_SNAKE_CASE"]
 }
 
-// Brings the concern of if #bin,#scient,etsy., should be schema opts
 for front capacity {
     // Fix non-const functions like IsEmpty being let through.
     // default_val = [IsEmpty]

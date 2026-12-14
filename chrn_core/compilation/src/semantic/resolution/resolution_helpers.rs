@@ -5,13 +5,9 @@ use chrn_utils::{
 
 use crate::{
     lookup::scopes::scopes_concepts::{
-        self, AssociatedScopeKind, ScopeLookupPattern, ScopeLookupPreferenceFlags, ScopeType,
-        SymbolLookupOutput,
+        AssociatedScopeKind, ScopeLookupPattern, ScopeLookupPreferenceFlags, ScopeType,
     },
-    parser::ast::{
-        ast_exprs::{AbstractGeneric, PathSegment, TypeExpr},
-        ast_stmts::AbstractOptionAssignment,
-    },
+    parser::ast::ast_exprs::{AbstractGeneric, PathSegment, TypeExpr},
     resolvers::resolver_env::ResolverEnv,
     script_compiler::ScriptCompiler,
     semantic::{
@@ -87,6 +83,7 @@ pub(crate) fn resolve_static_access_ret_preset(
 pub(crate) fn resolve_generic_ret_preset(
     compiler: &mut ScriptCompiler,
     // Span me a new container
+    // What? What does this mean?
     generic: &AbstractGeneric,
     associated_scope: AssociatedScopeKind,
     ty_expr_span: SourceSpan,

@@ -22,8 +22,6 @@ First {
 // If there is no tab, why pay the indentation overhead of if there were CCurlies?
 // The first seems -$#9)$ ok this is the format [ADDRESS ME]
 
-// There's some level of oddity in what should be a type directive (As it's called internally) and what should be an "Option". Something like `#ignore` seems best as an actual directive, but `#unicode` sound like an option that should just expect to be applied to `char`, rather than an entire directive. We'll see.
-
 # Language intent
 - This is a configuration/scripting language that is meant to have a serialized data representation paired with it which allows for typing cross-language serialization configuration. This allows for the avoidance of any annotations or macros that would be required inline in a language, and most favorably allows for cross-language serial configuration. The config language can either use the keyword [`bind`](#keywords) to define where the serialized file is, or use `@def` and `@end` syntax inside the serialized data itself which allows for the same behavior.
 
@@ -382,7 +380,7 @@ front->
 `front` allows for:
 - Defining serialized data
 - Using [conditions](#predicate-keywords) ([[IsWhitespace, Regex("a-zA-Z")]])
-- Using [directives](#directives) (#warn/#octal)
+- Using [directives](#directives) (`#warn`, `#ignore`)
 
 Searchable sections: `nest` and `neutral`
 
@@ -404,7 +402,7 @@ front->
 `nest` allows for:
 - Defining nested data
 - Expressing [type boundaries](#predicate-keywords) ([[IsWhitespace, Equals("Hi")]])
-- Using [directives](#directives) (#warn/#octal)
+- Using [directives](#directives) (`#warn`, `#ignore`)
 
 Searchable sections: `front`, `nest` and `neutral`
 
@@ -651,17 +649,12 @@ complex->
 
 ## Directives
 
-- Directives change how the compiler interprets certain code. This can range from changing how serialized data is represented to changing default runtime behavior.
+- Directives control error handling for serialized data and compiler settings.
 
 `#warn`: Would warn instead of terminating upon seeing a wrongful constraint of any kind.
 
 `#ignore`: Ignores all errors for the what this is applied to for serialized data related errors.
 
-`#scient`, `#hex`, `#bin`, `#octal`: Numeric notations to output in serialized file instead of base ten.
-
-`#unicode`: Output characters as their unicode such as '\u{1F480}' instead of '💀'
-
-(This abstraction is bad change it)
 ### Preprocessed directives
 
 // There's nothing ENTIRELY stopping this from just taking in a variable and expecting that it's in the main file and not a complex variable dependent operation, or at least only dependent on variables defined before the directive. Please don't do this it's not worth it. Please. At least wait. please. Ok.
@@ -690,30 +683,7 @@ complex->
         } #ignore
         // #ignore is applied to everything in this struct innately
 
-        // Enforces that all types within `Color` will be serialized in hex form
-        enum Color {Red: Tuple<u8> Blue: Tuple<u8> Green: Tuple<u8> } #hex
-```
-
-Important examples:
-```chrn
-front->
-    // This is fine because #bin expects numeric
-    num: i32 #bin
-
-    // Although all of Point satisfies numeric, this is an error because it's not clear what this should
-    // apply to. Should this apply to Point, but only for this specific field instance? (Wait should it?)
-    // Adding this maybe
-
-    point: Point #bin
-
-    // This is fine because neither of these have type boundaries
-    other_point: Point #warn #ignore
-nest->
-    struct Point {
-        x: i64
-        y: i64
-    // This works fine because it's declaring this at the struct level
-    } #bin
+        enum Color {Red: Tuple<u8> Blue: Tuple<u8> Green: Tuple<u8> }
 ```
 
 ## Conditions
@@ -745,7 +715,7 @@ let stuff = cherning::MAGIC_NUMBER * 2
 
 front->
 name: str
-age: u8 #warn #bin
+age: u8 #warn
 pets: List<Pet> [!IsEmpty, Range(5, 15)]
 opinionated_c: core::i32
 
@@ -755,7 +725,7 @@ struct Pet {
     color: Color
 }
 
-enum Color {Red: Tuple<u8> Blue: Tuple<u8> Green: Tuple<u8> } #hex
+enum Color {Red: Tuple<u8> Blue: Tuple<u8> Green: Tuple<u8> }
 
 complex->
 @end
@@ -788,4 +758,7 @@ matrix: Tensor2<f32>
 Unified serialization rules for any md file.
 Yaml, XML(Forgot this existed), Json, BINARY(I don't know) BINARY, BINARY, BINARY, BINARY
 
-# CEREAL
+# IGNORE
+`#scient`, `#hex`, `#bin`, `#octal`: Numeric notations to output in serialized file instead of base ten.
+
+`#unicode`: Output characters as their unicode such as '\u{1F480}' instead of '💀'

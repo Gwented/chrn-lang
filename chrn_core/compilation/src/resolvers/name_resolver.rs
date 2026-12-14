@@ -6,6 +6,7 @@ use chrn_utils::{
         DiagnosticLevel, SourceDiagnostic, SourceDiagnosticSink, SourceDiagnosticSummary,
         annotations::AnnotationKind,
     },
+    utils::containers::SpannedContainer,
 };
 
 use crate::{
@@ -127,13 +128,13 @@ impl NamespaceResolver<'_> {
                                 self.register_config_root(abs_cfg, ast_id, scope_type, env),
                             ),
                             AbstractImpl::Directive(abs_direct) => {
-                                // May or may not be broadly applicable to inline and preprocess
-                                let Some(direct) = self.register_directive_preprocess(
+                                // May or may not be broadly applicable to unparameterized and preprocess directives
+                                let Ok(direct) = self.register_directive_parameterized(
                                     abs_direct, ast_id, scope_type, env,
                                 ) else {
                                     continue;
                                 };
-                                CompilationUnit::DirectivePreprocess(direct)
+                                CompilationUnit::DirectiveParameterized(direct)
                             }
                         }
                     }
@@ -152,29 +153,25 @@ impl NamespaceResolver<'_> {
         (comp_units, summary)
     }
 
-    /// Registers `DirectivePreprocess` as a directive
+    /// Registers `DirectiveParameterized` as a directive
     ///
     /// Does not insert identifier into scope if it collides with an existent identifier. Still
     /// registers.
-    fn register_directive_preprocess(
+    fn register_directive_parameterized(
         &mut self,
         abs_direct: &AbstractDirectiveParameterized,
         ast_id: AstId,
         scope_type: ScopeType,
         env: &RegistrationEnv,
-        //TEST: Is option because we have no representation for a directive that is invalid.
-        //May change, but doesn't matter because user-defined directives will not exist.
-        //Also returning `None` instead of the usual `Err(())` as a test of, idk
-    ) -> Option<TaggedId<ImplId, DirectiveParameterizedTag>> {
+    ) -> Result<TaggedId<ImplId, DirectiveParameterizedTag>, ()> {
         debug_assert!(matches!(scope_type, ScopeType::Neutral));
-
         _ = self.compiler.push_scope(scope_type, env.current_mod);
 
         let impl_id = self.compiler.impls.make_id();
         let tagged = impl_id.into_tagged::<DirectiveParameterizedTag>();
         let direct_id = self.compiler.directives.make_id();
-
-        let direct = DirectiveParameterizedHir::new(abs_direct.sp_name_id.clone(), None);
+        let sp_args = SpannedContainer::new(Vec::new(), abs_direct.sp_args.span);
+        let direct = DirectiveParameterizedHir::new(abs_direct.sp_name_id.clone(), sp_args, None);
 
         let impl_hir = ImplHir::new(
             impl_id,
@@ -185,7 +182,7 @@ impl NamespaceResolver<'_> {
 
         self.compiler.directives.push(direct.into());
         self.compiler.impls.push(impl_hir);
-        Some(tagged)
+        Ok(tagged)
     }
 
     /// Registers `ConfigRoot` as an `ImplHir`
@@ -589,21 +586,17 @@ impl NamespaceResolver<'_> {
         //NOTE: Suspicious
         let orig_sym = &self.compiler.syms[orig_sym_id];
         let orig_ast_id = orig_sym.ast_id.expect(USER_SYMBOL_EXPECTED);
+        let orig_span = env.ast_info.get_decl(orig_ast_id).span();
 
         let dup_ast_id = self.compiler.syms[dup_sym_id]
             .ast_id
             .expect(USER_SYMBOL_EXPECTED);
-
         let dup_name = self.interner.extract_utf8_str(orig_sym.name_id);
-        let scope_type = orig_sym.scope_origin;
-
-        let orig_span = env.ast_info.get_decl(orig_ast_id).span();
         let dup_span = env.ast_info.get_decl(dup_ast_id).span();
 
-        let core_msg = format!(
-            "Duplicate identifier `{dup_name}` in section `{}`",
-            &scope_type
-        );
+        let scope_type = orig_sym.scope_origin;
+
+        let core_msg = format!("Duplicate identifier `{dup_name}` in section `{scope_type}`",);
 
         let src_diag = SourceDiagnostic::builder(
             ErrorCode::ScopeErr.into(),

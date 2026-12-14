@@ -1,5 +1,5 @@
 use chrn_utils::{
-    id_types::{MemberId, SymbolId, TypeId, InternedIdUTF8, id_tags},
+    id_types::{InternedIdUTF8, MemberId, SymbolId, TypeId, id_tags},
     loop_abort,
 };
 

@@ -41,8 +41,8 @@ use crate::{
         hir::{
             hir_concepts::Type,
             hir_directives::{
-                Directive, DirectivePreprocessExpectInput, DirectivePreprocessSchema,
-                DirectiveUnparameterized,
+                Directive, DirectiveClass, DirectivePreprocessExpectInput,
+                DirectivePreprocessSchema, DirectiveUnparameterized,
             },
             hir_impls::{ConfigMember, ConfigMemberMetadataKind, ConfigRootKind},
             hir_symbols::MemberSymbolKind,
@@ -94,7 +94,7 @@ impl<'a> ConstraintResolver<'a> {
                 CompilationUnit::Alias(sym_id) => self.resolve_alias(sym_id, env),
                 CompilationUnit::Var(sym_id) => self.resolve_var(sym_id, env),
                 CompilationUnit::ConfigRoot(impl_id) => self.resolve_cfg_root(impl_id, env),
-                CompilationUnit::DirectivePreprocess(impl_id) => {
+                CompilationUnit::DirectiveParameterized(impl_id) => {
                     self.resolve_param_directive(impl_id, env)
                 }
             }
@@ -114,91 +114,97 @@ impl<'a> ConstraintResolver<'a> {
         env: &ResolverEnv,
     ) {
         let direct = self.compiler.get_directive_param(parent_impl_id);
-        let Some(args) = &direct.args else {
+        let Some(class) = &direct.class else {
             return;
         };
+        let sp_args = &direct.sp_args;
 
-        let schema = DirectivePreprocessSchema::try_from_interned_id(direct.sp_name_id.inner)
-            .expect("`TypeResolver` did not check correctly");
+        match class {
+            // Has no directive that uses this yet
+            DirectiveClass::Standard => unimplemented!(),
+            DirectiveClass::Preprocess => {
+                let schema =
+                    DirectivePreprocessSchema::try_from_interned_id(direct.sp_name_id.inner)
+                        .expect("`TypeResolver` not assign `DirectiveClass` correctly");
 
-        // To avoid diagnostic pollution
-        let mut times_reported = 0;
+                // To avoid diagnostic pollution
+                let mut times_reported = 0;
 
-        // Does not return as to not lose the more granular arg diagnostics
-        if args.inner.len() != schema.arg_layout.arg_len() {
-            let preset_err = PresetErr::ArgCountMismatch {
-                expected: schema.arg_layout.arg_len() as u16,
-                found: args.inner.len() as u16,
-                span: args.span,
-            };
-            preset_reporter::report_preset(
-                self.compiler,
-                &mut self.summary,
-                preset_err,
-                env.region,
-                self.cfg,
-                self.interner,
-            );
-            times_reported += 1;
-        }
+                // Does not return as to not lose the more granular arg diagnostics
+                if sp_args.inner.len() != schema.arg_layout.arg_len() {
+                    let preset_err = PresetErr::ArgCountMismatch {
+                        expected: schema.arg_layout.arg_len() as u16,
+                        found: sp_args.inner.len() as u16,
+                        span: sp_args.span,
+                    };
+                    preset_reporter::report_preset(
+                        self.compiler,
+                        &mut self.summary,
+                        preset_err,
+                        env.region,
+                        self.cfg,
+                        self.interner,
+                    );
+                    times_reported += 1;
+                }
 
-        // let mut inputs = Vec::with_capacity(schema.arg_layout.arg_len());
+                for (schema_arg_idx, schema_arg) in schema.arg_layout.args().iter().enumerate() {
+                    // Making sure we don't exceed either of their len
+                    if schema_arg_idx == sp_args.inner.len() {
+                        break;
+                    }
 
-        for (schema_arg_idx, schema_arg) in schema.arg_layout.args().iter().enumerate() {
-            // Making sure we don't exceed either of their len
-            if schema_arg_idx == args.inner.len() {
-                break;
+                    let expr = &self.compiler.exprs[sp_args.inner[schema_arg_idx]];
+                    let val_id_opt = &self.compiler.val_infos[expr.val_info_id].const_val_id;
+
+                    // Was already reported so we need to skip
+                    let Some(val_id) = &val_id_opt else {
+                        continue;
+                    };
+
+                    let val = &self.compiler.vals[*val_id];
+                    let Some(input) = DirectivePreprocessExpectInput::from_val(val, &expr.expr_hir)
+                    else {
+                        let core_msg =
+                            format!("No directive uses input `{}`", val.kind().to_classified());
+                        let builder = SourceDiagnostic::builder(
+                            None,
+                            DiagnosticLevel::Error,
+                            core_msg,
+                            env.region.src_id,
+                        )
+                        .add_annotation(expr.meta.expect_user(), AnnotationKind::Primary, None)
+                        .add_note("May change");
+                        self.summary.push_diag(builder.build());
+                        continue;
+                    };
+
+                    if let Err(constraint_err) = schema_arg.allows(&input) {
+                        let direct_err = DirectiveError::ParameterMismatch {
+                            direct_schema_kind: schema.kind,
+                            arg_idx: schema_arg_idx,
+                            constraint_err,
+                            sp_found_val_kind: SpannedContainer::new(
+                                val.kind(),
+                                expr.meta.expect_user(),
+                            ),
+                        };
+                        preset_reporter::report_preset(
+                            self.compiler,
+                            &mut self.summary,
+                            direct_err.into(),
+                            env.region,
+                            self.cfg,
+                            self.interner,
+                        );
+                        times_reported += 1;
+                    };
+                }
+
+                if times_reported > 0 {
+                    return;
+                }
             }
-
-            //TODO: max_numeric_bits wants literals so we have to discern in constraints, somehow.
-            //What about a general value formatting kind where it may be a literal or variable? Tokens
-            //know if they're a literal so.
-            let expr = &self.compiler.exprs[args.inner[schema_arg_idx]];
-            let val_id_opt = &self.compiler.val_infos[expr.val_info_id].const_val_id;
-
-            // Was already reported so we need to skip
-            let Some(val_id) = &val_id_opt else {
-                continue;
-            };
-
-            let val = &self.compiler.vals[*val_id];
-            let Some(input) = DirectivePreprocessExpectInput::from_val(val, &expr.expr_hir) else {
-                let core_msg = format!("No directive uses input `{}`", val.kind().to_classified());
-                let builder = SourceDiagnostic::builder(
-                    None,
-                    DiagnosticLevel::Error,
-                    core_msg,
-                    env.region.src_id,
-                )
-                .add_annotation(expr.meta.expect_user(), AnnotationKind::Primary, None)
-                .add_note("May change");
-                self.summary.push_diag(builder.build());
-                continue;
-            };
-
-            if let Err(constraint_err) = schema_arg.allows(&input) {
-                let direct_err = DirectiveError::ParameterMismatch {
-                    direct_schema_kind: schema.kind,
-                    arg_idx: schema_arg_idx,
-                    constraint_err,
-                    sp_found_val_kind: SpannedContainer::new(val.kind(), expr.meta.expect_user()),
-                };
-                preset_reporter::report_preset(
-                    self.compiler,
-                    &mut self.summary,
-                    direct_err.into(),
-                    env.region,
-                    self.cfg,
-                    self.interner,
-                );
-                times_reported += 1;
-            };
-
-            // inputs.push(input);
-        }
-
-        if times_reported > 0 {
-            return;
         }
         // May not need more here
 
@@ -773,7 +779,9 @@ impl<'a> ConstraintResolver<'a> {
         }
 
         for sp_directive in &type_def.directives {
-            let Directive::Inline(directive) = &self.compiler.directives[sp_directive.inner] else {
+            let Directive::Unparameterized(directive) =
+                &self.compiler.directives[sp_directive.inner]
+            else {
                 unreachable!()
             };
             match &ty_info.ty {
@@ -1163,14 +1171,18 @@ impl<'a> ConstraintResolver<'a> {
             let field = self.compiler.get_field(*memb_id);
             let ty_span = abs_struct.fields[i].sp_ty_expr.span;
 
-            for sp_directive in &struct_def.glob_directives {
-                let directive = &self.compiler.directives[sp_directive.inner];
+            for sp_direct in &struct_def.glob_directives {
+                //TODO: Change this when a single paramaterized directive is made that is
+                //not a compiler effect
+                let Directive::Unparameterized(direct) = &self.compiler.directives[sp_direct.inner]
+                else {
+                    unreachable!()
+                };
                 if let Err(Some(preset_err)) = self.check_directive(
                     field.type_id,
                     abs_struct.name_span,
                     ty_span,
-                    todo!(),
-                    // &SpannedContainerRef::new(&directive.clone().into(), sp_directive.span),
+                    &SpannedContainerRef::new(&direct, sp_direct.span),
                     &mut vec![],
                     env,
                 ) {

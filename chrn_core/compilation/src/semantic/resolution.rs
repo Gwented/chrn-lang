@@ -1,6 +1,6 @@
 //! General resolution functions
 
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use chrn_utils::intern::UTF8Tag;
 pub(crate) mod resolution_concepts;
 pub(crate) mod resolution_helpers;
 
@@ -15,7 +15,7 @@ use crate::{
     lookup::scopes::{
         self,
         scopes_concepts::{
-            self, AssociatedScopeKind, ScopeLookupPattern, ScopeLookupPreferenceFlags, ScopeType,
+            AssociatedScopeKind, ScopeLookupPattern, ScopeLookupPreferenceFlags, ScopeType,
             SymbolLookupOutput,
         },
     },
@@ -129,16 +129,6 @@ pub fn resolve_type_expr(
                 other => return TypeExprResult::StaticAccessFailure(other),
             };
 
-            // TODO: Should this be something where `resolve_static_access` explicitly returns it so
-            // that the caller isn't in charge of this? Probably.
-            //
-            // If len == 1 then nothing was accessed so no restrictions given
-            let new_lookup_pat = if sp_path_segs.len() == 1 {
-                ScopeLookupPattern::NoRestrictions
-            } else {
-                ScopeLookupPattern::NamespaceOnly
-            };
-
             let last_segment = &sp_path_segs[sp_path_segs.len() - 1];
 
             match &last_segment.inner {
@@ -158,7 +148,7 @@ pub fn resolve_type_expr(
                     )
                 }
                 PathSegment::Generic(generic) => {
-                    //NOTE: This avoids turning the generic into a new owned type expr by giving the
+                    //This avoids turning the generic into a new owned type expr by giving the
                     //generic a specific resolution function, which isn't under a generic
                     //requirement for an owned `TypeExpr`
                     return resolve_generic(
@@ -175,7 +165,7 @@ pub fn resolve_type_expr(
     }
 }
 
-/// Generic specific resolution function
+/// Generic-specific resolution function
 fn resolve_generic(
     compiler: &mut ScriptCompiler,
     // Span me a new container
@@ -239,7 +229,6 @@ fn resolve_generic(
 
                 return TypeExprResult::Type(type_id);
             }
-            //TEST: TEST:
             BuiltinTypeKind::Tuple => {
                 let mut elems: Vec<TypeId> = Vec::with_capacity(generic.inputs.len());
 

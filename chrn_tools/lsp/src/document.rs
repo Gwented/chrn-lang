@@ -9,7 +9,7 @@
 //! | [`KEYWORD_DOCS`]      | `Keyword as usize`          | 16     |
 //! | [`BUILTIN_TYPE_DOCS`] | `BuiltinTypeKind as usize`  | 27     |
 //! | [`FUNC_DOCS`]         | `BuiltinFuncKind as usize`  | 7      |
-//! | [`DIRECTIVE_DOCS`]    | preloaded [`InternedIdUTF8`]     | 7      |
+//! | [`DIRECTIVE_DOCS`]    | preloaded [`InternedIdUTF8`]     | 3      |
 //! | [`CONFIG_OPTION_DOCS`]| preloaded [`InternedIdUTF8`]     | 3      |
 //!
 //! ## Alignment invariant
@@ -23,12 +23,15 @@
 //! index directly into these arrays; an out-of-bounds index will panic at runtime.
 
 #[cfg(test)]
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use chrn_utils::{
+    id_types::InternedId,
+    intern::{self, UTF8Tag},
+};
 use chrn_utils::{
     id_types::InternedIdUTF8,
     intern::{
-        INTERNED_BIN, INTERNED_CASES, INTERNED_DEFAULT_VAL, INTERNED_HEX, INTERNED_IDENTS,
-        INTERNED_IGNORE, INTERNED_MAX_NUMERIC_BITS, INTERNED_OCTAL, INTERNED_SCIENT, INTERNED_WARN,
+        INTERNED_CASES, INTERNED_DEFAULT_VAL, INTERNED_IDENTS, INTERNED_IGNORE,
+        INTERNED_MAX_NUMERIC_BITS, INTERNED_WARN,
     },
 };
 use compilation::semantic::hir::hir_symbols::BuiltinFuncKind;
@@ -88,11 +91,7 @@ impl Document {
         match name_id.inner() {
             INTERNED_WARN => Some(&DIRECTIVE_DOCS[0]),
             INTERNED_IGNORE => Some(&DIRECTIVE_DOCS[1]),
-            INTERNED_SCIENT => Some(&DIRECTIVE_DOCS[2]),
-            INTERNED_HEX => Some(&DIRECTIVE_DOCS[3]),
-            INTERNED_BIN => Some(&DIRECTIVE_DOCS[4]),
-            INTERNED_OCTAL => Some(&DIRECTIVE_DOCS[5]),
-            INTERNED_MAX_NUMERIC_BITS => Some(&DIRECTIVE_DOCS[6]),
+            INTERNED_MAX_NUMERIC_BITS => Some(&DIRECTIVE_DOCS[2]),
             _ => None,
         }
     }
@@ -135,12 +134,12 @@ struct Person {
 }
 ```
 
-**Field conditions and directives (condition and whole-type analysis unfinished):**
+**Field and struct directive syntax (analysis unfinished):**
 ```chrn
 nest->
 struct Person {
-    name: str [!IsEmpty]
-    age: u8 #hex
+    name: str
+    age: u8 #ignore
 } #warn
 ```
 A directive after the closing brace applies to the whole struct."#,
@@ -162,12 +161,12 @@ enum Color {
 }
 ```
 
-**Variant and enum directives (whole-type analysis unfinished):**
+**Variant and enum directive syntax (analysis unfinished):**
 ```chrn
 nest->
 enum Status {
     Pending
-    Complete: u32 #hex
+    Complete: u32 #ignore
 } #warn
 ```
 A directive after the closing brace applies to the whole enum."#,
@@ -859,7 +858,7 @@ front->
 /// Hover documentation for each Chern directive.
 ///
 /// Indexed by preloaded [`InternedIdUTF8`] via [`Document::directive_docs`].
-pub static DIRECTIVE_DOCS: [Document; 7] = [
+pub static DIRECTIVE_DOCS: [Document; 3] = [
     Document {
         key: "warn",
         description: "Selects a warning instead of an error for failed serialized-data constraints",
@@ -919,130 +918,6 @@ enum Choice { First: str Second: str } #ignore
 alias ApplyDirective() = #ignore
 front->
     payload: Runtime [ApplyDirective()]
-```"#,
-        ),
-    },
-    Document {
-        key: "scient",
-        description: "Selects scientific notation for serialized numeric output",
-        example: Some(
-            r#"**One value:**
-```chrn
-front->
-    amount: f64 #scient
-```
-
-**Whole struct (analysis unfinished):**
-```chrn
-nest->
-struct Pair { first: f64 second: f64 } #scient
-```
-Put the directive after the closing brace to apply it throughout the declared type.
-
-**Whole enum (analysis unfinished):**
-```chrn
-nest->
-enum Choice { First: f64 Second: f64 } #scient
-```
-
-**Reusable directive (alias analysis unfinished):**
-```chrn
-alias ApplyDirective() = #scient
-front->
-    amount: f64 [ApplyDirective()]
-```"#,
-        ),
-    },
-    Document {
-        key: "hex",
-        description: "Selects hexadecimal notation for serialized numeric output",
-        example: Some(
-            r#"**One value:**
-```chrn
-front->
-    color: u32 #hex
-```
-
-**Whole struct (analysis unfinished):**
-```chrn
-nest->
-struct Pair { first: u32 second: u32 } #hex
-```
-Put the directive after the closing brace to apply it throughout the declared type.
-
-**Whole enum (analysis unfinished):**
-```chrn
-nest->
-enum Choice { First: u32 Second: u32 } #hex
-```
-
-**Reusable directive (alias analysis unfinished):**
-```chrn
-alias ApplyDirective() = #hex
-front->
-    color: u32 [ApplyDirective()]
-```"#,
-        ),
-    },
-    Document {
-        key: "bin",
-        description: "Selects binary notation for serialized numeric output",
-        example: Some(
-            r#"**One value:**
-```chrn
-front->
-    flags: u8 #bin
-```
-
-**Whole struct (analysis unfinished):**
-```chrn
-nest->
-struct Pair { first: u8 second: u8 } #bin
-```
-Put the directive after the closing brace to apply it throughout the declared type.
-
-**Whole enum (analysis unfinished):**
-```chrn
-nest->
-enum Choice { First: u8 Second: u8 } #bin
-```
-
-**Reusable directive (alias analysis unfinished):**
-```chrn
-alias ApplyDirective() = #bin
-front->
-    flags: u8 [ApplyDirective()]
-```"#,
-        ),
-    },
-    Document {
-        key: "octal",
-        description: "Selects octal notation for serialized numeric output",
-        example: Some(
-            r#"**One value:**
-```chrn
-front->
-    permissions: u32 #octal
-```
-
-**Whole struct (analysis unfinished):**
-```chrn
-nest->
-struct Pair { first: u32 second: u32 } #octal
-```
-Put the directive after the closing brace to apply it throughout the declared type.
-
-**Whole enum (analysis unfinished):**
-```chrn
-nest->
-enum Choice { First: u32 Second: u32 } #octal
-```
-
-**Reusable directive (alias analysis unfinished):**
-```chrn
-alias ApplyDirective() = #octal
-front->
-    permissions: u32 [ApplyDirective()]
 ```"#,
         ),
     },
@@ -1220,17 +1095,12 @@ mod tests {
         let expected = [
             (INTERNED_WARN, "warn"),
             (INTERNED_IGNORE, "ignore"),
-            (INTERNED_SCIENT, "scient"),
-            (INTERNED_HEX, "hex"),
-            (INTERNED_BIN, "bin"),
-            (INTERNED_OCTAL, "octal"),
             (INTERNED_MAX_NUMERIC_BITS, "max_numeric_bits"),
         ];
 
         for (id, key) in expected {
             assert_eq!(
-                Document::directive_docs(id.into_tagged::<UTF8Tag>())
-                    .map(|document| document.key),
+                Document::directive_docs(id.into_tagged::<UTF8Tag>()).map(|document| document.key),
                 Some(key),
                 "directive id {} should resolve to {key} documentation",
                 id.id
@@ -1259,6 +1129,19 @@ mod tests {
 
     #[test]
     fn interned_document_lookups_reject_unknown_ids() {
+        for id in [
+            intern::INTERNED_SCIENT,
+            intern::INTERNED_HEX,
+            intern::INTERNED_BIN,
+            intern::INTERNED_OCTAL,
+            intern::INTERNED_UNICODE,
+        ] {
+            assert!(
+                Document::directive_docs(id.into_tagged::<UTF8Tag>()).is_none(),
+                "serialization option value at interned ID {} must have no directive documentation",
+                id.id
+            );
+        }
         assert!(Document::directive_docs(INTERNED_CASES.into_tagged::<UTF8Tag>()).is_none());
         assert!(
             Document::directive_docs(InternedId::new(u32::MAX).into_tagged::<UTF8Tag>()).is_none()

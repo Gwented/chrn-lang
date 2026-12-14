@@ -410,6 +410,7 @@ impl AbstractDirectiveUnparameterized {
 /// Syntax: `#{identifier}({expr}, ..)`
 #[derive(Debug)]
 pub struct AbstractDirectiveParameterized {
+    /// Spanned identifier of `Self`
     pub sp_name_id: SpannedContainer<InternedIdUTF8>,
     /// Arguments and the span of their enclosing parentheses.
     pub sp_args: SpannedContainer<Vec<SpannedContainer<AstExpr>>>,

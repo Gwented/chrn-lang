@@ -85,7 +85,7 @@ impl MemberResolver<'_> {
                     self.resolve_struct(sym_id, &mut ident_tracker, env)
                 }
                 CompilationUnit::Enum(sym_id) => self.resolve_enum(sym_id, &mut ident_tracker, env),
-                CompilationUnit::DirectivePreprocess(_)
+                CompilationUnit::DirectiveParameterized(_)
                 | CompilationUnit::TypeDef(_)
                 | CompilationUnit::Alias(_)
                 | CompilationUnit::Var(_)
