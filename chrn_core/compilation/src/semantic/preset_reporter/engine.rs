@@ -77,20 +77,20 @@ pub(super) fn exec_list_available(
 
     match list_available.kind {
         AvailableKind::Member => {
-            let available_members =
+            let available_membs =
                 member_lookup::collect_members(compiler, *&list_available.type_id);
 
-            if available_members.is_empty() {
+            if available_membs.is_empty() {
                 return (builder, false);
             }
 
-            let s_suffix = s_suffix!(available_members.len());
+            let s_suffix = s_suffix!(available_membs.len());
             available_str.push_str(&format!("member{s_suffix}: "));
 
-            for (i, memb_id) in available_members.iter().enumerate() {
-                let member_name = interner.extract_utf8_str(compiler.sym_membs[*memb_id].name_id());
-                available_str.push_str(&format!("`{member_name}`"));
-                if i + 1 < available_members.len() {
+            for (i, memb_id) in available_membs.iter().enumerate() {
+                let memb_name = interner.extract_utf8_str(compiler.sym_membs[*memb_id].name_id());
+                available_str.push_str(&format!("`{memb_name}`"));
+                if i + 1 < available_membs.len() {
                     available_str.push_str(", ");
                 }
             }

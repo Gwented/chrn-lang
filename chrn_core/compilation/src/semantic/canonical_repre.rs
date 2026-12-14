@@ -1,16 +1,16 @@
 /// Canonical representation of a chrn construct
 #[derive(Debug, Clone)]
-pub struct CanonicalRepre {
+pub struct CanonicalTypeRepre {
     pub repre: String,
 }
 
-impl CanonicalRepre {
+impl CanonicalTypeRepre {
     pub fn new(repre: String) -> Self {
         Self { repre }
     }
 }
 
-impl std::fmt::Display for CanonicalRepre {
+impl std::fmt::Display for CanonicalTypeRepre {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.repre)
     }
@@ -60,4 +60,16 @@ pub enum GeneralIdentOption {
     #[default]
     General,
     Internal,
+}
+
+// May move
+#[derive(Debug)]
+pub struct CanonicalValueRepre {
+    pub repre: String,
+}
+
+impl std::fmt::Display for CanonicalValueRepre {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.repre)
+    }
 }

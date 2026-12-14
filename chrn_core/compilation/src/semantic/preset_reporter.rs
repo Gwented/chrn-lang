@@ -542,7 +542,7 @@ pub(crate) fn create_diag_builder_preset(
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_found_sym_id.span, AnnotationKind::Primary, None)
         }
-        //TODO: Canonical
+        //TODO: The expected should be a canonical OR expectedkind, maybe
         PresetErr::TypeMismatch {
             expected_kind,
             sp_found_type_id,

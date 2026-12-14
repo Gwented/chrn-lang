@@ -1,6 +1,6 @@
 use chrn_utils::{
     arena::Arena,
-    id_types::{InternedIdUTF8, TypeId, ValueId},
+    id_types::{InternedIdUTF8, TypeId, ValueId, ValueInfoId},
     intern::Intern,
 };
 use lang::types::boundaries::TypeBoundaryFlags;
@@ -11,7 +11,7 @@ use crate::{
     semantic::{
         config_schemas::{
             self, AllowedOptionValueProc, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint,
-            OptionSchemaInputShape, OptionSchemaType,
+            OptionSchemaInputShape, OptionSchemaRestrictedValue, OptionSchemaType,
         },
         hir::hir_concepts::{Type, TypeInfo},
         values::{Value, ValueInfo, ValueReduceToOptions, ValueReduceToOutput},
@@ -19,9 +19,32 @@ use crate::{
     walk_type_id_deferred,
 };
 
+#[derive(Debug)]
+pub enum MismatchTarget {
+    Config,
+    ValueInfoId {
+        idx: usize,
+        val_info_id: ValueInfoId,
+    },
+}
+
+// TODO: This can't exist yet because we don't have a reliable way to go value -> identifier beyond
+// just if the failed boundary is a string then put that string in as what was constrained where
+// otherwise the option's name is just used as normal.
+// The discernment desired here is for something like "bin" which requires boundary `Integer` to be
+// pointed out as the thing that wants the particular constraint, not the entirety of
+// `serialize_as`. `serialize_as` is just the thing that owns "bin".
+// #[derive(Debug)]
+// pub enum BoundariesMismatchOptionTarget {
+//     /// The option itself was expecting a particular boundary
+//     Option,
+//     /// The identifier of the value that expects the boundary
+//     OptionVal(InternedIdUTF8),
+// }
+
 /// Result type for schema lookups. This exists due to the fact that there is no `Ok` or `Err`
 /// inherit concept behind whether or not something was found.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum SchemaResult {
     /// Valid schema
     Valid,
@@ -45,26 +68,29 @@ pub enum SchemaResult {
     /// This would mean that `state` fundamentally has no boundaries so any option that may
     /// require the config it's apart of to fulfill some form of boundary would be impossible,
     /// since `state` cannot support boundaries.
-    CannotSupportBoundaries,
-    /// Expected each value to be the same type as the config
-    SameTypeAsConfigMismatch,
+    CannotSupportBoundaries {
+        expected_boundaries: TypeBoundaryFlags,
+    },
+    // Better name please
+    /// Constraint `OptionSchemaConstraint::SameTypeAsConfig` was expected but the config itself
+    /// does not have a type for the option to be constrained under.
+    SameTypeAsConfigMissingConfigType,
+    //TODO: ret value eventually
+    /// Expected the given value to be the same type as the config by constraint
+    /// `OptionSchemaConstraint::SameTypeAsConfig`
+    SameTypeAsConfigMismatch { cfg_type_id: TypeId },
     /// Identifier given doesn't exist for the particular schema
     UnknownOptionName,
-    //TODO: Remove when ready
-    /// Contains the index of the value that failed from the slice of values given
-    BoundariesMismatch {
-        err_idx: usize,
-        required_boundaries: TypeBoundaryFlags,
-        err_boundaries: TypeBoundaryFlags,
+    ValueOptionDoesNotExist {
+        mismatch_target: MismatchTarget,
+        restricted_vals: &'static [OptionSchemaRestrictedValue],
     },
-    // Do functions have boundaries based off return type?
-    /// Option has boundaries but the value being checked is invalid in regards to having boundaries
-    /// in the first place.
-    ///
-    /// Contains the index of the value that failed from the slice of values given
-    NoBoundariesInValue {
-        err_idx: usize,
-        required_boundaries: TypeBoundaryFlags,
+    /// Contains the index of the value that failed
+    BoundariesMismatch {
+        mismatch_target: MismatchTarget,
+        // opt_target: BoundariesMismatchOptionTarget,
+        expected_boundaries: TypeBoundaryFlags,
+        err_type_id: TypeId,
     },
 }
 
@@ -96,15 +122,17 @@ pub fn validate_opt(
     interner: &Intern,
     schema: &ConfigSchema,
     opt_name_id: InternedIdUTF8,
-    opt_val_info: &ValueInfo,
+    opt_val_info_id: ValueInfoId,
     // Confirms that we are being given a const value
     opt_val_id: ValueId,
-    cfg_type_id: TypeId,
+    cfg_type_id_opt: Option<TypeId>,
 ) -> SchemaResult {
     // This messes with past conventions of opt meaning Option<T> not option option Options..
     let Some(schema_opt) = schema.get_opt(opt_name_id) else {
         return SchemaResult::UnknownOptionName;
     };
+
+    let opt_val_info = &compiler.val_infos[opt_val_info_id];
 
     // WARN: When arrays can be typed with no values inside without always being an error this
     // will be valid
@@ -116,38 +144,13 @@ pub fn validate_opt(
     // schema itself, assuming the schema given is right.
     if let Some(opt_constraints) = schema_opt.constraints {
         match opt_constraints {
-            // [1]
-            //TODO: Merge into `OptionSchemaType`
-            // OptionSchemaConstraint::Boundaries(required_boundaries) => {
-            //     let required_boundaries = *required_boundaries;
-            //     // Ok
-            //     for (i, val_info_id) in opt_val_info.iter().enumerate() {
-            //         let val_id = compiler.val_infos[*val_info_id]
-            //             .const_val_id
-            //             .expect("Must have be given const array");
-            //         let val = &compiler.vals[val_id];
-            //         // Since valid or not is not descriptive, we should probably have this
-            //         // as spanned as the other non-assuming result types
-            //         let Some(current_boundaries) = val.kind().boundaries() else {
-            //             return SchemaResult::NoBoundariesInValue {
-            //                 err_idx: i,
-            //                 required_boundaries,
-            //             };
-            //         };
-            //
-            //         if !current_boundaries.overlaps(required_boundaries) {
-            //             return SchemaResult::BoundariesMismatch {
-            //                 err_idx: i,
-            //                 required_boundaries,
-            //                 err_boundaries: current_boundaries,
-            //             };
-            //         }
-            //     }
-            // }
             // [2]
             OptionSchemaConstraint::SameTypeAsConfig => {
+                let Some(cfg_type_id) = cfg_type_id_opt else {
+                    return SchemaResult::SameTypeAsConfigMissingConfigType;
+                };
                 if !typechecker::check_val_aligns_with_ty(compiler, cfg_type_id, opt_val_id) {
-                    return SchemaResult::SameTypeAsConfigMismatch;
+                    return SchemaResult::SameTypeAsConfigMismatch { cfg_type_id };
                 }
             }
             OptionSchemaConstraint::Type(opt_ty) => {
@@ -162,6 +165,7 @@ pub fn validate_opt(
         }
     }
 
+    // Restricted values seems better,,, <- These are '.'
     if let Some(allowed_val_base) = &schema_opt.allowed_vals {
         let opt_val = &compiler.vals[opt_val_id];
 
@@ -184,46 +188,67 @@ pub fn validate_opt(
                             | Value::Char(_)
                             | Value::InternedStr(_)
                             | Value::RuntimeStr(_) => {
-                                let mut is_valid = false;
-                                for restricted_val in or_vals.iter() {
-                                    // Should return allowed value candidates, print at least 5, ...
-                                    // Or maybe check similar first
-                                    is_valid = typechecker::is_same_val(
+                                for (i, restricted_val) in or_vals.iter().enumerate() {
+                                    let is_valid = typechecker::is_same_val(
                                         compiler,
                                         interner,
                                         &restricted_val.val,
                                         reduced_val,
                                     );
 
-                                    if is_valid {
-                                        if let Some(restricted_val_boundaries) =
-                                            restricted_val.boundaries
-                                        {
-                                            let Some(cfg_boundaries) =
-                                                Type::boundaries(compiler, cfg_type_id)
-                                            else {
-                                                todo!("Errno")
+                                    if !is_valid {
+                                        // Should return allowed value candidates, print at least 5, ...
+                                        // Or maybe check similar first
+                                        //
+                                        // We want to span the value, maybe we have target here too?
+                                        if i + 1 == or_vals.len() {
+                                            // I think opt_val is good enough here?
+                                            return SchemaResult::ValueOptionDoesNotExist {
+                                                mismatch_target: MismatchTarget::Config,
+                                                restricted_vals: or_vals,
                                             };
-                                            if !restricted_val_boundaries.overlaps(cfg_boundaries) {
-                                                todo!("Error")
-                                            }
                                         }
-
-                                        break;
+                                        // Not last value so continue
+                                        continue;
                                     }
-                                }
 
-                                if !is_valid {
-                                    todo!("Not valid");
+                                    if let Some(restricted_val_boundaries) =
+                                        restricted_val.boundaries
+                                    {
+                                        let Some(cfg_type_id) = cfg_type_id_opt else {
+                                            return SchemaResult::CannotSupportBoundaries {
+                                                expected_boundaries: restricted_val_boundaries,
+                                            };
+                                        };
+                                        let Some(cfg_boundaries) =
+                                            Type::boundaries(compiler, cfg_type_id)
+                                        else {
+                                            // Config is using an option value that required boundaries
+                                            return SchemaResult::CannotSupportBoundaries {
+                                                expected_boundaries: restricted_val_boundaries,
+                                            };
+                                        };
+                                        if !restricted_val_boundaries.overlaps(cfg_boundaries) {
+                                            // Expected a certain boundaries to be satisfied,
+                                            // found different
+                                            return SchemaResult::BoundariesMismatch {
+                                                mismatch_target: MismatchTarget::Config,
+                                                expected_boundaries: restricted_val_boundaries,
+                                                err_type_id: cfg_type_id,
+                                            };
+                                        }
+                                    }
+                                    break;
                                 }
                             }
                             Value::Func(symbol_id) => todo!(),
                             // The contains match arms are the only ones that should be feasibly
-                            // able to accept a list as composite as of right now.
+                            // able to accept a list as composite as of right now. Not saying it'll
+                            // NEVER happen but it could never happen I don't know I'm new here.
                             Value::Tuple(value_info_ids) | Value::List(value_info_ids) => {
                                 unreachable!()
                             }
-                            Value::Unknown => todo!(),
+                            Value::Nil => todo!(),
                         }
                     }
                     ValueReduceToOutput::Lists(vals) | ValueReduceToOutput::Tuples(vals) => todo!(),
@@ -242,51 +267,81 @@ pub fn validate_opt(
                         Value::List(reduced_val_elems) => {
                             // Duplicates don't matter. Inputs just must all be valid.
 
-                            let mut is_valid = false;
-                            for current_val_info_id in reduced_val_elems.iter().copied() {
+                            // let mut is_valid = false;
+                            for (i, current_val_info_id) in reduced_val_elems.iter().enumerate() {
+                                let current_val_info_id = *current_val_info_id;
                                 let current_val_info = &compiler.val_infos[current_val_info_id];
                                 // opt_val_id means the value must be const
                                 let const_val_id =
                                     current_val_info.const_val_id.expect("Should be const");
                                 let current_val = &compiler.vals[const_val_id];
 
-                                for restricted_val in or_vals.iter() {
-                                    is_valid = typechecker::is_same_val(
+                                //TODO: intrinsic match instead
+                                for (j, restricted_val) in or_vals.iter().enumerate() {
+                                    let is_valid = typechecker::is_same_val(
                                         compiler,
                                         interner,
                                         &restricted_val.val,
                                         current_val,
                                     );
-                                    if is_valid {
-                                        if let Some(restricted_val_boundaries) =
-                                            restricted_val.boundaries
-                                        {
-                                            let Some(cfg_boundaries) =
-                                                Type::boundaries(compiler, cfg_type_id)
-                                            else {
-                                                todo!("Errno")
+
+                                    if !is_valid {
+                                        if j + 1 == or_vals.len() {
+                                            return SchemaResult::ValueOptionDoesNotExist {
+                                                mismatch_target: MismatchTarget::ValueInfoId {
+                                                    idx: i,
+                                                    val_info_id: current_val_info_id,
+                                                },
+                                                restricted_vals: or_vals,
                                             };
-                                            if !restricted_val_boundaries.overlaps(cfg_boundaries) {
-                                                todo!("Error")
-                                            }
-                                        } else {
-                                            break;
+                                        }
+                                        continue;
+                                    }
+
+                                    if let Some(restricted_val_boundaries) =
+                                        restricted_val.boundaries
+                                    {
+                                        let Some(cfg_type_id) = cfg_type_id_opt else {
+                                            return SchemaResult::CannotSupportBoundaries {
+                                                expected_boundaries: restricted_val_boundaries,
+                                            };
+                                        };
+                                        let Some(cfg_boundaries) =
+                                            Type::boundaries(compiler, cfg_type_id)
+                                        else {
+                                            // Config is using an option value that required boundaries
+                                            return SchemaResult::CannotSupportBoundaries {
+                                                expected_boundaries: restricted_val_boundaries,
+                                            };
+                                        };
+                                        if !restricted_val_boundaries.overlaps(cfg_boundaries) {
+                                            // Expected a certain boundaries to be satisfied,
+                                            // found different
+                                            return SchemaResult::BoundariesMismatch {
+                                                mismatch_target: MismatchTarget::ValueInfoId {
+                                                    idx: i,
+                                                    val_info_id: current_val_info_id,
+                                                },
+                                                expected_boundaries: restricted_val_boundaries,
+                                                err_type_id: cfg_type_id,
+                                            };
                                         }
                                     }
-                                }
-                                if !is_valid {
                                     break;
                                 }
                             }
                             // Ok but did you check if it was REALLY valid?
-                            if !is_valid {
-                                todo!("Not valid")
-                            }
+                            // if !is_valid {
+                            //     // Return index of invalid
+                            //     // Use Option<usize> instead of is_valid to check if anything failed
+                            //     todo!("Not valid")
+                            // }
                         }
                         Value::Tuple(value_info_ids) => todo!(),
                         // OrContains is only given composites
+                        // If this were ever somehow possible it would just be a new error.
                         Value::Func(symbol_id) => todo!(),
-                        Value::Unknown => todo!(),
+                        Value::Nil => todo!(),
                         Value::ArbitraryInt(_)
                         | Value::ArbitraryFloat(_)
                         | Value::Bool(_)

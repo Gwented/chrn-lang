@@ -181,7 +181,7 @@ fn infer_val_str_does_not_read_the_interner() {
 fn infer_val_unknown_is_none() {
     let mut compiler = core_only_compiler();
 
-    assert_eq!(infer_type_from_val(&mut compiler, &Value::Unknown), None);
+    assert_eq!(infer_type_from_val(&mut compiler, &Value::Nil), None);
 }
 
 /// Arrays retain their collection type around the inferred element type.

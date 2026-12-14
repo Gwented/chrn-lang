@@ -27,14 +27,14 @@ use crate::{
         AliasTag, ConfigRootTag, DirectiveParameterizedTag, EnumTag, OptionAssignmentMemberTag,
         OptionAssignmentRootTag, StructTag, TypeDefTag, VarTag,
     },
-    lookup::schema_lookup::{self, SchemaResult},
+    lookup::schema_lookup::{self, MismatchTarget, SchemaResult},
     resolvers::{
         constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
         resolver_state::CompilerStage,
     },
     script_compiler::ScriptCompiler,
     semantic::{
-        canonical_repre::{CanonicalRepreOptions, GeneralIdentOption},
+        canonical_repre::{CanonicalRepreOptions, GeneralIdentOption, IdentOption},
         compilation_unit::CompilationUnit,
         config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaInputShape},
         hir::{
@@ -291,9 +291,6 @@ impl<'a> ConstraintResolver<'a> {
                             .get_name_id_from_type_id(initial_linked_type_id);
                         (name_id, initial_linked_type_id)
                     };
-                // We may need an invalid and valid marker for cached checks regarding if it was a type id
-                // or not.
-                // let cfg_sym = &self.compiler.symbols[linked_sym_id];
 
                 // If the bar is ever moved to where the linking is possible even with an invalid config
                 // this will be false.
@@ -312,8 +309,6 @@ impl<'a> ConstraintResolver<'a> {
                         initial_linked_type_id,
                     )
                     .expect("`TypeResolver` should only give linked sym ids to valid configs");
-                    // dbg!(schema);
-                    // panic!();
 
                     let sp_opt_name_id =
                         SpannedContainer::new(opt_root.name_id, opt_root.name_span);
@@ -323,7 +318,7 @@ impl<'a> ConstraintResolver<'a> {
                         ty_name_id_opt,
                         cfg_root_ty_span,
                         //WARN: Maybe don't use usable because it removes outer structure and identifier
-                        initial_linked_type_id,
+                        Some(initial_linked_type_id),
                         sp_opt_name_id,
                     );
 
@@ -353,9 +348,6 @@ impl<'a> ConstraintResolver<'a> {
 
                     match &cfg_memb.meta {
                         ConfigMemberMetadataKind::Complex(meta) => {
-                            let boundaries_opt =
-                                MemberSymbolKind::boundaries(self.compiler, meta.linked_memb_id);
-
                             //TODO: Given the scope type, should react differently to depths of members.
                             //Or, maybe `TypeResolver` can just do this? This actually isn't that hard to check.
                             for opt_memb_id in cfg_memb.stmts.iter().copied() {
@@ -369,9 +361,12 @@ impl<'a> ConstraintResolver<'a> {
                                 //     .expect("`TypeResolver` should only give linked sym ids to valid configs");
                                 let sp_opt_name_id =
                                     SpannedContainer::new(opt_memb.name_id, opt_memb.name_span);
-                                let member_ty_name_id_opt = self
-                                    .compiler
-                                    .get_type_id_from_memb_id(meta.linked_memb_id)
+
+                                // An option may not care if the config it's being put against has a
+                                // type id or not so this has to be option. Nice. Nice. Nice.
+                                // Nice.nicenicenice
+                                let member_ty_name_id_opt = meta
+                                    .linked_memb_type_id
                                     .map(|id| self.compiler.get_name_id_from_type_id(id))
                                     .flatten();
 
@@ -379,7 +374,7 @@ impl<'a> ConstraintResolver<'a> {
                                     member_ty_name_id_opt,
                                     // WARN: Is this the right span?
                                     cfg_memb.common.name_span,
-                                    initial_linked_type_id,
+                                    meta.linked_memb_type_id,
                                     sp_opt_name_id,
                                 );
                                 if let Err(preset_err) =
@@ -402,7 +397,7 @@ impl<'a> ConstraintResolver<'a> {
                         }
                         // `MultiAssignType` requires no handling here which is `override`'s only
                         // current job
-                        ConfigMemberMetadataKind::Override(_) => {}
+                        ConfigMemberMetadataKind::Override(_) => (),
                     }
                 }
             }
@@ -431,11 +426,11 @@ impl<'a> ConstraintResolver<'a> {
         //
         // Beep
         let opt_expr = &self.compiler.exprs[expr_id];
-        let val_info = &self.compiler.val_infos[opt_expr.val_info_id];
+        let opt_val_info = &self.compiler.val_infos[opt_expr.val_info_id];
         //FIXME: When a non-const function is found here it panics.
         // The only scenario where non-const functions are used is inside "conditions".
         // In a config context only const ones where we DO have a const array here should pass.
-        let const_val_id = *val_info
+        let const_val_id = *opt_val_info
             .const_val_id
             .as_ref()
             .expect("Should have a const value");
@@ -445,17 +440,15 @@ impl<'a> ConstraintResolver<'a> {
             self.interner,
             schema,
             opt_ctx.sp_opt_name_id.inner,
-            val_info,
+            opt_expr.val_info_id,
             const_val_id,
             opt_ctx.cfg_type_id,
         ) {
             SchemaResult::Valid => Ok(()),
             res => {
                 let opt_name = self.interner.extract_utf8_str(opt_ctx.sp_opt_name_id.inner);
-                // Could just be if data struct && len > 1, which would reduce some idx noise for
-                // all data structures.
-                let should_mention_idx =
-                    self.compiler.vals[const_val_id].is_composite(self.compiler);
+                // let should_mention_idx =
+                //     self.compiler.vals[const_val_id].is_composite(self.compiler);
 
                 let src_diag = match res {
                     //WARN: Unused
@@ -471,7 +464,7 @@ impl<'a> ConstraintResolver<'a> {
                         };
 
                         // TODO: It's type being acknowledged may help
-                        let core_msg = format!("Expected {expect_str}");
+                        let core_msg = format!("expected {expect_str}");
 
                         let err_span = opt_expr.meta.expect_user();
 
@@ -485,29 +478,23 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             opt_ctx.sp_opt_name_id.span,
                             AnnotationKind::Secondary,
-                            "Required by this option".to_string().into(),
+                            "required by this option".to_string().into(),
                         )
                     }
-                    SchemaResult::SameTypeAsConfigMismatch => {
+                    SchemaResult::SameTypeAsConfigMismatch { cfg_type_id } => {
                         let cfg_ty_repre = Type::canonical_repre_with_opts(
                             self.compiler,
                             self.interner,
-                            opt_ctx.cfg_type_id,
+                            cfg_type_id,
                             CanonicalRepreOptions::only_general_ident_opt(
                                 GeneralIdentOption::Internal,
                             ),
                         );
 
-                        // let idx_mention = if should_mention_idx && let Some(err_idx) = err_idx_opt {
-                        //     format!(" (at index `{err_idx}`)")
-                        // } else {
-                        //     "".to_string()
-                        // };
-
                         //TODO: Be more specific maybe
                         //Tried to be more specific and got generated val info ids so span couldn't
                         //be extracted. Fix me later.
-                        let core_msg = format!("Expected the config's type `{cfg_ty_repre}`",);
+                        let core_msg = format!("expected the config's type `{cfg_ty_repre}`",);
 
                         //
                         // let err_expr_id = opt_expr.inputs[err_idx_opt];
@@ -527,7 +514,7 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             opt_ctx.sp_opt_name_id.span,
                             AnnotationKind::Secondary,
-                            "Requires type of the config".to_string().into(),
+                            "requires type of the config".to_string().into(),
                         )
                     }
                     SchemaResult::TypeMismatch {
@@ -539,13 +526,6 @@ impl<'a> ConstraintResolver<'a> {
                             Type::canonical_repre(self.compiler, self.interner, invalid_type_id);
                         let required_opt_repre = required_opt_ty.canonical_repre();
                         // Preset should probably use canonicals
-
-                        // Ensuring redundant idx mentions are not present
-                        // let idx_mention = if should_mention_idx {
-                        //     format!(" (at index `{err_idx}`)")
-                        // } else {
-                        //     "".to_string()
-                        // };
 
                         //TODO: All error messages should probably not use capitalization.
                         let core_msg = format!(
@@ -566,23 +546,39 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             opt_ctx.sp_opt_name_id.span,
                             AnnotationKind::Secondary,
-                            "Required by this option".to_string().into(),
+                            "required by this option".to_string().into(),
                         )
                     }
+                    //TODO: Specify if the option value expects it or the option itself
                     SchemaResult::BoundariesMismatch {
-                        err_idx,
-                        required_boundaries,
-                        err_boundaries: _,
+                        mismatch_target,
+                        expected_boundaries,
+                        err_type_id,
                     } => {
-                        // Value pos aligns with expr input pos
+                        let (idx_mention, err_span) = match mismatch_target {
+                            MismatchTarget::Config => ("".to_string(), opt_ctx.cfg_name_span),
+                            MismatchTarget::ValueInfoId { val_info_id, idx } => {
+                                let err_expr_id = self.compiler.val_infos[val_info_id].expr_id;
+                                let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                                (format!(" (index {idx})"), err_span)
+                            }
+                        };
 
-                        // They're values and not named so..!
-                        let core_msg = format!(
-                            "Index `{err_idx}` does not satisfy `{required_boundaries}` which is required by option `{opt_name}`",
+                        let err_repre_opts = CanonicalRepreOptions::new(
+                            IdentOption::Inner,
+                            GeneralIdentOption::General,
+                        );
+                        let err_repre = Type::canonical_repre_with_opts(
+                            self.compiler,
+                            self.interner,
+                            err_type_id,
+                            err_repre_opts,
                         );
 
-                        let err_expr_id = opt_expr.inputs[err_idx];
-                        let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                        let core_msg = format!(
+                            "option `{opt_name}` expected `{expected_boundaries}` to be satisfied, type `{err_repre}` does not satisfy this{idx_mention}",
+                        );
+
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
                             DiagnosticLevel::Error,
@@ -592,46 +588,24 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             err_span,
                             AnnotationKind::Primary,
-                            format!("Does not satisfy `{required_boundaries}`").into(),
+                            format!("does not satisfy `{expected_boundaries}`").into(),
                         )
                         .add_annotation(
                             opt_ctx.sp_opt_name_id.span,
                             AnnotationKind::Secondary,
-                            "Required by this option".to_string().into(),
+                            "required by this option".to_string().into(),
                         )
                     }
-                    // Ok.
-                    SchemaResult::NoBoundariesInValue {
-                        err_idx,
-                        required_boundaries,
+                    SchemaResult::CannotSupportBoundaries {
+                        expected_boundaries,
                     } => {
-                        let core_msg = format!(
-                            "Index `{err_idx}` does not satisfy `{required_boundaries}` which is required by option `{opt_name}`",
-                        );
+                        //FIXME: Should not be `Option`
+                        // opt_ctx.cfg_ty_name_id;
 
-                        let err_expr_id = opt_expr.inputs[err_idx];
-                        let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
-                        SourceDiagnostic::builder(
-                            ErrorCode::SchemaOptionErr.into(),
-                            DiagnosticLevel::Error,
-                            core_msg,
-                            env.region.src_id,
-                        )
-                        .add_annotation(
-                            err_span,
-                            AnnotationKind::Primary,
-                            format!("Does not satisfy `{required_boundaries}`").into(),
-                        )
-                        .add_annotation(
-                            opt_ctx.sp_opt_name_id.span,
-                            AnnotationKind::Secondary,
-                            "Required by this option".to_string().into(),
-                        )
-                    }
-                    SchemaResult::CannotSupportBoundaries => {
+                        let expected_boundaries_str = expected_boundaries.to_string();
                         let opt_name = self.interner.extract_utf8_str(opt_ctx.sp_opt_name_id.inner);
                         let core_msg = format!(
-                            "Option `{opt_name}` requires that the config it is attached to has boundaries"
+                            "option `{opt_name}` requires that the config satisfies `{expected_boundaries_str}`"
                         );
 
                         // let err_expr_id = array_expr.inputs[err_idx];
@@ -645,18 +619,18 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             opt_ctx.cfg_name_span,
                             AnnotationKind::Primary,
-                            "Has no type so cannot hold boundaries".to_string().into(),
+                            "has no type so cannot hold boundaries".to_string().into(),
                         )
                         .add_annotation(
                             opt_ctx.sp_opt_name_id.span,
                             AnnotationKind::Secondary,
-                            "Required by this option".to_string().into(),
+                            "required by this option".to_string().into(),
                         )
                     }
                     SchemaResult::UnknownOptionName => {
                         let opt_name = self.interner.extract_utf8_str(opt_ctx.sp_opt_name_id.inner);
                         let core_msg = format!(
-                            "Option `{opt_name}` does not exist for schema `{}`",
+                            "option `{opt_name}` does not exist for schema `{}`",
                             schema.kind
                         );
                         SourceDiagnostic::builder(
@@ -669,10 +643,73 @@ impl<'a> ConstraintResolver<'a> {
                         .add_annotation(
                             opt_ctx.cfg_name_span,
                             AnnotationKind::Secondary,
-                            format!("Uses schema `{}`", schema.kind).into(),
+                            format!("uses schema `{}`", schema.kind).into(),
+                        )
+                    }
+                    SchemaResult::ValueOptionDoesNotExist {
+                        mismatch_target,
+                        restricted_vals,
+                    } => {
+                        //TODO: Maybe at most try to match 3 similar values then print.
+                        let (idx_mention, err_span, val_str) = match mismatch_target {
+                            MismatchTarget::Config => {
+                                let val_str = self.compiler.vals[const_val_id]
+                                    .to_string(self.compiler, self.interner);
+                                let err_span = opt_expr.meta.expect_user();
+                                ("".to_string(), err_span, val_str)
+                            }
+                            MismatchTarget::ValueInfoId { idx, val_info_id } => {
+                                let val_info = &self.compiler.val_infos[val_info_id];
+                                let err_expr = &self.compiler.exprs[val_info.expr_id];
+                                let err_span = err_expr.meta.expect_user();
+                                //TODO: Lets just make some const strings that are used in these
+                                //expects instead of inlining please thank you yes you
+                                let val_id = val_info.const_val_id.expect("Should be const");
+                                let val = &self.compiler.vals[val_id];
+                                let val_str = val.to_string(self.compiler, self.interner);
+                                (format!(" (index `{idx}`)"), err_span, val_str)
+                            }
+                        };
+
+                        let core_msg = format!(
+                            "value `{val_str}` does not exist for option `{opt_name}`{idx_mention}",
+                        );
+
+                        SourceDiagnostic::builder(
+                            ErrorCode::SchemaOptionErr.into(),
+                            DiagnosticLevel::Error,
+                            core_msg,
+                            env.region.src_id,
+                        )
+                        .add_annotation(err_span, AnnotationKind::Primary, None)
+                        .add_annotation(
+                            opt_ctx.sp_opt_name_id.span,
+                            AnnotationKind::Secondary,
+                            None,
                         )
                     }
                     SchemaResult::Valid => unreachable!(),
+                    SchemaResult::SameTypeAsConfigMissingConfigType => {
+                        let core_msg = format!(
+                            "option `{opt_name}` expects the config to have a type, found none"
+                        );
+                        SourceDiagnostic::builder(
+                            ErrorCode::SchemaOptionErr.into(),
+                            DiagnosticLevel::Error,
+                            core_msg,
+                            env.region.src_id,
+                        )
+                        .add_annotation(
+                            opt_ctx.cfg_name_span,
+                            AnnotationKind::Primary,
+                            "has no type".to_string().into(),
+                        )
+                        .add_annotation(
+                            opt_ctx.sp_opt_name_id.span,
+                            AnnotationKind::Secondary,
+                            "requires type of the config to work".to_string().into(),
+                        )
+                    }
                 };
 
                 Err(PresetErr::General(src_diag))
@@ -705,7 +742,7 @@ impl<'a> ConstraintResolver<'a> {
                     // typed, that would mean that "other_p: Person" inside the same front-> would
                     // need to align with whatever conditions or arguments given, which would be
                     // problematic. Hence, it just has to be a shallowly applied directive instead.
-                    let core_msg = "Cannot give a `front->` defined type a condition when it has a `struct` or `enum` type, define\nthis within `nest->`".to_string();
+                    let core_msg = "cannot give a `front->` defined type a condition when it has a `struct` or `enum` type, define\nthis within `nest->`".to_string();
 
                     //TODO: Maybe add an error code but this isn't a final decision so not yet
                     let src_diag = SourceDiagnostic::basic(

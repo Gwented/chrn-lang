@@ -724,7 +724,7 @@ fn format_value_inner(
                 let val = compiler.val_infos[*val_info_id]
                     .const_val_id
                     .map(|id| &compiler.vals[id])
-                    .unwrap_or(&Value::Unknown);
+                    .unwrap_or(&Value::Nil);
                 parts.push(format_value_inner(val, compiler, interner, remaining));
             }
             format!("({})", parts.join(", "))
@@ -744,11 +744,11 @@ fn format_value_inner(
                 let val = compiler.val_infos[*val_info_id]
                     .const_val_id
                     .map(|id| &compiler.vals[id])
-                    .unwrap_or(&Value::Unknown);
+                    .unwrap_or(&Value::Nil);
                 parts.push(format_value_inner(val, compiler, interner, remaining));
             }
             format!("\\[{}\\]", parts.join(", "))
         }
-        Value::Unknown => "Unknown".into(),
+        Value::Nil => "nil".into(),
     }
 }

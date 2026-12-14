@@ -97,7 +97,8 @@ pub fn is_same_val(
             a_runtime == b_str
         }
         (Value::RuntimeStr(a), Value::RuntimeStr(b)) => a == b,
-        (Value::Unknown, Value::Unknown) => true,
+        // WARN: If nil is ever used this would be of concern of if nil should equal nil
+        (Value::Nil, Value::Nil) => true,
         _ => false,
     }
 }
@@ -140,7 +141,7 @@ pub fn check_val_aligns_with_ty(
             (Type::Func(func_def), Value::List(value_info_ids)) => todo!(),
             (Type::Func(func_def), Value::InternedStr(tagged_id)) => todo!(),
             (Type::Func(func_def), Value::RuntimeStr(_)) => todo!(),
-            (Type::Func(func_def), Value::Unknown) => todo!(),
+            (Type::Func(func_def), Value::Nil) => todo!(),
             // Aliases are SUPPOSED to be a construct that always evaluates to a boolean
             (Type::Alias(alias_def), Value::Bool(_)) => todo!(),
             // Should this implicitly go inside? Probably.
@@ -175,7 +176,7 @@ pub fn check_val_aligns_with_ty(
             (Type::Boundaries(type_boundary_flags), Value::List(value_info_ids)) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::InternedStr(tagged_id)) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::RuntimeStr(_)) => todo!(),
-            (Type::Boundaries(type_boundary_flags), Value::Unknown) => todo!(),
+            (Type::Boundaries(type_boundary_flags), Value::Nil) => todo!(),
             // (Type::Unknown, Value::Unknown) => todo!(),
             _ => todo!(),
         }

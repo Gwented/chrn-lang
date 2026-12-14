@@ -1,7 +1,10 @@
 // The value system of script would be simple but the serial does need this too so maybe re-use
 // it?
 
-use chrn_utils::id_types::{ExprId, InternedIdUTF8, SymbolId, TypeId, ValueId, ValueInfoId};
+use chrn_utils::{
+    id_types::{ExprId, InternedIdUTF8, SymbolId, TypeId, ValueId, ValueInfoId},
+    intern::{self, Intern, UTF8Tag},
+};
 use lang::{
     chrn_classifier::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
@@ -32,6 +35,7 @@ impl ValueInfo {
     }
 }
 
+/// `Value` type that can only be and hold constant values.
 #[derive(Debug, Clone)]
 pub enum Value {
     // For > i128
@@ -41,11 +45,14 @@ pub enum Value {
     Char(char),
     // Are you supposed to be on the team?
     Func(SymbolId),
+    /// Every `ValueInfoId` held must be const
     Tuple(Vec<ValueInfoId>),
+    /// Every `ValueInfoId` held must be const
     List(Vec<ValueInfoId>),
     InternedStr(InternedIdUTF8),
     RuntimeStr(String),
-    Unknown,
+    /// Not used
+    Nil,
 }
 
 /// Options for `Value`'s `reduce_to` method
@@ -100,7 +107,51 @@ impl Value {
             | Value::List(_)
             | Value::InternedStr(_)
             | Value::RuntimeStr(_)
-            | Value::Unknown => self.kind().boundaries(),
+            | Value::Nil => self.kind().boundaries(),
+        }
+    }
+
+    // We could use cows
+    // TODO: Use value repre maybe
+    pub fn to_string(&self, compiler: &ScriptCompiler, interner: &Intern) -> String {
+        match self {
+            Value::ArbitraryInt(int) => int.to_string(),
+            Value::ArbitraryFloat(float) => float.to_string(),
+            Value::Bool(b) => b.to_string(),
+            Value::Char(c) => c.to_string(),
+            Value::InternedStr(id) => {
+                let s = interner.extract_utf8_str(*id);
+                format!("\"{s}\"")
+            }
+            Value::RuntimeStr(s) => format!("\"{}\"", s.to_string()),
+            Value::List(val_info_ids) | Value::Tuple(val_info_ids) => {
+                let (delim_start, delim_end) = if let Value::List(_) = self {
+                    ('[', ']')
+                } else {
+                    ('(', ')')
+                };
+                let mut s = String::from(delim_start);
+
+                for (i, val_info_id) in val_info_ids.iter().enumerate() {
+                    let val_info = &compiler.val_infos[*val_info_id];
+                    let const_val_id = val_info.const_val_id.expect("Value must only hold consts");
+                    let val = &compiler.vals[const_val_id];
+                    let val_str = val.to_string(compiler, interner);
+                    s.push_str(&val_str);
+                    if i + 1 != val_info_ids.len() {
+                        s.push_str(", ");
+                    }
+                }
+
+                s.push(delim_end);
+                s
+            }
+            // WHO ARE YOU? DO YOU BELONG HERE?
+            Value::Func(sym_id) => todo!(),
+            Value::Nil => {
+                intern::index_interner_typed(intern::INTERNED_NIL.into_tagged::<UTF8Tag>())
+                    .to_string()
+            }
         }
     }
 
@@ -114,7 +165,7 @@ impl Value {
             Value::InternedStr(_) => ValueKind::InternedStr,
             Value::RuntimeStr(_) => ValueKind::RuntimeStr,
             Value::Func(_) => ValueKind::Func,
-            Value::Unknown => ValueKind::Unknown,
+            Value::Nil => ValueKind::Nil,
             Value::List(_) => ValueKind::List,
         }
     }
@@ -129,7 +180,7 @@ impl Value {
             | Value::Char(_)
             | Value::InternedStr(_)
             // Should this be `None` or just `false`?
-            | Value::Unknown
+            | Value::Nil
             | Value::RuntimeStr(_) => false,
             // This would depend
             Value::Func(sym_id) => todo!("Should not be used yet"),
@@ -140,7 +191,7 @@ impl Value {
     // List<List<i32>> and List<i32>.
     // Let C = Composite.
     // A scalar as input or a depth of 0 in any context is an identity.
-    // C<T> is an identity. (Will probably return Vec<C<T>> anyways even though only one list)
+    // C<T> is an identity.
     // C<C<T>> with a depth > 0 can only return Vec<C<T>>.
     // C<C<C<T>>> at depth = 1 returns Vec<C<C<T>>, depth = 2 returns Vec<C<T>> and so on.
     // For composites that warrant a Vec return,
@@ -166,7 +217,7 @@ impl Value {
             | Value::Bool(_)
             | Value::Char(_)
             | Value::InternedStr(_)
-            | Value::Unknown
+            | Value::Nil
             | Value::RuntimeStr(_) => return ValueReduceToOutput::Val(self),
             Value::List(val_info_ids) | Value::Tuple(val_info_ids) => {
                 //TODO: Not used yet (May never be used) IGNORE THIS
@@ -236,7 +287,7 @@ impl Value {
                             }
                         }
                         // Proven to be const above
-                        Value::Unknown => unreachable!(),
+                        Value::Nil => unreachable!(),
                     }
                 }
                 todo!()
@@ -268,7 +319,7 @@ pub enum ValueKind {
     InternedStr,
     RuntimeStr,
     List,
-    Unknown,
+    Nil,
 }
 
 impl ValueKind {
@@ -293,7 +344,7 @@ impl ValueKind {
             ValueKind::InternedStr | ValueKind::RuntimeStr => Some(TypeBoundaryFlags::STR),
             ValueKind::List | ValueKind::Tuple => Some(TypeBoundaryFlags::COLLECTION),
             // Should an `Unknown` boundary exist? That seems like it would complicate things
-            ValueKind::Func | ValueKind::Unknown => None,
+            ValueKind::Func | ValueKind::Nil => None,
         }
     }
 }
@@ -310,7 +361,7 @@ impl ChrnClassifiable for ValueKind {
             ValueKind::Tuple => ChrnClassified::Tuple,
             ValueKind::Bool => ChrnClassified::Bool,
             ValueKind::InternedStr | ValueKind::RuntimeStr => ChrnClassified::Str,
-            ValueKind::Unknown => ChrnClassified::Unknown,
+            ValueKind::Nil => ChrnClassified::Nil,
             ValueKind::List => ChrnClassified::List,
             ValueKind::Func => ChrnClassified::Func,
         }

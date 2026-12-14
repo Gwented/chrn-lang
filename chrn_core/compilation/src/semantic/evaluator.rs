@@ -46,7 +46,7 @@ pub fn is_compatible_unary(op: UnaryOp, operand: &Value) -> bool {
             | Value::RuntimeStr(_)
             | Value::Func(_)
             | Value::List(_)
-            | Value::Unknown => false,
+            | Value::Nil => false,
         },
         UnaryOp::Negate => match operand {
             Value::ArbitraryInt(_) | Value::ArbitraryFloat(_) => true,

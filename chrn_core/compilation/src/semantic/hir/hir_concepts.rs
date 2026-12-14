@@ -21,7 +21,9 @@ use lang::{
 use crate::{
     script_compiler::ScriptCompiler,
     semantic::{
-        canonical_repre::{CanonicalRepre, CanonicalRepreOptions, GeneralIdentOption, IdentOption},
+        canonical_repre::{
+            CanonicalRepreOptions, CanonicalTypeRepre, GeneralIdentOption, IdentOption,
+        },
         hir::hir_symbols::{AliasDef, EnumDef, FuncDef, StructDef, TypeDef},
         values::Value,
     },
@@ -97,8 +99,8 @@ impl Type {
         compiler: &ScriptCompiler,
         interner: &Intern,
         type_id: TypeId,
-    ) -> CanonicalRepre {
-        CanonicalRepre::new(Self::canonical_repre_str(
+    ) -> CanonicalTypeRepre {
+        CanonicalTypeRepre::new(Self::canonical_repre_str(
             compiler,
             interner,
             type_id,
@@ -112,8 +114,8 @@ impl Type {
         interner: &Intern,
         type_id: TypeId,
         opts: CanonicalRepreOptions,
-    ) -> CanonicalRepre {
-        CanonicalRepre::new(Self::canonical_repre_str(
+    ) -> CanonicalTypeRepre {
+        CanonicalTypeRepre::new(Self::canonical_repre_str(
             compiler, interner, type_id, &opts,
         ))
     }
@@ -122,8 +124,8 @@ impl Type {
         compiler: &ScriptCompiler,
         interner: &Intern,
         builtin: &BuiltinType,
-    ) -> CanonicalRepre {
-        CanonicalRepre::new(Self::canonical_repre_builtin_str(
+    ) -> CanonicalTypeRepre {
+        CanonicalTypeRepre::new(Self::canonical_repre_builtin_str(
             compiler,
             interner,
             builtin,
@@ -136,8 +138,8 @@ impl Type {
         interner: &Intern,
         builtin: &BuiltinType,
         opts: &CanonicalRepreOptions,
-    ) -> CanonicalRepre {
-        CanonicalRepre::new(Self::canonical_repre_builtin_str(
+    ) -> CanonicalTypeRepre {
+        CanonicalTypeRepre::new(Self::canonical_repre_builtin_str(
             compiler, interner, builtin, opts,
         ))
     }

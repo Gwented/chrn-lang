@@ -43,7 +43,7 @@ front->
 // won't be there. This doesn't make sense until there exists *u8 or something alike
 ptr: u8
 capacity: uptr
-list: List<List<u32>>
+test: Enum
 // The boundaries `Float` and `Integer` should also be usable as just a type that says,
 // whatever is in the schema should at most be integer, float, maybe even just `Number`,
 // as opposed to `Runtime` which makes all vague typing invisible too. Or maybe just 
@@ -60,12 +60,17 @@ len: uptr // #ignore_ident
 
 nest->
 export struct A { a: i32}
+// enum Enum {e }
+enum Enum {e }
+struct Many {e: u32}
 complex->
 
-/*for list {
-    // Make sure typechecking is right
-    default_val = [[4,u32::MAX + 1]]
-}*/
+for Enum=>e {
+    default_val = "2"
+    // Please formalize this im confused i dont know what an option is
+    // "bin" <-
+    //cases = ["camelCase", "UpperCamelCase", "snake_case", "SCREAMING_SNAKE_CASE"]
+}
 
 // Brings the concern of if #bin,#scient,etsy., should be schema opts
 for front capacity {

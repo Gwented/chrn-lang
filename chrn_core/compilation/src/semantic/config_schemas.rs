@@ -11,7 +11,7 @@ use std::fmt::Display;
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
 use crate::semantic::{
-    canonical_repre::CanonicalRepre,
+    canonical_repre::CanonicalTypeRepre,
     hir::hir_concepts::{Type, TypeInfo},
     values::Value,
 };
@@ -318,7 +318,7 @@ impl OptionSchemaInputShape {
             Value::List(_) | Value::Tuple(_) => OptionSchemaInputShape::Composite,
             // Return type
             Value::Func(symbol_id) => todo!(),
-            Value::Unknown => todo!(),
+            Value::Nil => todo!(),
         };
         todo!()
     }
@@ -349,7 +349,7 @@ pub enum OptionSchemaType {
 // static DOUBLE: &OptionSchemaType = &new_list(&new_list(&new_list(&OptionSchemaType::Str)));
 impl OptionSchemaType {
     // This could be compile-time
-    pub fn canonical_repre(&self) -> CanonicalRepre {
+    pub fn canonical_repre(&self) -> CanonicalTypeRepre {
         let mut s = String::new();
         let mut current_opt = self;
         let mut openings = 0;
@@ -374,7 +374,7 @@ impl OptionSchemaType {
             s.push_str(&">".repeat(openings));
             break;
         }
-        CanonicalRepre::new(s)
+        CanonicalTypeRepre::new(s)
     }
 
     //TEST: This is here because the parser interprets everything it's given as an array of
