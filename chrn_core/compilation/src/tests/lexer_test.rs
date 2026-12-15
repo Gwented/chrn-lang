@@ -1,6 +1,8 @@
 use crate::config_loader::{ConfigLoader, ConfigLoaderOutput};
 use crate::lexer::notations::{FloatNotation, IntegerNotation};
-use crate::lexer::token::{StringForm, TokenFloat, TokenInt, TokenKind};
+use crate::lexer::token::{
+    StringForm, TokenFloat, TokenIdent, TokenIdentFlags, TokenInt, TokenKind,
+};
 use crate::lexer::trivia::TriviaKind;
 use chrn_utils::source_utils::source_manager::SourceManager;
 use chrn_utils::{id_types::SourceId, source_utils::source_manager::PathTag};
@@ -46,7 +48,10 @@ fn lex_unclosed_quotes_preserve_prefix_and_eof() {
                 assert_eq!(prefix_tokens[0].tok, Token::HashSymbol, "{src:?}");
                 assert_eq!(
                     prefix_tokens[1].tok,
-                    Token::Id(interner.intern_str("tag")),
+                    Token::Id(TokenIdent::new(
+                        interner.intern_str("tag"),
+                        TokenIdentFlags::FLAG_DEFAULT,
+                    )),
                     "{src:?}"
                 );
                 let Token::Str(value) = prefix_tokens[2].tok else {
@@ -104,10 +109,7 @@ fn lex_loader_reported_unclosed_quotes_preserve_eof() {
     for src in ["bind \"α", "bind 'α", "bind p\"α"] {
         let region = match load_cfg(src) {
             ConfigLoaderOutput::Broken(region, ConfigLoadError::Diagnostic(diag)) => {
-                assert_eq!(
-                    diag.core_msg,
-                    "Unclosed quotes"
-                );
+                assert_eq!(diag.core_msg, "Unclosed quotes");
                 assert_eq!(region.src_bytes, src.as_bytes());
                 region
             }
@@ -972,7 +974,7 @@ fn lex_trailing_dot_numeric_literal_is_integer_and_dot() {
         }
         assert_eq!(toks[1].tok, Token::Dot);
         match &toks[2].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "foo"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "foo"),
             other => panic!("expected Id for `foo`, got {other:?}"),
         }
         assert_eq!(toks[3].tok, Token::EOF);
@@ -1040,7 +1042,7 @@ fn lex_incomplete_scientific_notation_terminates_before_exponent() {
         assert_eq!(toks[0].span.start, 0);
         assert_eq!(toks[0].span.end, 1);
         match &toks[1].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "e"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "e"),
             other => panic!("expected Id(e) for `1e`, got {other:?}"),
         }
         assert_eq!(toks[2].tok, Token::EOF);
@@ -1062,7 +1064,7 @@ fn lex_incomplete_scientific_notation_terminates_before_exponent() {
             other => panic!("expected Integer for `1e+`, got {other:?}"),
         }
         match &toks[1].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "e"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "e"),
             other => panic!("expected Id(e) for `1e+`, got {other:?}"),
         }
         assert_eq!(toks[2].tok, Token::Plus);
@@ -1087,7 +1089,7 @@ fn lex_incomplete_scientific_notation_terminates_before_exponent() {
         assert_eq!(toks[0].span.start, 0);
         assert_eq!(toks[0].span.end, 3);
         match &toks[1].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "e"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "e"),
             other => panic!("expected Id(e) for `1.2e`, got {other:?}"),
         }
         assert_eq!(toks[2].tok, Token::EOF);
@@ -1109,7 +1111,7 @@ fn lex_incomplete_scientific_notation_terminates_before_exponent() {
             other => panic!("expected Float for `1.2e+`, got {other:?}"),
         }
         match &toks[1].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "e"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "e"),
             other => panic!("expected Id(e) for `1.2e+`, got {other:?}"),
         }
         assert_eq!(toks[2].tok, Token::Plus);
@@ -1148,7 +1150,7 @@ fn lex_hex_literal_terminates_on_invalid_digit_or_empty_malformed() {
         assert_eq!(toks[0].span.start, 0);
         assert_eq!(toks[0].span.end, 3);
         match &toks[1].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "g"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "g"),
             other => panic!("expected Id(g) for `0x1g`, got {other:?}"),
         }
         assert_eq!(toks[2].tok, Token::EOF);
@@ -1166,7 +1168,7 @@ fn lex_hex_literal_terminates_on_invalid_digit_or_empty_malformed() {
         assert_eq!(toks[0].span.start, 0);
         assert_eq!(toks[0].span.end, 2);
         match &toks[1].tok {
-            Token::Id(id) => assert_eq!(interner.extract_utf8_str(*id), "g"),
+            Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "g"),
             other => panic!("expected Id(g) for `0xg`, got {other:?}"),
         }
         assert_eq!(toks[2].tok, Token::EOF);
@@ -1636,7 +1638,7 @@ fn read_ident_includes_trailing_underscore() {
     let id_tok = toks
         .iter()
         .find_map(|st| match st.tok {
-            Token::Id(id) => Some((id, st.span)),
+            Token::Id(ident) => Some((ident.name_id, st.span)),
             _ => None,
         })
         .expect("expected an Id token for \"foo_\"");
@@ -1663,7 +1665,7 @@ fn read_ident_handles_bare_underscore() {
     let id = toks
         .iter()
         .find_map(|st| match st.tok {
-            Token::Id(id) => Some((id, st.span)),
+            Token::Id(ident) => Some((ident.name_id, st.span)),
             _ => None,
         })
         .expect("expected an Id token for \"_\"");
@@ -1673,39 +1675,48 @@ fn read_ident_handles_bare_underscore() {
     assert_eq!(id.1.end, 1);
 }
 
-/// Identifiers that mix alphanumerics and underscores in various positions
-/// must all be lexed correctly.
+/// Identifiers can mix letters, digits, and underscores. An explicit escape is
+/// retained on the token while the spelling remains the name used for lookup.
 #[test]
 fn read_ident_mixed_alphanumeric_and_underscore() {
-    // Separators between identifiers are tokens that don't contain
-    // alphanumerics or underscores, so each Id token in the source
-    // becomes one Id in the output.
-    let src: &[u8] = b"foo_bar+_qux+a_b_c_";
+    let src = "foo_bar+e#foo_bar+_qux+a_b_c_+e#let+e#true+e#23";
     let mut interner = Intern::init();
     let mut cfg = ChrnConfig::default();
-    let mut lex = Lexer::new(SourceRegionId::new(0), SourceId::new(0), src, 0, &mut cfg);
+    let mut lex = Lexer::new(
+        SourceRegionId::new(0),
+        SourceId::new(0),
+        src.as_bytes(),
+        0,
+        &mut cfg,
+    );
     let toks = lex.tokenize(&mut interner).toks;
-
-    let names: Vec<(String, u32, u32)> = toks
+    let idents: Vec<_> = toks
         .iter()
         .filter_map(|st| match st.tok {
-            Token::Id(id) => Some((
-                interner.extract_utf8_str(id).to_string(),
-                st.span.start,
-                st.span.end,
-            )),
+            Token::Id(ident) => Some((ident, st.span)),
             _ => None,
         })
         .collect();
 
-    assert_eq!(
-        names,
-        vec![
-            ("foo_bar".to_string(), 0, 7),
-            ("_qux".to_string(), 8, 12),
-            ("a_b_c_".to_string(), 13, 19),
-        ]
-    );
+    let cases = [
+        ("foo_bar", "foo_bar", false),
+        ("e#foo_bar", "foo_bar", true),
+        ("_qux", "_qux", false),
+        ("a_b_c_", "a_b_c_", false),
+        ("e#let", "let", true),
+        ("e#true", "true", true),
+        ("e#23", "23", true),
+    ];
+    assert_eq!(idents.len(), cases.len());
+    let mut start = 0;
+    for ((ident, span), (spelling, name, escaped)) in idents.iter().zip(cases) {
+        let end = start + spelling.len() as u32;
+        assert_eq!((span.start, span.end), (start, end), "{spelling}");
+        start = end + 1;
+        assert_eq!(interner.extract_utf8_str(ident.name_id), name, "{spelling}");
+        assert_eq!(ident.flags.is_escaped(), escaped, "{spelling}");
+    }
+    assert_eq!(idents[0].0.name_id, idents[1].0.name_id);
 }
 
 #[test]
@@ -1734,7 +1745,7 @@ fn embedded_nul_is_invalid_without_truncating_following_tokens() {
     assert_eq!(output.toks[1].span.end, 5);
     assert_eq!(output.toks[2].span.start, 6);
     assert_eq!(output.toks[2].span.end, 11);
-    let Token::Id(id) = output.toks[2].tok else {
+    let Token::Id(TokenIdent { name_id: id, .. }) = output.toks[2].tok else {
         unreachable!("token kind asserted above")
     };
     assert_eq!(interner.extract_utf8_str(id), "right");

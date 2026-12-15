@@ -40,8 +40,8 @@ use chrn_utils::source_utils::source_manager::{SourceKind, SourceManager};
 use compilation::chrn_config::ChrnConfig;
 use compilation::id_tag_decls::ConfigMemberTag;
 use compilation::lexer::Lexer;
-use compilation::lexer::token::TokenInfo;
 use compilation::lexer::token::Token as ScriptToken;
+use compilation::lexer::token::TokenInfo;
 use compilation::lexer::trivia::{Trivia, TriviaKind};
 use compilation::lookup::member_lookup::{self, MemberLookupPattern, MemberLookupResult};
 use compilation::lookup::scopes;
@@ -995,9 +995,9 @@ impl DocumentState {
         byte_offset: usize,
     ) -> Option<(InternedIdUTF8, usize, usize)> {
         self.get_token_at_offset(byte_offset).and_then(|st| {
-            if let ScriptToken::Id(id) = st.tok {
+            if let ScriptToken::Id(ident) = st.tok {
                 Some((
-                    id,
+                    ident.name_id,
                     crate::text::rel_to_abs_offset(st.span.start, self.script_start) as usize,
                     crate::text::rel_to_abs_offset(st.span.end, self.script_start) as usize,
                 ))
@@ -2049,7 +2049,7 @@ impl RefCollector<'_> {
             .partition_point(|token| token.span.end <= access_end);
         let token = &self.tokens[end - 1];
         assert!(token.span.start >= base_end);
-        assert!(matches!(token.tok, ScriptToken::Id(id) if id == field));
+        assert!(matches!(token.tok, ScriptToken::Id(ident) if ident.name_id == field));
         token.span
     }
 

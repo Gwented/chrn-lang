@@ -22,7 +22,10 @@ use crate::{
     lexer::{
         lexer_output::LexerOutput,
         notations::{FloatNotation, IntegerNotation, Notation},
-        token::{StringForm, Token, TokenFloat, TokenInfo, TokenInt, TokenString},
+        token::{
+            StringForm, Token, TokenFloat, TokenIdent, TokenIdentFlags, TokenInfo, TokenInt,
+            TokenString,
+        },
         trivia::{Trivia, TriviaKind},
     },
 };
@@ -539,9 +542,11 @@ impl Lexer<'_> {
     /// May return an invalid token
     fn read_ident(&mut self, interner: &mut Intern) -> TokenInfo {
         let mut start = self.cursor.pos();
+        let mut flags = TokenIdentFlags::FLAG_DEFAULT;
 
         // e# for escape
         let is_escaped = if self.peek() == b'e' && self.peek_ahead(1) == b'#' {
+            flags.insert(TokenIdentFlags::FLAG_IS_ESCAPED);
             self.cursor.skip(2);
             // if "e#something" starts at "something"
             start = self.cursor.pos();
@@ -583,35 +588,19 @@ impl Lexer<'_> {
         //WARN: USES END WITHOUT - 1
         let span = SourceSpan::new(self.current_region_id, span_start, end as u32);
 
-        if !is_escaped {
-            if interned_id.inner() == intern::INTERNED_TRUE {
-                return TokenInfo {
-                    tok: Token::BoolLiteral(true),
-                    span,
-                    leading_trivia_indices: self.trivia_start_idx as u32
-                        ..self.trivia_end_idx as u32,
-                };
-            } else if interned_id.inner() == intern::INTERNED_FALSE {
-                return TokenInfo {
-                    tok: Token::BoolLiteral(false),
-                    span,
-                    leading_trivia_indices: self.trivia_start_idx as u32
-                        ..self.trivia_end_idx as u32,
-                };
-            }
-        }
+        let tok = match interned_id.inner() {
+            intern::INTERNED_TRUE if !is_escaped => Token::BoolLiteral(true),
+            intern::INTERNED_FALSE if !is_escaped => Token::BoolLiteral(false),
+            _ => match Keyword::try_from_interned_id(interned_id) {
+                Some(kw) if !is_escaped => Token::Keyword(kw),
+                _ => Token::Id(TokenIdent::new(interned_id, flags)),
+            },
+        };
 
-        match Keyword::try_from_interned_id(interned_id) {
-            Some(kw) if !is_escaped => TokenInfo {
-                tok: Token::Keyword(kw),
-                span,
-                leading_trivia_indices: self.trivia_start_idx as u32..self.trivia_end_idx as u32,
-            },
-            _ => TokenInfo {
-                tok: Token::Id(interned_id),
-                span,
-                leading_trivia_indices: self.trivia_start_idx as u32..self.trivia_end_idx as u32,
-            },
+        TokenInfo {
+            tok,
+            span,
+            leading_trivia_indices: self.trivia_start_idx as u32..self.trivia_end_idx as u32,
         }
     }
 

@@ -13,6 +13,7 @@ use crate::{
     parser::ast::ast_concepts::BinaryOp,
 };
 
+// Why did this just not have a constructor?
 #[derive(Debug, Clone)]
 pub struct TokenInfo {
     pub tok: Token,
@@ -21,6 +22,56 @@ pub struct TokenInfo {
     /// A span that correlates to the trivia vector created by the lexer
     /// This corresponds to owned indices of the token, not the source file's bytes.
     pub leading_trivia_indices: Range<u32>,
+}
+
+impl TokenInfo {
+    pub fn new(tok: Token, span: SourceSpan, leading_trivia_indices: Range<u32>) -> Self {
+        Self {
+            tok,
+            span,
+            leading_trivia_indices,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TokenIdent {
+    pub name_id: InternedIdUTF8,
+    pub flags: TokenIdentFlags,
+}
+
+impl TokenIdent {
+    pub const fn new(name_id: InternedIdUTF8, flags: TokenIdentFlags) -> Self {
+        Self { name_id, flags }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TokenIdentFlags {
+    flags: u32,
+}
+
+impl TokenIdentFlags {
+    /// Default flag set
+    pub const FLAG_DEFAULT: TokenIdentFlags = Self::new(1 << 1);
+    /// Identifier was created using `e#` prefix
+    pub const FLAG_IS_ESCAPED: TokenIdentFlags = Self::new(1 << 2);
+
+    pub const fn new(flags: u32) -> Self {
+        Self { flags }
+    }
+
+    pub const fn insert(&mut self, other: Self) {
+        self.flags |= other.flags;
+    }
+
+    pub const fn contains(&mut self, other: Self) -> bool {
+        (self.flags & other.flags) != 0
+    }
+
+    pub const fn is_escaped(self) -> bool {
+        (self.flags & Self::FLAG_IS_ESCAPED.flags) != 0
+    }
 }
 
 //TEST: Just so the directives can be processed. Not sure if this should actually be used in the
@@ -95,7 +146,7 @@ pub enum Token {
     End,
     Keyword(Keyword),
     BoolLiteral(bool),
-    Id(InternedIdUTF8),
+    Id(TokenIdent),
     //TODO: Either TokenStringKind or Str and PStr. Should have a .bytes(), just because.
     // May need two enums in the enum since a utf8 string cannot be a maybe form, but may have other
     // forms representable. But maybe forms have opposite issue. Something!

@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::helpers::*;
 use crate::config_loader::ConfigLoader;
+use crate::lexer::token::{TokenIdent, TokenIdentFlags};
 use crate::module::extract_all_modules;
 use crate::module::extract_main;
 use crate::module::load_source;
@@ -771,7 +772,12 @@ fn modfinder_escaped_identifier_division_does_not_import_operand() {
         &mut cfg,
     )
     .tokenize(&mut interner);
-    assert_eq!(tokens.toks[7].tok, Token::Id(interner.intern_str("import")));
+    let mut flags = TokenIdentFlags::FLAG_DEFAULT;
+    flags.insert(TokenIdentFlags::FLAG_IS_ESCAPED);
+    assert_eq!(
+        tokens.toks[7].tok,
+        Token::Id(TokenIdent::new(interner.intern_str("import"), flags))
+    );
     assert_eq!(tokens.toks[8].tok, Token::Slash);
     assert!(matches!(tokens.toks[9].tok, Token::Str(_)));
     assert!(module.bind.is_none());
@@ -829,7 +835,13 @@ fn modfinder_underscore_identifiers_do_not_create_module_edges() {
             .iter()
             .position(|token| token.span.start == start)
             .unwrap();
-        assert_eq!(tokens.toks[index].tok, Token::Id(interner.intern_str(name)));
+        assert_eq!(
+            tokens.toks[index].tok,
+            Token::Id(TokenIdent::new(
+                interner.intern_str(name),
+                TokenIdentFlags::FLAG_DEFAULT,
+            ))
+        );
         assert_eq!(tokens.toks[index + 1].tok, Token::Slash);
         assert!(matches!(tokens.toks[index + 2].tok, Token::Str(_)));
     }
@@ -902,7 +914,13 @@ fn modfinder_non_utf8_comments_preserve_identifier_boundaries() {
             .iter()
             .position(|token| token.span.start == start)
             .unwrap();
-        assert_eq!(tokens.toks[index].tok, Token::Id(interner.intern_str(name)));
+        assert_eq!(
+            tokens.toks[index].tok,
+            Token::Id(TokenIdent::new(
+                interner.intern_str(name),
+                TokenIdentFlags::FLAG_DEFAULT,
+            ))
+        );
         assert_eq!(tokens.toks[index + 1].tok, Token::Slash);
         assert!(matches!(tokens.toks[index + 2].tok, Token::Str(_)));
         let (_, parse_diags) = parser::parse(&mut cfg, region, &tokens.toks, &interner);
@@ -963,7 +981,10 @@ fn modfinder_keyword_prefix_identifier_does_not_resolve_virtual_source() {
     .tokenize(&mut interner);
     assert_eq!(
         tokens.toks[7].tok,
-        Token::Id(interner.intern_str("importvirtual"))
+        Token::Id(TokenIdent::new(
+            interner.intern_str("importvirtual"),
+            TokenIdentFlags::FLAG_DEFAULT,
+        ))
     );
     assert_eq!(tokens.toks[8].tok, Token::Slash);
     assert!(matches!(tokens.toks[9].tok, Token::Str(_)));

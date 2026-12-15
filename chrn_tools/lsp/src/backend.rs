@@ -41,6 +41,7 @@
 use chrn_utils::source_utils::source_manager::SourceManager;
 use chrn_utils::source_utils::source_span::SourceSpan;
 use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use compilation::ESCAPE_PREFIX;
 use compilation::config_loader::{ConfigLoader, ConfigLoaderOutput};
 use compilation::id_tag_decls::ConfigMemberTag;
 use compilation::lexer::token::Token as ScriptToken;
@@ -621,6 +622,32 @@ fn completion_item(label: String, kind: CompletionItemKind, module_suffix: bool)
     }
 }
 
+fn escaped_completion_bounds(state: &DocumentState, offset: usize) -> Option<(usize, usize)> {
+    [offset.checked_sub(1), Some(offset)]
+        .into_iter()
+        .flatten()
+        .filter(|&probe| probe >= state.script_start)
+        .find_map(|probe| {
+            let token = state.get_token_at_offset(probe)?;
+            let start =
+                crate::text::rel_to_abs_offset(token.span.start, state.script_start) as usize;
+            match token.tok {
+                ScriptToken::Id(ident) if ident.flags.is_escaped() => {
+                    let end = crate::text::rel_to_abs_offset(token.span.end, state.script_start);
+                    Some((start, end as usize))
+                }
+                // Invalid-token recovery can consume text after a bare prefix.
+                ScriptToken::Invalid(_)
+                    if offset == start + ESCAPE_PREFIX.len()
+                        && state.text.get(start..offset) == Some(ESCAPE_PREFIX) =>
+                {
+                    Some((start, offset))
+                }
+                _ => None,
+            }
+        })
+}
+
 fn set_completion_edits(items: &mut [CompletionItem], text: &str, start: usize, end: usize) {
     // Replace only the member prefix; clients can otherwise match an identical
     // qualifier before `::` or `.` and treat the insertion as a no-op.
@@ -841,10 +868,10 @@ fn static_access_target_path(state: &DocumentState, prefix_start: usize) -> Vec<
         let Some(segment) = index.checked_sub(1).and_then(|i| state.tokens.get(i)) else {
             break;
         };
-        let ScriptToken::Id(name_id) = segment.tok else {
+        let ScriptToken::Id(ident) = segment.tok else {
             break;
         };
-        reversed.push(name_id);
+        reversed.push(ident.name_id);
         index -= 1;
     }
 
@@ -1339,7 +1366,7 @@ fn override_config_namespace_path(
     active_delimiters[root..]
         .iter()
         .map(|&open| match tokens.get(open.checked_sub(1)?)?.tok {
-            ScriptToken::Id(name_id) => Some(name_id),
+            ScriptToken::Id(ident) => Some(ident.name_id),
             _ => None,
         })
         .collect()
@@ -1934,13 +1961,16 @@ impl LanguageServer for Backend {
                     ScriptToken::Integer(_) | ScriptToken::Float(_) => {
                         SemanticTokenType::Number.as_u32()
                     }
-                    ScriptToken::Id(id) => {
+                    ScriptToken::Id(ident) => {
                         let next_is_paren = tok_idx < toks_vec.len()
                             && matches!(toks_vec[tok_idx].tok, ScriptToken::OParen);
                         let entity = state.get_entity_at_offset(abs_start);
-                        if let Some(ty) =
-                            classify_id_token(compiler, entity, id.inner().id, next_is_paren)
-                        {
+                        if let Some(ty) = classify_id_token(
+                            compiler,
+                            entity,
+                            ident.name_id.inner().id,
+                            next_is_paren,
+                        ) {
                             ty
                         } else {
                             continue;
@@ -2103,21 +2133,6 @@ impl LanguageServer for Backend {
 
         let byte_off =
             crate::text::position_to_offset(&state.text, params.text_document_position.position);
-        let (mut start_b, end_b) = crate::text::find_word_bounds(&state.text, byte_off);
-        // Word bounds include `>` for section names such as `nest->`. A config
-        // arrow is a delimiter, including when a prefix directly follows it.
-        if start_b > 0
-            && start_b < byte_off
-            && state.text.as_bytes().get(start_b - 1..start_b + 1) == Some(b"=>")
-        {
-            start_b += 1;
-        }
-        let prefix = &state.text[start_b..byte_off.min(state.text.len())];
-        let module_suffix = !state.text[end_b..].starts_with("::");
-        let (section, in_condition) = completion_context(state, byte_off);
-        let call_completion = in_condition && !state.text[byte_off..].starts_with('(');
-        let snippet_support = self.snippet_support.load(Ordering::Relaxed);
-
         // `>` triggers automatically only as the second character of `=>`.
         if params
             .context
@@ -2139,6 +2154,44 @@ impl LanguageServer for Backend {
         if !in_script_section || state.offset_in_comment(byte_off) {
             return Ok(Some(CompletionResponse::Array(Vec::new())));
         }
+
+        let (mut start_b, mut end_b) = crate::text::find_word_bounds(&state.text, byte_off);
+        // Word bounds include `>` for section names such as `nest->`. A config
+        // arrow is a delimiter, including when a prefix directly follows it.
+        if start_b > 0
+            && start_b < byte_off
+            && state.text.as_bytes().get(start_b - 1..start_b + 1) == Some(b"=>")
+        {
+            start_b += 1;
+        }
+        let escaped = if let Some((start, end)) = escaped_completion_bounds(state, byte_off) {
+            start_b = start;
+            end_b = end;
+            true
+        } else {
+            false
+        };
+        let name_start = if escaped {
+            start_b + ESCAPE_PREFIX.len()
+        } else {
+            start_b
+        };
+        let prefix = state.text.get(name_start..byte_off).unwrap_or_default();
+        let module_suffix = !state.text[end_b..].starts_with("::");
+        let (section, in_condition) = completion_context(state, byte_off);
+        let call_completion = in_condition && !state.text[byte_off..].starts_with('(');
+        let snippet_support = self.snippet_support.load(Ordering::Relaxed);
+
+        let set_member_edits = |items: &mut [CompletionItem]| {
+            if escaped {
+                for item in items.iter_mut() {
+                    let insertion = item.insert_text.as_deref().unwrap_or(&item.label);
+                    item.insert_text = Some(format!("{ESCAPE_PREFIX}{insertion}"));
+                    item.filter_text = Some(format!("{ESCAPE_PREFIX}{}", item.label));
+                }
+            }
+            set_completion_edits(items, &state.text, start_b, end_b);
+        };
 
         if let Some(directive_prefix) = prefix.strip_prefix('#') {
             let relative_start = crate::text::abs_to_rel_offset(start_b as u32, script_start);
@@ -2200,7 +2253,12 @@ impl LanguageServer for Backend {
         if is_dot_completion {
             let (t_start, t_end) = crate::text::find_word_bounds(&state.text, start_b - 1);
             if t_start < t_end {
-                dot_target_name = Some(&state.text[t_start..t_end]);
+                let target = state
+                    .get_symbol_at_offset(t_start)
+                    .filter(|(_, start, end)| (*start, *end) == (t_start, t_end))
+                    .map(|(id, _, _)| state.interner.extract_utf8_str(id))
+                    .unwrap_or(&state.text[t_start..t_end]);
+                dot_target_name = Some(target);
             }
         }
 
@@ -2256,7 +2314,7 @@ impl LanguageServer for Backend {
                     }
                 }
             }
-            set_completion_edits(&mut items, &state.text, start_b, end_b);
+            set_member_edits(&mut items);
             return Ok(Some(CompletionResponse::Array(items)));
         }
 
@@ -2335,7 +2393,7 @@ impl LanguageServer for Backend {
                     }
                 }
             }
-            set_completion_edits(&mut items, &state.text, start_b, end_b);
+            set_member_edits(&mut items);
             return Ok(Some(CompletionResponse::Array(items)));
         }
 
@@ -2345,7 +2403,7 @@ impl LanguageServer for Backend {
             && completion_follows_override(state, start_b)
         {
             let mut items = override_root_completion_items(state, compiler, prefix);
-            set_completion_edits(&mut items, &state.text, start_b, end_b);
+            set_member_edits(&mut items);
             return Ok(Some(CompletionResponse::Array(items)));
         }
 
@@ -2375,7 +2433,7 @@ impl LanguageServer for Backend {
                     })
                 })
                 .collect();
-            set_completion_edits(&mut items, &state.text, start_b, end_b);
+            set_member_edits(&mut items);
             return Ok(Some(CompletionResponse::Array(items)));
         }
 
@@ -2387,9 +2445,18 @@ impl LanguageServer for Backend {
         {
             let mut items =
                 config_completion_items(state, compiler, candidate, prefix, module_suffix);
-            for item in &mut items {
-                if item.kind == Some(CompletionItemKind::MODULE) {
-                    set_completion_edits(std::slice::from_mut(item), &state.text, start_b, end_b);
+            if escaped {
+                set_member_edits(&mut items);
+            } else {
+                for item in &mut items {
+                    if item.kind == Some(CompletionItemKind::MODULE) {
+                        set_completion_edits(
+                            std::slice::from_mut(item),
+                            &state.text,
+                            start_b,
+                            end_b,
+                        );
+                    }
                 }
             }
             return Ok(Some(CompletionResponse::Array(items)));
@@ -2475,6 +2542,12 @@ impl LanguageServer for Backend {
             }
 
             // TODO: Offer directives from their new registry once its tooling API is defined.
+        }
+
+        // An explicit escape completes only identifier candidates.
+        if escaped {
+            set_member_edits(&mut items);
+            return Ok(Some(CompletionResponse::Array(items)));
         }
 
         // Preserve existing declaration contents when completing their keyword.

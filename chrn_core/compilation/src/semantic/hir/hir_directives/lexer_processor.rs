@@ -4,7 +4,7 @@ use chrn_utils::{id_types::InternedIdUTF8, intern::Intern};
 use toolsc::cursors::BasicCursor;
 
 use crate::{
-    lexer::token::{Token, TokenFloat, TokenInfo, TokenInt, TokenKind, TokenString},
+    lexer::token::{Token, TokenFloat, TokenIdent, TokenInfo, TokenInt, TokenKind, TokenString},
     parser::parser_helpers::DelimiterContext,
     semantic::hir::hir_directives::{
         DirectivePreprocessExpectInput,
@@ -99,7 +99,7 @@ fn make_directive(
 fn expect_id(cursor: &mut BasicCursor<TokenInfo>, expected: TokenKind) -> Option<InternedIdUTF8> {
     let found = cursor.advance_owned_checked()?;
     let tok_opt = match found.tok {
-        Token::Id(id)
+        Token::Id(TokenIdent { name_id: id, .. })
         | Token::Str(TokenString {
             interned_id: id, ..
         })

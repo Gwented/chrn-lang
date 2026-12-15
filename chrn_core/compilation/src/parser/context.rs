@@ -19,7 +19,9 @@ use toolsc::cursors::BasicCursor;
 
 use crate::{
     chrn_config::ChrnConfig,
-    lexer::token::{self, Token, TokenFloat, TokenInfo, TokenInt, TokenKind, TokenString},
+    lexer::token::{
+        self, Token, TokenFloat, TokenIdent, TokenInfo, TokenInt, TokenKind, TokenString,
+    },
     parser::{
         Evidence, InitialEvidence, NeutralBranch, SectionBranch, SemanticSituation, branch::Branch,
         parse_fmt,
@@ -105,7 +107,7 @@ impl<'a> ParserContext<'a> {
         let branch = initial_evidence.branch;
 
         let fmtted_tok = match found.tok {
-            Token::Id(id)
+            Token::Id(TokenIdent { name_id: id, .. })
             | Token::Str(TokenString {
                 interned_id: id, ..
             })
@@ -417,7 +419,7 @@ impl<'a> ParserContext<'a> {
             SemanticSituation::TypeBinding => changed = false,
             SemanticSituation::ValueBinding => changed = false,
             SemanticSituation::DirectiveParsing => match evidence.found.tok {
-                Token::Id(id) => {
+                Token::Id(TokenIdent { name_id: id, .. }) => {
                     // NOTE: We can't actually make it here. At least not reliably
                     let s = interner.extract_utf8_str(id);
                     let similar = algo::fuzzy_match(s, FuzzyMatch::Directive);
@@ -475,7 +477,7 @@ impl<'a> ParserContext<'a> {
                 );
             }
             SemanticSituation::KeywordBinding => match evidence.found.tok {
-                Token::Id(id) => {
+                Token::Id(TokenIdent { name_id: id, .. }) => {
                     let s = interner.extract_utf8_str(id);
                     let similar = algo::fuzzy_match(s, FuzzyMatch::KW);
 
@@ -548,7 +550,7 @@ impl<'a> ParserContext<'a> {
                 },
                 NeutralBranch::Searching => match found.tok {
                     // Found stray unrecognizable identifier in neutral
-                    Token::Id(name_id) | Token::Invalid(name_id) => {
+                    Token::Id(TokenIdent { name_id, .. }) | Token::Invalid(name_id) => {
                         let found_str = interner.extract_utf8_str(name_id);
 
                         // Statements and sections are possible so both are tried
@@ -622,7 +624,11 @@ impl<'a> ParserContext<'a> {
                         builder.add_help(help)
                     }
                     Token::Str(_) if expected == TokenKind::Colon && prev_kind == TokenKind::Id => {
-                        let Token::Id(possible_kw_id) = prev_tok.tok else {
+                        let Token::Id(TokenIdent {
+                            name_id: possible_kw_id,
+                            ..
+                        }) = prev_tok.tok
+                        else {
                             return builder;
                         };
 
@@ -712,7 +718,10 @@ impl<'a> ParserContext<'a> {
                 },
                 // SectionBranch::Override => todo!(),
                 _ => match found.tok {
-                    Token::Id(ident_id) | Token::Invalid(ident_id) => {
+                    Token::Id(TokenIdent {
+                        name_id: ident_id, ..
+                    })
+                    | Token::Invalid(ident_id) => {
                         let found_str = interner.extract_utf8_str(ident_id);
 
                         // Maybe this should return None if it directly IS a direct match since it is
@@ -736,7 +745,7 @@ impl<'a> ParserContext<'a> {
             },
             // Branch::Expr => todo!(),
             Branch::Cond => match found.tok {
-                Token::Id(id) if expected == TokenKind::CBracket => {
+                Token::Id(_) if expected == TokenKind::CBracket => {
                     let help = "Is there a missing comma to separate conditions?".to_string();
                     builder.add_help(help)
                 }
@@ -763,7 +772,7 @@ impl<'a> ParserContext<'a> {
             },
             // Branch::FuncArgs => todo!(),
             Branch::Directive => match found.tok {
-                Token::Id(name_id) => {
+                Token::Id(TokenIdent { name_id, .. }) => {
                     let found_str = interner.extract_utf8_str(name_id);
                     let similar_vec = algo::fuzzy_match(found_str, algo::FuzzyMatch::Directive);
 

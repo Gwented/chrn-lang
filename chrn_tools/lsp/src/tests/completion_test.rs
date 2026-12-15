@@ -392,6 +392,55 @@ async fn static_access_on_a_builtin_type_offers_its_namespace_members() {
     }
 }
 
+#[test]
+fn escaped_identifier_completion_replaces_the_full_token() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("escaped_identifier_completion");
+            let text = "let e#export = 3\nlet result = e#excess-tail\ni32::e#M\ne#i32.e#M\ne#\nlet after = 0";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            session.open(&uri, text).await;
+
+            for (token, typed_len, label, occurrence) in [
+                ("e#excess", 4, "export", 0),
+                ("e#M", 3, "MAX", 0),
+                ("e#M", 3, "MAX", 1),
+                ("e#", 2, "export", 5),
+            ] {
+                let start = position_of(text, token, occurrence);
+                let mut cursor = start;
+                cursor.character += typed_len;
+                let mut end = start;
+                end.character += token.len() as u32;
+
+                let response = session
+                    .completion(&uri, cursor, (token == "e#").then_some("#"))
+                    .await
+                    .expect("an escaped name completes");
+                let CompletionResponse::Array(items) = response else {
+                    panic!("expected an item array for {token}");
+                };
+                let matches: Vec<_> = items.iter().filter(|item| item.label == label).collect();
+                assert_eq!(matches.len(), 1, "{token}: {items:?}");
+                assert_ne!(matches[0].kind, Some(CompletionItemKind::KEYWORD));
+                let Some(CompletionTextEdit::Edit(edit)) = &matches[0].text_edit else {
+                    panic!("missing replacement for {token}");
+                };
+                assert_eq!(edit.range, Range::new(start, end), "{token}");
+                assert_eq!(edit.new_text, format!("e#{label}"), "{token}");
+                assert_eq!(
+                    matches[0].filter_text.as_deref(),
+                    Some(edit.new_text.as_str())
+                );
+            }
+        });
+}
+
 /// Completing through the current module's namespace exposes symbols owned by that
 /// module, but not built-in types injected from core. Keeping a same-prefix user type
 /// in the fixture proves the prefix itself is not being rejected.

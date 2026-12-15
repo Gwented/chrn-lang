@@ -9,10 +9,9 @@
 //!
 //! 1. The cursor byte offset is computed from the LSP `Position`.
 //! 2. If the offset is inside a comment, `None` is returned immediately.
-//! 3. [`DocumentState::get_symbol_at_offset`](crate::state::DocumentState::get_symbol_at_offset)
-//!    attempts to find an identifier token.  If that fails, a linear scan over all
-//!    tokens finds the closest non-identifier token.
-//! 4. The resulting [`ScriptToken`](compilation::token::Token) variant determines
+//! 3. [`DocumentState::get_token_at_offset`](crate::state::DocumentState::get_token_at_offset)
+//!    finds the token at the cursor.
+//! 4. The resulting [`ScriptToken`](compilation::lexer::token::Token) variant determines
 //!    which documentation branch runs:
 //!
 //!    | Token kind           | Hover content |
@@ -85,24 +84,10 @@ pub fn compute_hover(
         return None;
     }
 
-    let (tok, span_start, span_end) = match state.get_symbol_at_offset(offset) {
-        Some(res) => (ScriptToken::Id(res.0), res.1, res.2),
-        None => {
-            // Check for non-identifier tokens
-            match state.get_token_at_offset(offset) {
-                // The token's span is relative to the region's `src_bytes`; shift
-                // it to absolute file coordinates so the returned hover range
-                // is usable as an LSP `Range` directly.
-                Some(st) => (
-                    st.tok,
-                    crate::text::rel_to_abs_offset(st.span.start, state.script_start) as usize,
-                    crate::text::rel_to_abs_offset(st.span.end, state.script_start) as usize,
-                ),
-                None => return None,
-            }
-        }
-    };
-    let (hover_text, hover_range): (String, Option<(usize, usize)>) = match tok {
+    let token = state.get_token_at_offset(offset)?;
+    let span_start = crate::text::rel_to_abs_offset(token.span.start, state.script_start) as usize;
+    let span_end = crate::text::rel_to_abs_offset(token.span.end, state.script_start) as usize;
+    let (hover_text, hover_range): (String, Option<(usize, usize)>) = match token.tok {
         ScriptToken::Def => {
             let msg = format!(
                 "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nfront->\n    value: str [!IsEmpty]\n@end\n{{ \"value\": \"configured\" }}\n```",
@@ -123,7 +108,8 @@ pub fn compute_hover(
             let doc = Document::keyword_docs(kw);
             (doc.compose(), Some((span_start, span_end)))
         }
-        ScriptToken::Id(id) => {
+        ScriptToken::Id(ident) => {
+            let id = ident.name_id;
             // Recognize the directive by its schema and token context, without
             // treating an ordinary identifier of the same spelling as a directive.
             let relative_start =

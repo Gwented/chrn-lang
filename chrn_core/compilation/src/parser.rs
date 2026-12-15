@@ -16,7 +16,9 @@ mod parser_state;
 
 use crate::chrn_config::ChrnConfig;
 use crate::chrn_config::chrn_perf::ChrnPerfStage;
-use crate::lexer::token::{StringForm, Token, TokenInfo, TokenInt, TokenKind, TokenString};
+use crate::lexer::token::{
+    StringForm, Token, TokenIdent, TokenInfo, TokenInt, TokenKind, TokenString,
+};
 use crate::lookup::scopes::scopes_concepts::ScopeLookupPattern;
 use crate::parser::ast::ast_concepts::{
     AbstractAlias, AbstractConfig, AbstractConfigKind, AbstractDecl,
@@ -1521,7 +1523,7 @@ fn parse_primary(
 
             Ok(expr)
         }
-        Token::Id(name_id) if ctx.peek_ahead(1).tok == Token::Assign => {
+        Token::Id(TokenIdent { name_id, .. }) if ctx.peek_ahead(1).tok == Token::Assign => {
             let ident_span = ctx.advance_span();
 
             let ident_expr = SpannedContainer::new(AstExpr::Var(name_id), ident_span);
@@ -1554,7 +1556,7 @@ fn parse_primary(
             let span = ctx.advance_span();
             Ok(SpannedContainer::new(AstExpr::Bool(boolean), span))
         }
-        Token::Id(name_id) => {
+        Token::Id(TokenIdent { name_id, .. }) => {
             let span = ctx.advance_span();
             Ok(SpannedContainer::new(AstExpr::Var(name_id), span))
         }
@@ -1735,7 +1737,9 @@ fn parse_type_expr(
     })?;
 
     match ctx.peek_tok() {
-        Token::Id(name_id) if ctx.peek_ahead(1).tok.kind() == TokenKind::OAngleBracket => {
+        Token::Id(TokenIdent { name_id, .. })
+            if ctx.peek_ahead(1).tok.kind() == TokenKind::OAngleBracket =>
+        {
             let start = ctx.advance_span().start;
 
             let args = parse_generic_inputs(ctx, budget, interner)?;
@@ -1772,7 +1776,7 @@ fn parse_type_expr(
 
             Ok(SpannedContainer::new(TypeExpr::Path(ty_path), span))
         }
-        Token::Id(name_id) => {
+        Token::Id(TokenIdent { name_id, .. }) => {
             let span = ctx.advance_span();
             let ty_expr = TypeExpr::Var(name_id);
 
@@ -2390,7 +2394,7 @@ fn parse_alias_decl(
     // user-intent for this to not just error
     while ctx.peek_kind() != delim_ctx.closing() {
         let param = match ctx.peek_tok() {
-            Token::Id(name_id) => {
+            Token::Id(TokenIdent { name_id, .. }) => {
                 let span = ctx.advance_span();
 
                 ctx.expect_verbose(
