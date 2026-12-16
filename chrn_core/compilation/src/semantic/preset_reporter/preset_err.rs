@@ -1,5 +1,5 @@
 use chrn_utils::{
-    id_types::{InternedIdUTF8, ModuleId, SymbolId, TypeId},
+    id_types::{InternedIdUTF8, ModuleId, SymbolId, TypeId, ValueId},
     source_utils::{source_diagnostic::SourceDiagnosticBuilder, source_span::SourceSpan},
     utils::containers::SpannedContainer,
 };
@@ -38,6 +38,7 @@ pub enum PresetErr {
         expected_kind: ExpectedKindType,
         sp_found_type_id: SpannedContainer<TypeId>,
     },
+    Index(IndexError),
     FuncConstraintMismatch {
         constraint: FuncArgConstraint,
         fmtted_ty: ChrnClassified,
@@ -138,6 +139,24 @@ pub enum NumericLimitSpans {
 //         required_boundaries: TypeBoundaryFlags,
 //     },
 // }
+
+#[derive(Debug)]
+pub enum IndexError {
+    InvalidBase(SpannedContainer<TypeId>),
+    NonInteger(SpannedContainer<TypeId>),
+    InvalidPosition(SpannedContainer<ValueId>),
+    OutOfBounds {
+        sp_idx_val_id: SpannedContainer<ValueId>,
+        base_span: SourceSpan,
+        len: usize,
+    },
+}
+
+impl From<IndexError> for PresetErr {
+    fn from(err: IndexError) -> Self {
+        Self::Index(err)
+    }
+}
 
 #[derive(Debug)]
 pub enum MathError {

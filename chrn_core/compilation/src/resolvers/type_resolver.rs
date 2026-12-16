@@ -19,7 +19,7 @@ use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
     AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId, ScopeId, SymbolId,
-    TypeId, ValueInfoId,
+    TypeId, ValueId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -81,12 +81,13 @@ use crate::semantic::hir::hir_symbols::{
     Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata, VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    LookupError, MathError, NumericLimitSpans, PresetErr,
+    IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
 use crate::semantic::resolution::resolution_helpers;
 use crate::semantic::values::{Value, ValueInfo};
 use crate::semantic::{checker_helpers, evaluator, inference, preset_reporter, resolution};
+use crate::walk_type_id_deferred;
 
 use crate::resolvers::type_resolver::type_context::{
     ParentInfo, ParentState, ParentStateBase, PendingEnv, PendingExpr, PendingExprKind,
@@ -3144,7 +3145,7 @@ impl<'res> TypeResolver<'res> {
                         false,
                     )
                 }
-                .expect("Infallable since unknown is checked before this");
+                .expect("Infallible since unknown is checked before this");
 
                 //NOTE: Only the type of the expression is altered here, the rest is the inner
                 //value
@@ -3163,10 +3164,7 @@ impl<'res> TypeResolver<'res> {
                     None
                 };
             }
-            ExprHir::Call(expr_id, expr_ids) => todo!(),
-            ExprHir::Default(sym_id, expr_id) => {
-                todo!("Default not finished")
-            }
+            ExprHir::Call { caller, args } => todo!(),
             ExprHir::Array(expr_ids) => {
                 let array_len = expr_ids.len();
 
@@ -3277,6 +3275,28 @@ impl<'res> TypeResolver<'res> {
                 // inner_val.type_id = new_type_id;
                 // inner_val.const_val = const_val_opt;
             }
+            ExprHir::Index { base, idx, .. } => {
+                if !has_const_val {
+                    let Some((type_id, const_val_id)) = Self::resolve_index(
+                        pending_env.compiler,
+                        pending_env.interner,
+                        *base,
+                        *idx,
+                    )?
+                    else {
+                        return Ok((false, false));
+                    };
+
+                    let expr = &pending_env.compiler.exprs[current_expr_id];
+                    if !has_resolved_ty {
+                        // Preserve the type slot already referenced by pending users.
+                        pending_env.compiler.types[expr.type_id].ty = Type::Deferred(type_id);
+                        has_resolved_ty = true;
+                    }
+                    pending_env.compiler.val_infos[expr.val_info_id].const_val_id = const_val_id;
+                    has_const_val = const_val_id.is_some();
+                }
+            }
         }
 
         // Traversing up tree
@@ -3288,6 +3308,135 @@ impl<'res> TypeResolver<'res> {
 
         Ok((has_resolved_ty, has_const_val))
     }
+
+    /// `Ok(None)` means a type is still pending.
+    /// A `None` for `Option<ValueId>` means the type is known but there is no const value
+    fn resolve_index(
+        compiler: &mut ScriptCompiler,
+        interner: &Intern,
+        base: ExprId,
+        idx: ExprId,
+    ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErr> {
+        let base_resolved_expr = &compiler.exprs[base];
+        let idx_resolved_expr = &compiler.exprs[idx];
+        let mut initial_base_type_id = base_resolved_expr.type_id;
+        let mut initial_idx_type_id = idx_resolved_expr.type_id;
+
+        let base_type_id = walk_type_id_deferred!(compiler.types, initial_base_type_id);
+        let idx_type_id = walk_type_id_deferred!(compiler.types, initial_idx_type_id);
+
+        // Since pending index operations can call `resolve_index` we check here
+        if compiler.check_unknown(base_type_id.inner) || compiler.check_unknown(idx_type_id.inner) {
+            return Ok(None);
+        }
+
+        let base_ty = &compiler.types[base_type_id.inner].ty;
+        let idx_ty = &compiler.types[idx_type_id.inner].ty;
+
+        let base_inner_type_id = match base_ty {
+            Type::BuiltinTypeInfo(BuiltinTypeInfo {
+                ty: BuiltinType::List(inner_type_id),
+                ..
+            }) => *inner_type_id,
+            Type::BuiltinTypeInfo(BuiltinTypeInfo {
+                ty: BuiltinType::Str,
+                ..
+            }) => TypeId::new(compiler_consts::CORE_CHAR),
+            _ => {
+                let span = match base_resolved_expr.expr_hir {
+                    ExprHir::Index { bracket_span, .. } => bracket_span,
+                    _ => base_resolved_expr.meta.expect_user(),
+                };
+                let found = SpannedContainer::new(base_resolved_expr.type_id, span);
+                return Err(IndexError::InvalidBase(found).into());
+            }
+        };
+
+        if !matches!(idx_ty, Type::BuiltinTypeInfo(info) if info.ty.kind().is_integer()) {
+            let found = SpannedContainer::new(
+                idx_resolved_expr.type_id,
+                idx_resolved_expr.meta.expect_user(),
+            );
+            return Err(IndexError::NonInteger(found).into());
+        }
+
+        // A `List` may still have elements of an unknown type.
+        if compiler.check_unknown(base_inner_type_id) {
+            return Ok(None);
+        }
+
+        // Returning what was found so far in the case of it being new info
+        let Some(idx_val_id) = compiler.val_infos[idx_resolved_expr.val_info_id].const_val_id
+        else {
+            return Ok(Some((base_inner_type_id, None)));
+        };
+
+        let Value::ArbitraryInt(val) = &compiler.vals[idx_val_id] else {
+            unreachable!("Already checked `is_integer()`");
+        };
+
+        let sp_idx_val_id = SpannedContainer::new(idx_val_id, idx_resolved_expr.meta.expect_user());
+        let base_val_info = &compiler.val_infos[base_resolved_expr.val_info_id];
+
+        let idx_usize_opt = match val {
+            ArbitraryIntKind::I64(val) => usize::try_from(*val).ok(),
+            ArbitraryIntKind::U64(val) => usize::try_from(*val).ok(),
+            ArbitraryIntKind::BigInt(val) => usize::try_from(val).ok(),
+        };
+
+        let Some(idx_usize) = idx_usize_opt else {
+            return Err(IndexError::InvalidPosition(sp_idx_val_id).into());
+        };
+
+        let Some(base_val_id) = base_val_info.const_val_id else {
+            let base_hir = &compiler.exprs[base_val_info.expr_id].expr_hir;
+            if let ExprHir::Array(elems) = base_hir {
+                if idx_usize >= elems.len() {
+                    let base_span = base_resolved_expr.meta.expect_user();
+                    return Err(IndexError::OutOfBounds {
+                        sp_idx_val_id,
+                        base_span,
+                        len: elems.len(),
+                    }
+                    .into());
+                }
+            }
+            return Ok(Some((base_inner_type_id, None)));
+        };
+
+        // Handles strings outside since they can share control flow
+        let string = match &compiler.vals[base_val_id] {
+            Value::List(elems) => {
+                let val_info_id_opt = elems.get(idx_usize);
+                let val_info_id = val_info_id_opt.ok_or(IndexError::OutOfBounds {
+                    sp_idx_val_id,
+                    base_span: base_resolved_expr.meta.expect_user(),
+                    len: elems.len(),
+                })?;
+                let val_id = compiler.val_infos[*val_info_id].const_val_id;
+                return Ok(Some((base_inner_type_id, val_id)));
+            }
+            Value::InternedStr(id) => interner.extract_utf8_str(*id),
+            // Unused
+            Value::RuntimeStr(s) => s,
+            _ => unreachable!("Type does not align with value (have fun)"),
+        };
+
+        let val_opt = string.chars().nth(idx_usize);
+        let Some(val) = val_opt else {
+            let base_span = base_resolved_expr.meta.expect_user();
+            return Err(IndexError::OutOfBounds {
+                sp_idx_val_id,
+                base_span,
+                // Since `len()` goes off bytes held, this needs to get the actual `char` count.
+                len: string.chars().count(),
+            }
+            .into());
+        };
+        let val_id = compiler.vals.push(Value::Char(val));
+        Ok(Some((base_inner_type_id, Some(val_id))))
+    }
+
     /// On `Ok`, Creates a HIR expression type and returns the `ExprId` which is either going to be
     /// fully resolved, or marked as pending to be resolved later if possible.
     // The innate `parent_sym_id` may be weird depending on the context
@@ -3566,7 +3715,6 @@ impl<'res> TypeResolver<'res> {
                     Err(PresetErr::General(src_diag))
                 }
             }
-            //NOTE: We could make the arbitraries here
             AstExpr::Integer(name_id, notation) => {
                 // Getting what it's spot would be when it's expression and value parts are
                 // pushed
@@ -3974,7 +4122,10 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
                 Ok(expr_id)
             }
-            AstExpr::Call(caller, arg_exprs) => {
+            AstExpr::Call {
+                caller,
+                args: arg_exprs,
+            } => {
                 // The "Call" in "Call(x, y)"
                 let caller_id = self.register_expr(
                     parent_sym_id_opt,
@@ -4008,7 +4159,10 @@ impl<'res> TypeResolver<'res> {
 
                 let inputs = call_args.clone();
 
-                let expr_hir = ExprHir::Call(caller_id, call_args);
+                let expr_hir = ExprHir::Call {
+                    caller: caller_id,
+                    args: call_args,
+                };
                 // Are the arguments inputs if they are the expression itself?
                 let resolved_expr = ResolvedExpr::new(
                     type_id,
@@ -4024,7 +4178,63 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
-            AstExpr::Index { base, idx_expr } => todo!("Resolve index expressions"),
+            AstExpr::Index {
+                base,
+                idx_expr,
+                bracket_span,
+            } => {
+                let base_expr_id = self.register_expr(
+                    parent_sym_id_opt,
+                    &*base,
+                    local_scope_id,
+                    associated_scope,
+                    lookup_pat,
+                    scope_type,
+                    env,
+                )?;
+
+                let idx_expr_id = self.register_expr(
+                    parent_sym_id_opt,
+                    &*idx_expr,
+                    local_scope_id,
+                    associated_scope,
+                    lookup_pat,
+                    scope_type,
+                    env,
+                )?;
+
+                let resolved_idx_res =
+                    Self::resolve_index(self.compiler, self.interner, base_expr_id, idx_expr_id)?;
+                let (type_id, const_val_id) = resolved_idx_res.unwrap_or_else(|| {
+                    let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
+                    let type_id = self.compiler.push_ty(ty_info);
+                    (type_id, None)
+                });
+
+                let expr_id = self.compiler.exprs.make_id();
+                let val_info_id = self.compiler.val_infos.make_id();
+                self.compiler.exprs[base_expr_id].user = Some(expr_id);
+                self.compiler.exprs[idx_expr_id].user = Some(expr_id);
+
+                let expr_hir = ExprHir::Index {
+                    base: base_expr_id,
+                    idx: idx_expr_id,
+                    bracket_span: *bracket_span,
+                };
+                let resolved_expr = ResolvedExpr::new(
+                    type_id,
+                    expr_hir,
+                    val_info_id,
+                    ResolvedExprMetadata::User(spanned_expr.span),
+                    vec![base_expr_id, idx_expr_id],
+                );
+                let val_info = ValueInfo::new(type_id, expr_id, const_val_id);
+
+                self.compiler.exprs.push(resolved_expr);
+                self.compiler.val_infos.push(val_info);
+
+                Ok(expr_id)
+            }
             AstExpr::MemberAccess(abs_member_access) => {
                 match self.resolve_member(
                     parent_sym_id_opt,

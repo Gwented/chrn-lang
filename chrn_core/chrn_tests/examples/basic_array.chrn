@@ -10,16 +10,14 @@
 //let y = []
 
 // alias z(x: i32)=[]b:=2
-neg := 3
-neg_ := - 3
-- 3
-  + 2
 
-cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
 chrn_str := "chrn"
-c_str:=chrn_str[0]
+c_str:=[[2], [3]][3][0]
+@end
 chrn_arr := ['c', 'h', 'e', 'r', 'n']
 c_arr:=chrn_arr[0]
+
+cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
 // Add me
 // tuple := (2, 3)
 // Maybe ignore me

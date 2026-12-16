@@ -84,29 +84,34 @@ impl ResolvedExprMetadata {
     }
 }
 
+/// HIR version of `AstExpr`
+/// Makes no implication of if the held `ExprId` or `ValueInfoId` contain a const value or not.
 #[derive(Debug, Clone)]
 pub enum ExprHir {
     // I believe this is literal?
     /// Literal
     LiteralVal(ValueInfoId),
+    /// Variable name
     Var(SymbolId),
-    // Hi default
-    Default(ExprId, ExprId),
     // MemberAccess(),
-    // Um
-    /// Caller, arguments
-    Call(ExprId, Vec<ExprId>),
-    // MemberAccess(AbstractMemberAccess),
-    Unary {
-        op: UnaryOp,
-        operand: ExprId,
+    /// Call operation, e.g. `call(x, y)`
+    Call { caller: ExprId, args: Vec<ExprId> },
+    /// Unary operation
+    Unary { op: UnaryOp, operand: ExprId },
+    /// Spans over only `[2]` in `array[2]`
+    Index {
+        base: ExprId,
+        idx: ExprId,
+        bracket_span: SourceSpan,
     },
+    /// Binary operation
     BinaryExpr {
         lhs: ExprId,
         op: BinaryOp,
         rhs: ExprId,
     },
     // TODO: Decide if ExprHir or inputs should be the owner of this in `ResolvedExpr`
+    /// Array of elements, e.g. `[1, 2, 3 ,4]`
     Array(Vec<ExprId>),
 }
 

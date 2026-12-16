@@ -887,7 +887,7 @@ fn postfix_expressions_bind_inside_unary_operators() {
         assert_eq!(var.spanned_expr.span.end, 22);
 
         let call_base = match &unary.spanned_expr.inner {
-            AstExpr::Call(base, args) => {
+            AstExpr::Call { caller: base, args } => {
                 assert!(args.is_empty(), "expected no call arguments");
                 base
             }
@@ -958,7 +958,7 @@ fn parse_expr_call_no_args() {
 
     let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
     match &var.spanned_expr.inner {
-        AstExpr::Call(func, args) => {
+        AstExpr::Call { caller: func, args } => {
             match &func.inner {
                 AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "f"),
                 other => panic!("expected Var(f), got {other:?}"),
@@ -990,7 +990,7 @@ fn parse_expr_call_with_args() {
             format!("add{arguments}")
         );
         match &var.spanned_expr.inner {
-            AstExpr::Call(func, args) => {
+            AstExpr::Call { caller: func, args } => {
                 match &func.inner {
                     AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "add"),
                     other => panic!("expected Var(add), got {other:?}"),
@@ -1034,7 +1034,7 @@ fn parse_predicate_call_preserves_conditions_and_following_declarations() {
         &text[range.span.range_exclusive_usize()],
         "Range(i8::MIN, i8::MAX)"
     );
-    let AstExpr::Call(func, args) = &range.inner else {
+    let AstExpr::Call { caller: func, args } = &range.inner else {
         panic!("expected Range call, got {:?}", range.inner);
     };
     let AstExpr::Var(id) = func.inner else {
@@ -1063,7 +1063,7 @@ fn parse_predicate_call_preserves_conditions_and_following_declarations() {
         panic!("expected negated predicate, got {:?}", field.conds[1].inner);
     };
     assert_eq!(unary.op, UnaryOp::Not);
-    let AstExpr::Call(func, args) = &unary.spanned_expr.inner else {
+    let AstExpr::Call { caller: func, args } = &unary.spanned_expr.inner else {
         panic!("expected IsEmpty call, got {:?}", unary.spanned_expr.inner);
     };
     assert!(args.is_empty());
@@ -1674,6 +1674,7 @@ fn parse_chained_index_expressions() {
     let AstExpr::Index {
         base: inner,
         idx_expr: index,
+        bracket_span,
     } = &outer.inner
     else {
         panic!("expected outer index");
@@ -1682,6 +1683,7 @@ fn parse_chained_index_expressions() {
         panic!("expected variable as outer index");
     };
     assert_eq!(interner.extract_utf8_str(index_id), "j");
+    assert_eq!(&text[bracket_span.range_exclusive_usize()], "[j]");
     assert_eq!(
         &text[outer.span.start as usize..outer.span.end as usize],
         "thing()[i + 1][j]",
@@ -1690,11 +1692,13 @@ fn parse_chained_index_expressions() {
     let AstExpr::Index {
         base,
         idx_expr: index,
+        bracket_span,
     } = &inner.inner
     else {
         panic!("expected inner index");
     };
-    assert!(matches!(base.inner, AstExpr::Call(..)));
+    assert!(matches!(base.inner, AstExpr::Call { .. }));
+    assert_eq!(&text[bracket_span.range_exclusive_usize()], "[i + 1]");
     assert!(matches!(
         index.inner,
         AstExpr::BinaryExpr {
@@ -1859,14 +1863,20 @@ fn parse_let_with_nested_calls() {
 
     let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
     match &var.spanned_expr.inner {
-        AstExpr::Call(outer_func, outer_args) => {
+        AstExpr::Call {
+            caller: outer_func,
+            args: outer_args,
+        } => {
             match &outer_func.inner {
                 AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "f"),
                 other => panic!("expected Var(f), got {other:?}"),
             }
             assert_eq!(outer_args.len(), 1);
             match &outer_args[0].inner {
-                AstExpr::Call(inner_func, inner_args) => {
+                AstExpr::Call {
+                    caller: inner_func,
+                    args: inner_args,
+                } => {
                     match &inner_func.inner {
                         AstExpr::Var(id) => {
                             assert_eq!(interner.extract_utf8_str(*id), "g")
@@ -1875,7 +1885,10 @@ fn parse_let_with_nested_calls() {
                     }
                     assert_eq!(inner_args.len(), 1);
                     match &inner_args[0].inner {
-                        AstExpr::Call(deep_func, deep_args) => {
+                        AstExpr::Call {
+                            caller: deep_func,
+                            args: deep_args,
+                        } => {
                             match &deep_func.inner {
                                 AstExpr::Var(id) => {
                                     assert_eq!(interner.extract_utf8_str(*id), "h")
@@ -2125,7 +2138,7 @@ fn span_of_chained_calls() {
 
     // Verify it's a Call(MemberAccess(a, b), [])
     match &var.spanned_expr.inner {
-        AstExpr::Call(base, args) => {
+        AstExpr::Call { caller: base, args } => {
             assert!(args.is_empty());
             match &base.inner {
                 AstExpr::MemberAccess(ma) => {

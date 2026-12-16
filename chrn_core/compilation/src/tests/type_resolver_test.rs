@@ -1,7 +1,7 @@
 use super::helpers::*;
 use crate::resolvers::typechecker::is_same_ty;
 use crate::script_compiler::compiler_consts::{
-    CORE_BIGFLOAT, CORE_BIGINT, CORE_F64, CORE_I64, CORE_STR, CORE_U64, CORE_UNKNOWN,
+    CORE_BIGFLOAT, CORE_BIGINT, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_U64, CORE_UNKNOWN,
 };
 use crate::semantic::arbitraries::{ArbitraryIntKind, int_from_i64};
 use crate::semantic::hir::hir_concepts::Type;
@@ -634,6 +634,157 @@ fn assert_i64_array(
 
 fn concrete_type(resolution: &Resolution, mut type_id: TypeId) -> TypeId {
     walk_type_id_deferred!(&resolution.compiler.types, type_id).inner
+}
+
+#[test]
+fn type_resolver_evaluates_immediate_and_pending_indexes() {
+    let resolution = resolve_single_module(
+        "let DIRECT = [[10, 11], [20, 21]][0][1]
+         let SCALAR = \"aé𐍈\"[1]
+         let CHAINED = MATRIX[ROW][0] + 2
+         let DEFERRED_SCALAR = WORD[OFFSET]
+         let ROW = 1
+         let MATRIX = [[30, 31], [40, 41]]
+         let WORD = \"aé𐍈\"
+         let OFFSET = 2",
+        Stage::Type,
+    )
+    .expect_ok();
+
+    for (name, expected) in [("DIRECT", 11), ("CHAINED", 42)] {
+        let val = resolution.value_of(name);
+        assert!(
+            matches!(&val, Value::ArbitraryInt(found) if *found == int_from_i64(expected)),
+            "{name} should resolve to {expected}, got {val:?}"
+        );
+    }
+    for (name, expected) in [("SCALAR", 'é'), ("DEFERRED_SCALAR", '𐍈')] {
+        let val = resolution.value_of(name);
+        assert!(
+            matches!(val, Value::Char(found) if found == expected),
+            "{name} should resolve to {expected:?}, got {val:?}"
+        );
+
+        let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
+        let variable = find_user_var(&resolution.compiler, name_id);
+        let VariableState::Known(val_info_id) = variable.state else {
+            panic!("{name} should resolve to a known value");
+        };
+        let val_info = &resolution.compiler.val_infos[val_info_id];
+        assert_eq!(
+            concrete_type(&resolution, val_info.type_id),
+            TypeId::new(CORE_CHAR),
+            "{name} should have type char"
+        );
+    }
+}
+
+#[test]
+fn type_resolver_reports_index_errors_on_the_responsible_operand() {
+    let negative_index_msg = format!(
+        "Index `-1` is not in supported index range of 0 to {}",
+        usize::MAX
+    );
+    let oversized_index_msg = format!(
+        "Index `18446744073709551616` is not in supported index range of 0 to {}",
+        usize::MAX
+    );
+    for (src, msg, operand, base_opt) in [
+        (
+            "let BAD = true[0]",
+            "Only `List` and `str` types can be indexed, found `bool`",
+            "true",
+            None,
+        ),
+        (
+            "let BAD = \"chrn\" [ 2 ][0]",
+            "Only `List` and `str` types can be indexed, found `char`",
+            "[ 2 ]",
+            None,
+        ),
+        (
+            "let BAD = WORD[2][0]\nlet WORD = \"chrn\"",
+            "Only `List` and `str` types can be indexed, found `char`",
+            "[2]",
+            None,
+        ),
+        (
+            "let BAD = [1][false]",
+            "Index must be an integer, found `bool`",
+            "false",
+            None,
+        ),
+        (
+            "let BAD = [1][-1]",
+            negative_index_msg.as_str(),
+            "-1",
+            None,
+        ),
+        (
+            "let BAD = [1][1]",
+            "Index `1` is out of bounds for length `1`",
+            "1",
+            Some("[1]"),
+        ),
+        (
+            "let BAD = [[1]][0][2]",
+            "Index `2` is out of bounds for length `1`",
+            "2",
+            Some("[[1]][0]"),
+        ),
+        (
+            "let BAD = [1][18446744073709551616]",
+            oversized_index_msg.as_str(),
+            "18446744073709551616",
+            None,
+        ),
+        (
+            "let BAD = \"é\"[OFFSET]\nlet OFFSET = 1",
+            "Index `1` is out of bounds for length `1`",
+            "OFFSET",
+            Some("\"é\""),
+        ),
+        (
+            "let BAD = BASE[OFFSET]\nlet BASE = true\nlet OFFSET = 0",
+            "Only `List` and `str` types can be indexed, found `bool`",
+            "BASE",
+            None,
+        ),
+        (
+            "alias Bad(x: i16) = [[x][1] == 0]",
+            "Index `1` is out of bounds for length `1`",
+            "1",
+            Some("[x]"),
+        ),
+    ] {
+        let resolution = resolve_single_module(src, Stage::Type);
+        assert_eq!(resolution.err_count(), 1, "{src}\n{:?}", resolution.ty);
+        assert_eq!(resolution.ty.err_count(), 1, "{src}");
+        let diag = &resolution.ty.diags[0];
+        assert_eq!(diag.level, DiagnosticLevel::Error, "{src}");
+        assert_eq!(diag.core_msg, msg, "{src}");
+        let primary: Vec<_> = diag
+            .annotations
+            .iter()
+            .filter(|annotation| annotation.kind == AnnotationKind::Primary)
+            .collect();
+        assert_eq!(primary.len(), 1, "{src}");
+        let index_line = src.lines().next().unwrap();
+        let start = index_line.rfind(operand).unwrap();
+        let end = start + operand.len();
+        assert_eq!(primary[0].span.range_exclusive_usize(), start..end, "{src}");
+        let secondary: Vec<_> = diag
+            .annotations
+            .iter()
+            .filter(|annotation| annotation.kind == AnnotationKind::Secondary)
+            .collect();
+        assert_eq!(secondary.len(), usize::from(base_opt.is_some()), "{src}");
+        if let Some(base) = base_opt {
+            let start = index_line.find(base).unwrap();
+            let end = start + base.len();
+            assert_eq!(secondary[0].span.range_exclusive_usize(), start..end, "{src}");
+        }
+    }
 }
 
 enum ExpectedArrayValue {

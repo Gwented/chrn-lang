@@ -121,7 +121,7 @@ impl DirectivePreprocessValueSource {
             ExprHir::Var(_) => Self::Var,
             ExprHir::Unary { .. } => Self::UnaryOp,
             ExprHir::BinaryExpr { .. } => Self::BinaryOp,
-            // ExprHir::Call(expr_id, expr_ids) => todo!(),
+            // ExprHir::Call { .. } => todo!(),
             // ExprHir::Array(expr_ids) => todo!(),
             _ => return None,
         };

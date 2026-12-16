@@ -8,40 +8,44 @@ use crate::{
     parser::ast::ast_concepts::{AbstractMemberAccess, BinaryOp, Unary},
 };
 
-// This could look better...
-// Does this need a literal specific variant?
+/// Ast created expr
+/// Makes no guarantee of values contained being in a valid sequence or not, only that there is
+/// valid expr composition.
+/// For example, an array could have `[1, "2", '3']`.
 #[derive(Debug)]
 pub enum AstExpr {
+    /// Variable name
     Var(InternedIdUTF8),
-    /// `::`
+    /// Static access operation, e.g., `first::second::third::`
     StaticAccess(Vec<SpannedContainer<PathSegment>>),
     Bool(bool),
-    /// Variable name, along with optional default type
-    // Default(
-    //     Box<SpannedContainer<AstExpr>>,
-    //     Box<SpannedContainer<AstExpr>>,
-    // ),
     Integer(InternedIdUTF8, IntegerNotation),
     Float(InternedIdUTF8, FloatNotation),
     Str(InternedIdUTF8),
     Char(char),
-    /// Caller, Args
-    Call(
-        Box<SpannedContainer<AstExpr>>,
-        Vec<SpannedContainer<AstExpr>>,
-    ),
+    /// Call operation, e.g. `call(x, y)`
+    Call {
+        caller: Box<SpannedContainer<AstExpr>>,
+        args: Vec<SpannedContainer<AstExpr>>,
+    },
+    /// Member access operation using '.', e.g., `thing.member`
     MemberAccess(AbstractMemberAccess),
-    /// Indexing operation, e.g. matrix[i][j][k]
+    /// Indexing operation, e.g. `array[i]`
     Index {
         base: Box<SpannedContainer<AstExpr>>,
         idx_expr: Box<SpannedContainer<AstExpr>>,
+        /// Spans over only `[2]` in `array[2]`
+        bracket_span: SourceSpan,
     },
+    /// Unary operation
     Unary(Unary),
+    /// Binary operation
     BinaryExpr {
         lhs: Box<SpannedContainer<AstExpr>>,
         op: BinaryOp,
         rhs: Box<SpannedContainer<AstExpr>>,
     },
+    /// Array of elements, e.g. `[1, 2, 3 ,4]`
     Array(ArrayExpr),
 }
 

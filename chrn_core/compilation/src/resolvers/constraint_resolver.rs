@@ -1054,7 +1054,7 @@ impl<'a> ConstraintResolver<'a> {
     //         ExprHir::Default(sym_expr_id, expr_id) => {
     //             todo!()
     //         }
-    //         ExprHir::Call(callee_id, arg_ids) => {
+    //         ExprHir::Call { caller: callee_id, args: arg_ids } => {
     //             let mut has_param_name = false;
     //
     //             for arg_expr_id in arg_ids {
@@ -1383,7 +1383,7 @@ impl<'a> ConstraintResolver<'a> {
         // //         ));
         // //     }
         // match &cond_expr.expr_hir {
-        //     ExprHir::Call(callee_expr_id, arg_expr_ids) => {
+        //     ExprHir::Call { caller: callee_expr_id, args: arg_expr_ids } => {
         //         let callee = &self.compiler.exprs[callee_expr_id ];
         //         let ty = &self.compiler.types[callee.type_id ].ty;
         //

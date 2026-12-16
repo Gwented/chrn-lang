@@ -1424,9 +1424,15 @@ fn parse_postfix(
                 ctx.peek_behind(1).span.end,
             );
 
-            lhs = SpannedContainer::new(AstExpr::Call(Box::new(lhs), args), span);
+            lhs = SpannedContainer::new(
+                AstExpr::Call {
+                    caller: Box::new(lhs),
+                    args,
+                },
+                span,
+            );
         } else if ctx.peek_tok() == Token::OBracket {
-            ctx.advance_tok();
+            let bracket_start_span = ctx.advance_span();
             let idx = parse_expr(ctx, 0, budget, interner)?;
 
             ctx.expect_verbose(
@@ -1443,10 +1449,14 @@ fn parse_postfix(
 
             let end = ctx.peek_behind(1).span.end;
             let span = SourceSpan::new(ctx.region.self_id, start, end);
+            // Span of the actual indexing. For example in `array[2]` the base span would point to
+            // everything but bracket span points to only `[2]` for error msg clarity.
+            let bracket_span = SourceSpan::new(ctx.region.self_id, bracket_start_span.start, end);
             lhs = SpannedContainer::new(
                 AstExpr::Index {
                     base: Box::new(lhs),
                     idx_expr: Box::new(idx),
+                    bracket_span,
                 },
                 span,
             );
@@ -1461,7 +1471,13 @@ fn parse_postfix(
                 ctx.peek_behind(1).span.end,
             );
 
-            lhs = SpannedContainer::new(AstExpr::Call(Box::new(lhs), args), span);
+            lhs = SpannedContainer::new(
+                AstExpr::Call {
+                    caller: Box::new(lhs),
+                    args,
+                },
+                span,
+            );
         } else if ctx.peek_tok() == Token::Dot && ctx.peek_ahead(1).tok.kind() == TokenKind::Id {
             ctx.advance_tok();
 

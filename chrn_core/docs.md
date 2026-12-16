@@ -272,8 +272,13 @@ to avoid nesting overhead if no properties wish to be set.
 ### Indexing
 
 `thing[i][j]` parses as two successive index operations, each with one expression
-inside the brackets. Indexing binds like calls and member access. Index resolution
-is pending.
+inside the brackets. Indexing binds like calls and member access.
+
+Lists and strings take zero-based integer indices. Indexing a list yields an
+element of its element type. Indexing a string yields a `char` at the given
+Unicode scalar position. Negative indices are errors. A constant index outside
+the known length of a list or string is also an error. An array literal has a
+known length even when its elements are not constant.
 
 ## Modules
 

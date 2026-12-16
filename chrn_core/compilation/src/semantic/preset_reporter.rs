@@ -18,7 +18,7 @@ use crate::semantic::preset_reporter::engine_concepts::{
     AvailableKind, EngineOption, EngineOptionBase, ListAvailable,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    DirectiveError, LookupError, MathError, NumericLimitSpans, PresetErr,
+    DirectiveError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::{StaticAccessResult, TypeExprResult};
 use crate::semantic::values::ValueKind;
@@ -245,11 +245,50 @@ pub(crate) fn create_diag_builder_preset(
                     .add_annotation(rhs_span, AnnotationKind::Primary, None),
             }
         }
+        PresetErr::Index(index_err) => match index_err {
+            IndexError::InvalidBase(found) => {
+                let ty = Type::canonical_repre(compiler, interner, found.inner);
+                let core_msg = format!("Only `List` and `str` types can be indexed, found `{ty}`");
+                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
+                    .add_annotation(found.span, AnnotationKind::Primary, None)
+            }
+            IndexError::NonInteger(found) => {
+                let ty = Type::canonical_repre(compiler, interner, found.inner);
+                let core_msg = format!("Index must be an integer, found `{ty}`");
+                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
+                    .add_annotation(found.span, AnnotationKind::Primary, None)
+            }
+            IndexError::InvalidPosition(sp_idx) => {
+                //TODO: Maybe a note like if it's a negative one
+                let val = compiler.vals[sp_idx.inner].to_string(compiler, interner);
+                let core_msg = format!(
+                    "Index `{val}` is not in supported index range of 0 to {}",
+                    usize::MAX
+                );
+                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
+                    .add_annotation(sp_idx.span, AnnotationKind::Primary, None)
+            }
+            IndexError::OutOfBounds {
+                sp_idx_val_id: sp_idx,
+                base_span,
+                len,
+            } => {
+                let val = compiler.vals[sp_idx.inner].to_string(compiler, interner);
+                let core_msg = format!("Index `{val}` is out of bounds for length `{len}`");
+                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
+                    .add_annotation(sp_idx.span, AnnotationKind::Primary, None)
+                    .add_annotation(
+                        base_span,
+                        AnnotationKind::Secondary,
+                        format!("has length `{len}`").into(),
+                    )
+            }
+        },
         PresetErr::General(src_diag) => src_diag,
         PresetErr::Lookup(lookup_err) => match lookup_err {
             LookupError::ImpossibleTypeMemberAccess(sp_fmtted_ty) => {
                 let core_msg = format!(
-                    "Type `{}` does not have the ability to hold members",
+                    "type `{}` does not have the ability to hold members",
                     sp_fmtted_ty.inner,
                 );
 
@@ -263,7 +302,7 @@ pub(crate) fn create_diag_builder_preset(
             } => {
                 let ty_name = interner.extract_utf8_str(sp_searched_type_name_id.inner);
                 let member_name = interner.extract_utf8_str(not_found_name_id);
-                let core_msg = format!("No member `{member_name}` in type `{ty_name}`");
+                let core_msg = format!("no member `{member_name}` in type `{ty_name}`");
 
                 let builder = SourceDiagnostic::builder(
                     None,
@@ -455,7 +494,6 @@ pub(crate) fn create_diag_builder_preset(
                 .add_annotation(sp_operand.span, AnnotationKind::Primary, None);
                 static_enricher::enrich_unary_op(builder, op, sp_operand.inner)
             }
-            //TODO: Link to "ADDRESS ME" elephant
             MathError::DivideByZero { lhs_span, rhs_span } => {
                 let core_msg = format!("Cannot divide by zero");
 

@@ -543,23 +543,7 @@ impl BuiltinTypeKind {
     }
 
     pub fn is_integer(&self) -> bool {
-        match self {
-            BuiltinTypeKind::I8
-            | BuiltinTypeKind::U8
-            | BuiltinTypeKind::I16
-            | BuiltinTypeKind::U16
-            | BuiltinTypeKind::I32
-            | BuiltinTypeKind::U32
-            | BuiltinTypeKind::I64
-            | BuiltinTypeKind::U64
-            | BuiltinTypeKind::I128
-            | BuiltinTypeKind::U128
-            | BuiltinTypeKind::IPtr
-            | BuiltinTypeKind::UPtr
-            | BuiltinTypeKind::BigInt
-            | BuiltinTypeKind::Runtime => true,
-            _ => false,
-        }
+        self.is_signed_integer() || self.is_unsigned_integer()
     }
 
     pub fn is_signed_integer(&self) -> bool {
@@ -570,8 +554,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::I64
             | BuiltinTypeKind::I128
             | BuiltinTypeKind::IPtr
-            | BuiltinTypeKind::BigInt
-            | BuiltinTypeKind::Runtime => true,
+            | BuiltinTypeKind::BigInt => true,
             _ => false,
         }
     }
@@ -585,8 +568,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::U128
             | BuiltinTypeKind::UPtr
             // Shoult this be included? UnsignedBigInt? WHAT?
-            | BuiltinTypeKind::BigInt
-            | BuiltinTypeKind::Runtime => true,
+            | BuiltinTypeKind::BigInt => true,
             _ => false,
         }
     }
