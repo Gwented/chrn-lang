@@ -9,7 +9,7 @@
 //! so all functions in this module perform the necessary conversion.
 //!
 //! Most ASCII `.chrn` files will not contain multi-byte characters, so the conversion
-//! overhead is negligible.  Files containing emoji or CJK characters (e.g. in string
+//! overhead is negligible.  Files containing emoji or CJK characters (e.g., in string
 //! literals or comments) will diverge from a naïve byte-count approach.
 //!
 //! ## Word boundary definition

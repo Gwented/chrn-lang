@@ -27,7 +27,7 @@ pub fn sections() -> Vec<Section> {
     }]
 }
 
-/// Path of the landing page under a site root, e.g. `site/index.html`.
+/// Path of the landing page under a site root, e.g., `site/index.html`.
 pub fn output_path<R: Renderer>(root: &Path, renderer: &R) -> PathBuf {
     root.join(format!("index.{}", renderer.extension()))
 }

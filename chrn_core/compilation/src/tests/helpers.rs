@@ -167,7 +167,7 @@ pub(super) fn mock_multiple_module_compiler(
 /// Builds registration environments aligned with compiler modules from their ASTs.
 ///
 /// Mirrors the orchestrator's `create_registration_envs`: a module may have a `region_id`
-/// (e.g. a `BrokenRegion` module that the config loader still allocated) without an `AstInfo`
+/// (e.g., a `BrokenRegion` module that the config loader still allocated) without an `AstInfo`
 /// entry ever having been produced for it, because the AST is created *from* the region but
 /// the orchestrator can skip ast creation when the lexer returns `None`. Such modules must
 /// produce `None` here, not panic.
@@ -182,7 +182,7 @@ pub(super) fn build_registration_envs<'a>(
         let module = &compiler.mods[mod_id];
 
         // No region => no env. This is the path for lib-style modules with no source
-        // (e.g. the implicit `core` module injected by `ScriptCompiler::init`).
+        // (e.g., the implicit `core` module injected by `ScriptCompiler::init`).
         let current_region = match &module.kind {
             ModuleKind::User(meta) => &arena[meta.region_id],
             ModuleKind::Core => {
@@ -244,7 +244,7 @@ pub(super) fn build_resolver_envs<'a>(
         };
 
         // `compilation_syms` is filled in by the namespace resolver pass. If that pass
-        // didn't run for this module (e.g. its `RegistrationEnv` was `None`), this slot is
+        // didn't run for this module (e.g., its `RegistrationEnv` was `None`), this slot is
         // `None` and we must skip rather than panic.
         let comp_syms = match compilation_syms[i].as_ref() {
             Some(syms) => syms,
@@ -588,7 +588,7 @@ pub(super) fn compile_and_resolve_cross_module(
 }
 
 /// Runs up to type resolution and returns the compiler and interner even on error, so
-/// callers can inspect the partial resolution state (e.g. verify that variables involved in
+/// callers can inspect the partial resolution state (e.g., verify that variables involved in
 /// a circular dependency remain in `ReservedTypeSlot`).
 pub(super) fn type_resolve_single_module_keep_state(
     text: &str,
@@ -617,7 +617,7 @@ pub(super) fn type_resolve_single_module_keep_state(
 }
 
 /// Finds a user-declared `let` variable by interned name, skipping compiler-generated
-/// intrinsic constants (e.g. `f32::E`). The vars arena holds generated constants first, so a
+/// intrinsic constants (e.g., `f32::E`). The vars arena holds generated constants first, so a
 /// plain name scan can return the wrong definition when names collide.
 pub(super) fn find_user_var(compiler: &ScriptCompiler, name_id: InternedIdUTF8) -> &VarDef {
     compiler

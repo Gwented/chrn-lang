@@ -41,7 +41,7 @@ pub enum PresetErr {
     Index(IndexError),
     FuncConstraintMismatch {
         constraint: FuncArgConstraint,
-        fmtted_ty: ChrnClassified,
+        classified_ty: ChrnClassified,
         spans: Vec<SourceSpan>,
     },
     // maybe have this be general at some point
@@ -100,7 +100,7 @@ pub enum PresetErr {
     /// (Parent declaration span, Spanned directive failed at, Type span failed at)
     //TODO: Combine
     CircularDirective {
-        sp_fmtted_parent: SpannedContainer<ChrnClassified>,
+        sp_classified_parent: SpannedContainer<ChrnClassified>,
         // Actual parent name
         // SpannedContainer<InternedIdUTF8>,
         sp_directive: SpannedContainer<DirectiveUnparameterized>,
@@ -110,7 +110,7 @@ pub enum PresetErr {
     //WARN: Should rename this to something else.
     NumericParseError {
         sp_num: SpannedContainer<InternedIdUTF8>,
-        fmtted_ty: ChrnClassified,
+        classified_ty: ChrnClassified,
     },
     /// A literal or constant computation exceeded the configured numeric limit.
     NumericLimitExceeded {
@@ -238,7 +238,7 @@ pub enum FuncConstraints {
     /// Constraint, found type, function kind, spans
     FuncConstraintMismatch {
         constraint: FuncArgConstraint,
-        fmtted_ty: ChrnClassified,
+        classified_ty: ChrnClassified,
         func_kind: BuiltinFuncKind,
         spans: Vec<SourceSpan>,
     },

@@ -1223,6 +1223,72 @@ fn parse_expr_nested_array() {
 }
 
 #[test]
+fn parse_expr_tuple_in_call() {
+    let text = "let x = f((1 + 2, (false,), 'z',), 'a')";
+    let (ast, diags, _) = parse_text_with_diags(text);
+    assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
+
+    let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
+    let AstExpr::Call { args, .. } = &var.spanned_expr.inner else {
+        panic!("expected call, got {:?}", var.spanned_expr.inner);
+    };
+    let [tuple, second_arg] = args.as_slice() else {
+        panic!("expected two call arguments, got {args:?}");
+    };
+    assert!(matches!(second_arg.inner, AstExpr::Char('a')));
+    assert_eq!(
+        &text[tuple.span.start as usize..tuple.span.end as usize],
+        "(1 + 2, (false,), 'z',)",
+    );
+
+    let AstExpr::Tuple(elems) = &tuple.inner else {
+        panic!("expected tuple, got {:?}", tuple.inner);
+    };
+    let [first, second, third] = elems.as_slice() else {
+        panic!("expected three tuple elements, got {elems:?}");
+    };
+    assert!(matches!(
+        first.inner,
+        AstExpr::BinaryExpr {
+            op: BinaryOp::Add,
+            ..
+        }
+    ));
+    let AstExpr::Tuple(elems) = &second.inner else {
+        panic!("expected singleton tuple, got {:?}", second.inner);
+    };
+    let [elem] = elems.as_slice() else {
+        panic!("expected one tuple element, got {elems:?}");
+    };
+    assert!(matches!(elem.inner, AstExpr::Bool(false)));
+    assert_eq!(
+        &text[second.span.start as usize..second.span.end as usize],
+        "(false,)",
+    );
+    assert!(matches!(third.inner, AstExpr::Char('z')));
+}
+
+#[test]
+fn reject_tuple_with_missing_element() {
+    let text = "let x = (1,,2)";
+    let (ast, diags, _) = parse_text_with_diags(text);
+    assert!(section_items(&ast, SectionKind::Neutral).is_empty());
+    assert!(
+        diags.iter().any(|diag| {
+            diag.level == DiagnosticLevel::Error
+                && diag
+                    .core_msg
+                    .starts_with("expected a valid expression, found ")
+                && diag
+                    .annotations
+                    .iter()
+                    .any(|annotation| annotation.span.start == 11 && annotation.span.end == 12)
+        }),
+        "expected an expression error on the second comma, got {diags:?}",
+    );
+}
+
+#[test]
 fn parse_expr_grouped() {
     let text = "let x = (1 + 2) * 3";
     let (ast, interner) = parse_text(text);

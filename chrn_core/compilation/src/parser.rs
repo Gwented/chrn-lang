@@ -1547,12 +1547,30 @@ fn parse_primary(
             interner,
         ),
         Token::OParen => {
-            ctx.advance_tok();
+            let start = ctx.advance_span().start;
             let expr = parse_expr(ctx, 0, budget, interner)?;
+
+            //TODO: Should point to rest of beginning group in diagnostic. General parsing err msg issue.
+            let (expr, tuple_or_group_str) = if ctx.peek_tok() == Token::Comma {
+                let mut elems = vec![expr];
+                while ctx.peek_tok() == Token::Comma {
+                    ctx.advance_tok();
+                    if ctx.peek_tok() == Token::CParen {
+                        break;
+                    }
+                    elems.push(parse_expr(ctx, 0, budget, interner)?);
+                }
+
+                let end = ctx.peek_span().end;
+                let span = SourceSpan::new(ctx.region.self_id, start, end);
+                (SpannedContainer::new(AstExpr::Tuple(elems), span), "tuple")
+            } else {
+                (expr, "expression group")
+            };
 
             ctx.expect_verbose(
                 TokenKind::CParen,
-                "unclosed ')' close expression, found ",
+                &format!("unclosed ')' for {tuple_or_group_str}, found "),
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Expr,

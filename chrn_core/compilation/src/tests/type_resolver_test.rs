@@ -692,19 +692,19 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
     for (src, msg, operand, base_opt) in [
         (
             "let BAD = true[0]",
-            "only `List` and `str` types can be indexed, found `bool`",
+            "only types `List` and `str` can be indexed, found `bool`",
             "true",
             None,
         ),
         (
             "let BAD = \"chrn\" [ 2 ][0]",
-            "only `List` and `str` types can be indexed, found `char`",
+            "only types `List` and `str` can be indexed, found `char`",
             "[ 2 ]",
             None,
         ),
         (
             "let BAD = WORD[2][0]\nlet WORD = \"chrn\"",
-            "only `List` and `str` types can be indexed, found `char`",
+            "only types `List` and `str` can be indexed, found `char`",
             "[2]",
             None,
         ),
@@ -714,12 +714,7 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
             "false",
             None,
         ),
-        (
-            "let BAD = [1][-1]",
-            negative_index_msg.as_str(),
-            "-1",
-            None,
-        ),
+        ("let BAD = [1][-1]", negative_index_msg.as_str(), "-1", None),
         (
             "let BAD = [1][1]",
             "index `1` is out of bounds for length `1`",
@@ -746,7 +741,7 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
         ),
         (
             "let BAD = BASE[OFFSET]\nlet BASE = true\nlet OFFSET = 0",
-            "only `List` and `str` types can be indexed, found `bool`",
+            "only types `List` and `str` can be indexed, found `bool`",
             "BASE",
             None,
         ),
@@ -782,7 +777,11 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
         if let Some(base) = base_opt {
             let start = index_line.find(base).unwrap();
             let end = start + base.len();
-            assert_eq!(secondary[0].span.range_exclusive_usize(), start..end, "{src}");
+            assert_eq!(
+                secondary[0].span.range_exclusive_usize(),
+                start..end,
+                "{src}"
+            );
         }
     }
 }

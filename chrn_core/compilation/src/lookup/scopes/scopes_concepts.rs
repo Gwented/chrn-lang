@@ -302,8 +302,8 @@ pub struct IntrinsicRegistry {
     // Put on heap?
     /// All runtime assigned `BuiltinType` `SymbolId`s
     pub builtin_repo: Option<BuiltinIdRepository>,
-    /// Allows for referencing an identifier  like `i8` to be done implicitly without
-    /// typing a path like `core::types::i8`.
+    /// Global namespace that allows referencing an identifier like `i8` to be done implicitly
+    /// without typing a path like `core::types::i8`.
     pub glob_implicit_idents: HashMap<InternedIdUTF8, SymbolId>,
 }
 

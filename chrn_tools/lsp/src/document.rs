@@ -45,7 +45,7 @@ pub static HOVER_DASHES: &str = "-----------------------------------------------
 /// Separates the name and description from the rendered presentation,
 /// enabling both direct lookup by key and formatted hover output.
 pub struct Document {
-    /// The name of the construct (e.g. "struct", "BigInt", "i32")
+    /// The name of the construct (e.g., "struct", "BigInt", "i32")
     pub key: &'static str,
     /// A brief description of the construct
     pub description: &'static str,

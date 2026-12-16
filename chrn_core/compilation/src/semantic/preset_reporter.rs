@@ -165,7 +165,7 @@ pub(crate) fn create_diag_builder_preset(
         }
         PresetErr::FuncConstraintMismatch {
             constraint,
-            fmtted_ty,
+            classified_ty,
             spans,
         } => {
             todo!();
@@ -187,7 +187,7 @@ pub(crate) fn create_diag_builder_preset(
             // (msg, spans)
         }
         PresetErr::CircularDirective {
-            sp_fmtted_parent,
+            sp_classified_parent,
             sp_directive,
             err_ty_span,
         } => {
@@ -204,9 +204,9 @@ pub(crate) fn create_diag_builder_preset(
                 region.src_id,
             )
             .add_annotation(
-                sp_fmtted_parent.span,
+                sp_classified_parent.span,
                 AnnotationKind::Secondary,
-                format!("{} defined here", sp_fmtted_parent.inner).into(),
+                format!("{} defined here", sp_classified_parent.inner).into(),
             )
             .add_annotation(
                 err_ty_span,
@@ -225,9 +225,12 @@ pub(crate) fn create_diag_builder_preset(
         }
         // Should have the data type's cap shown as well
         //TODO: May be set for removal.
-        PresetErr::NumericParseError { sp_num, fmtted_ty } => {
+        PresetErr::NumericParseError {
+            sp_num,
+            classified_ty,
+        } => {
             let invalid = interner.extract_utf8_str(sp_num.inner);
-            let core_msg = format!("failed to parse {fmtted_ty} \"{}\"", invalid);
+            let core_msg = format!("failed to parse {classified_ty} \"{}\"", invalid);
 
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_num.span, AnnotationKind::Primary, None)
@@ -248,7 +251,7 @@ pub(crate) fn create_diag_builder_preset(
         PresetErr::Index(index_err) => match index_err {
             IndexError::InvalidBase(found) => {
                 let ty = Type::canonical_repre(compiler, interner, found.inner);
-                let core_msg = format!("only `List` and `str` types can be indexed, found `{ty}`");
+                let core_msg = format!("only types `List` and `str` can be indexed, found `{ty}`");
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(found.span, AnnotationKind::Primary, None)
             }
@@ -286,14 +289,14 @@ pub(crate) fn create_diag_builder_preset(
         },
         PresetErr::General(src_diag) => src_diag,
         PresetErr::Lookup(lookup_err) => match lookup_err {
-            LookupError::ImpossibleTypeMemberAccess(sp_fmtted_ty) => {
+            LookupError::ImpossibleTypeMemberAccess(sp_classified_ty) => {
                 let core_msg = format!(
                     "type `{}` does not have the ability to hold members",
-                    sp_fmtted_ty.inner,
+                    sp_classified_ty.inner,
                 );
 
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
-                    .add_annotation(sp_fmtted_ty.span, AnnotationKind::Primary, None)
+                    .add_annotation(sp_classified_ty.span, AnnotationKind::Primary, None)
             }
             LookupError::MemberNotFound {
                 searched_type_id,

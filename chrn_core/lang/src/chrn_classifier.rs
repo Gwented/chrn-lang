@@ -252,7 +252,7 @@ impl Display for ChrnClassified {
                 let parts: Vec<String> = flags
                     .to_fmt_vec()
                     .iter()
-                    .map(|fmtted| fmtted.to_string())
+                    .map(|classified| classified.to_string())
                     .collect();
 
                 return write!(f, "{}", parts.join(" + "));

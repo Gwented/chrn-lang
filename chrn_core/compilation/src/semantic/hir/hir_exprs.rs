@@ -102,7 +102,7 @@ pub enum ExprHir {
     /// Variable name
     Var(SymbolId),
     // MemberAccess(),
-    /// Call operation, e.g. `call(x, y)`
+    /// Call operation, e.g., `call(x, y)`
     Call { caller: ExprId, args: Vec<ExprId> },
     /// Unary operation
     Unary { op: UnaryOp, operand: ExprId },
@@ -119,7 +119,7 @@ pub enum ExprHir {
         rhs: ExprId,
     },
     // TODO: Decide if ExprHir or inputs should be the owner of this in `ResolvedExpr`
-    /// Array of elements, e.g. `[1, 2, 3 ,4]`
+    /// Array of elements, e.g., `[1, 2, 3 ,4]`
     Array(Vec<ExprId>),
 }
 

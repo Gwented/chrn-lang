@@ -586,7 +586,7 @@ fn analyze_document(
             ConfigLoaderOutput::UnrecoverableErr(cfg_err) => {
                 // The loader was unable to recover any region data, so the script
                 // start defaults to 0.  Diagnostic spans produced up to that point
-                // (e.g. unclosed multi-line comments) are still relative to the
+                // (e.g., unclosed multi-line comments) are still relative to the
                 // start of the file, so this noop shift is the right default.
                 return version_is_current(&pending_versions, &uri, version)
                     .then(|| config_load_error_to_diagnostics(cfg_err, &text, 0));
@@ -799,7 +799,7 @@ pub(crate) fn region_script_starts(
 /// range, we look up the matching [`SourceRegion`](chrn_utils::source_utils::source_region::SourceRegion)
 /// in `arena` and convert the span against that region's text.
 ///
-/// Diagnostics whose `src_id` does not match any region (e.g. compiler-intrinsic
+/// Diagnostics whose `src_id` does not match any region (e.g., compiler-intrinsic
 /// diagnostics, or regions that have been evicted) fall back to `fallback_text`.
 ///
 /// # Parameters
@@ -809,7 +809,7 @@ pub(crate) fn region_script_starts(
 ///   the correct source text per diagnostic.
 /// * `fallback_text`    — Main document text, used when no matching region is found.
 /// * `fallback_doc_len` — Length of the main document, used to clamp spans safely.
-/// * `source`           — Value for the LSP `source` field (e.g. `"chrn-parser"`).
+/// * `source`           — Value for the LSP `source` field (e.g., `"chrn-parser"`).
 ///
 /// Production callers convert whole stage batches through
 /// [`push_diagnostic_inner`] with one shared line table; this wrapper exists for

@@ -125,7 +125,7 @@ pub enum SemanticEntity {
         name_id: InternedIdUTF8,
         /// The span at which this local name is declared; used as a stable identity key.
         decl_span: SourceSpan,
-        /// The symbol that owns this local scope, if any (e.g. the alias symbol).
+        /// The symbol that owns this local scope, if any (e.g., the alias symbol).
         owner_sym_id: Option<SymbolId>,
     },
     /// A nested config member block (`.fieldName { }`) inside a `complex->` block.
@@ -136,7 +136,7 @@ pub enum SemanticEntity {
         /// `ImplMemberId` of the `ConfigMember` itself.
         memb_id: ImplMemberId,
     },
-    /// An option-assignment key (e.g. `.casing = [...]`) inside a root or member config block.
+    /// An option-assignment key (e.g., `.casing = [...]`) inside a root or member config block.
     ConfigOption {
         /// `ImplId` of the enclosing `ImplHir`.
         cfg_root_impl_id: ImplId,
@@ -182,7 +182,7 @@ pub struct DocumentState {
     /// ASTs indexed by module ID; entry `0` is the main module.
     pub asts: Vec<Option<compilation::parser::ast::ast_concepts::AstInfo>>,
     /// Per-module `CompilationUnit`s produced by the namespace resolver.  Indexed by
-    /// `ModuleId`; `None` means that module was skipped (e.g. failed to parse or
+    /// `ModuleId`; `None` means that module was skipped (e.g., failed to parse or
     /// had no region).  Consumed by the later resolver stages via `ResolverEnv`.
     pub compilation_syms: Vec<Option<Vec<CompilationUnit>>>,
     /// Diagnostics from config/import parsing (module discovery phase).
@@ -785,11 +785,11 @@ impl DocumentState {
     /// Returns the most specific [`SemanticEntity`] whose span contains `offset`.
     ///
     /// "Most specific" is defined as the entry with the smallest span length.  This
-    /// prevents a broader expression span (e.g. a qualified path `mod::Field`) from
-    /// shadowing the individual component (e.g. the module name or the field name)
+    /// prevents a broader expression span (e.g., a qualified path `mod::Field`) from
+    /// shadowing the individual component (e.g., the module name or the field name)
     /// when the cursor is on that component.
     ///
-    /// `offset` is an **absolute** byte offset in the document (e.g. derived from
+    /// `offset` is an **absolute** byte offset in the document (e.g., derived from
     /// an LSP `Position`). The method internally subtracts `script_start` to convert
     /// it to a relative offset that matches the spans stored in `symbol_map`.
     pub fn get_entity_at_offset(&self, offset: usize) -> Option<&SemanticEntity> {
@@ -1077,7 +1077,7 @@ impl DocumentState {
     /// * `owning_symbol_id` is only meaningful for `Field` and `Variant` variants;
     ///   it identifies the struct/enum that owns the member.
     ///
-    /// Returns `None` when the definition cannot be located (e.g. builtin module,
+    /// Returns `None` when the definition cannot be located (e.g., builtin module,
     /// missing AST, or unresolved region).
     pub fn definition_site(
         &self,

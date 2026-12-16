@@ -23,14 +23,14 @@ pub enum AstExpr {
     Float(InternedIdUTF8, FloatNotation),
     Str(InternedIdUTF8),
     Char(char),
-    /// Call operation, e.g. `call(x, y)`
+    /// Call operation, e.g., `call(x, y)`
     Call {
         caller: Box<SpannedContainer<AstExpr>>,
         args: Vec<SpannedContainer<AstExpr>>,
     },
     /// Member access operation using '.', e.g., `thing.member`
     MemberAccess(AbstractMemberAccess),
-    /// Indexing operation, e.g. `array[i]`
+    /// Indexing operation, e.g., `array[i]`
     Index {
         base: Box<SpannedContainer<AstExpr>>,
         idx_expr: Box<SpannedContainer<AstExpr>>,
@@ -45,8 +45,10 @@ pub enum AstExpr {
         op: BinaryOp,
         rhs: Box<SpannedContainer<AstExpr>>,
     },
-    /// Array of elements, e.g. `[1, 2, 3 ,4]`
+    /// Array of elements, e.g., `[1, 2, 3 ,4]`
     Array(ArrayExpr),
+    /// Tuple of expressions, e.g., `(1, "two")`
+    Tuple(Vec<SpannedContainer<AstExpr>>),
 }
 
 #[derive(Debug)]

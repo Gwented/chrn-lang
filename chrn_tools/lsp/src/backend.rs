@@ -176,7 +176,7 @@ impl Backend {
     /// [`Self::get_analyzed_state`] wrapper.
     ///
     /// Preferred over spawning a task when the caller already holds the document text
-    /// (e.g. in hover / definition / references / rename handlers that need the state
+    /// (e.g., in hover / definition / references / rename handlers that need the state
     /// before they can respond).
     ///
     /// Returns `None` if the document header cannot be parsed or a state lock does
@@ -1576,7 +1576,7 @@ impl DeltaTokens {
 /// Maps a token to a semantic token type index, used to colour-highlight identifiers.
 ///
 /// Returns `None` for identifiers that should not receive semantic highlighting
-/// (e.g. unresolved names when no entity is found and the next token is not `(`)
+/// (e.g., unresolved names when no entity is found and the next token is not `(`)
 /// so the client falls back to syntactic colouring.
 ///
 /// # Parameters

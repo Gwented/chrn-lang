@@ -52,7 +52,7 @@ pub fn index_href(code: ErrorCode) -> String {
     format!("{}/", err_codes::fmt_err_code(code))
 }
 
-/// Path of the error index under a site root, e.g. `site/errors/index.html`.
+/// Path of the error index under a site root, e.g., `site/errors/index.html`.
 pub fn index_output_path<R: Renderer>(root: &Path, renderer: &R) -> PathBuf {
     root.join(ERRORS_DIR)
         .join(format!("index.{}", renderer.extension()))
@@ -136,7 +136,7 @@ impl ErrorDoc {
         renderer.render(&self.document)
     }
 
-    /// Path of this page's file under a site root, e.g. `errors/E0004/index.html`.
+    /// Path of this page's file under a site root, e.g., `errors/E0004/index.html`.
     pub fn output_path<R: Renderer>(&self, root: &Path, renderer: &R) -> PathBuf {
         root.join(ERRORS_DIR)
             .join(self.label())

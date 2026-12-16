@@ -349,7 +349,7 @@ impl Display for TypeBoundaryFlags {
         let parts = self
             .to_fmt_vec()
             .iter()
-            .map(|fmtted| fmtted.to_string())
+            .map(|classified| classified.to_string())
             .collect::<Vec<String>>();
         write!(f, "{}", parts.join(" + "))
     }

@@ -1625,7 +1625,7 @@ impl<'a> ConstraintResolver<'a> {
                     if visited.contains(&field.type_id) {
                         if spanned_directive.inner.has_restrictions() {
                             return Err(Some(PresetErr::CircularDirective {
-                                sp_fmtted_parent: SpannedContainer::new(
+                                sp_classified_parent: SpannedContainer::new(
                                     ChrnClassified::Struct,
                                     struct_def.name_span,
                                 ),
@@ -1667,7 +1667,7 @@ impl<'a> ConstraintResolver<'a> {
                         if visited.contains(&inner) {
                             if spanned_directive.inner.has_restrictions() {
                                 return Err(Some(PresetErr::CircularDirective {
-                                    sp_fmtted_parent: SpannedContainer::new(
+                                    sp_classified_parent: SpannedContainer::new(
                                         ChrnClassified::Enum,
                                         enum_def.name_span,
                                     ),
@@ -1732,7 +1732,7 @@ impl<'a> ConstraintResolver<'a> {
                             if visited.contains(&*element) {
                                 if spanned_directive.inner.has_restrictions() {
                                     return Err(Some(PresetErr::CircularDirective {
-                                        sp_fmtted_parent: SpannedContainer::new(
+                                        sp_classified_parent: SpannedContainer::new(
                                             ChrnClassified::Tuple,
                                             parent_span,
                                         ),

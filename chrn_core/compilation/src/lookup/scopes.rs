@@ -50,6 +50,7 @@ pub fn find_type_id(
     scope_type: ScopeType,
     lookup_pat: ScopeLookupPattern,
 ) -> Option<TypeId> {
+    todo!("Ident map searching");
     let current_mod = &compiler.mods[owner_id];
     let accessible_scopes = compute_accessible_scopes(
         lookup_pat,
@@ -212,6 +213,7 @@ pub fn find_sym_id(
                         //
                         // This is to prevent other modules from implicitly doing "core::" which
                         // would pollute namespaces with core's namespaces.
+                        // Only `core` can search `core`.
                         ModuleKind::Core => current_mod.kind.is_core(),
                     };
 
@@ -255,12 +257,10 @@ pub fn find_sym_id(
                                 .get(&target_name_id)
                                 .copied()
                             {
-                                //WARN: This is a bit dangerous since it kinda depends on preference
-                                //managers having this exact code.
-                                let flat = compiler.syms[sym_id].kind.to_flat();
                                 default_return =
                                     Some(SymbolLookupOutput::new(sym_id, scope_info.scope.self_id));
 
+                                let flat = compiler.syms[sym_id].kind.to_flat();
                                 if !lookup_pref.is_preferred(flat) {
                                     continue;
                                 }
@@ -270,13 +270,7 @@ pub fn find_sym_id(
                         }
                     }
 
-                    // Needs different handling since if core used the same handling above, that
-                    // would mean "core::" is always implicitly being checked, meaning something
-                    // like "types" being typed would resolve to "core::types".
-                    // Separating this makes it so we can choose to ignore it's actual structure
-                    //
-                    // TODO: Disallow core and namespace "thing::"
-                    // Need new metadata to do that
+                    // Global namespace access
                     if lookup_pat == ScopeLookupPattern::NoRestrictions {
                         if let Some(sym_id) = compiler
                             .intrinsic_registry
@@ -284,10 +278,15 @@ pub fn find_sym_id(
                             .get(&target_name_id)
                             .copied()
                         {
-                            // dbg!(lookup_pat);
-                            // panic!();
                             default_return =
                                 Some(SymbolLookupOutput::new(sym_id, scope_info.scope.self_id));
+
+                            let flat = compiler.syms[sym_id].kind.to_flat();
+                            if !lookup_pref.is_preferred(flat) {
+                                continue;
+                            }
+
+                            return default_return;
                         }
                     }
                 }

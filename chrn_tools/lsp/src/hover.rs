@@ -159,7 +159,7 @@ pub fn compute_hover(
             Some((span_start, span_end)),
         ),
         ScriptToken::At => (
-            "**@** — Directive marker (e.g. @def/@end)".into(),
+            "**@** — Directive marker (e.g., @def/@end)".into(),
             Some((span_start, span_end)),
         ),
         ScriptToken::HashSymbol => (

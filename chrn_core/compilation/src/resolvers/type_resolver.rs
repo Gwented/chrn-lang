@@ -3747,7 +3747,7 @@ impl<'res> TypeResolver<'res> {
                         NumericIntParseError::Invalid => {
                             return Err(PresetErr::NumericParseError {
                                 sp_num: SpannedContainer::new(*name_id, spanned_expr.span),
-                                fmtted_ty: ChrnClassified::Integer,
+                                classified_ty: ChrnClassified::Integer,
                             });
                         }
                     },
@@ -3794,7 +3794,7 @@ impl<'res> TypeResolver<'res> {
                         NumericFloatParseError::Invalid => {
                             return Err(PresetErr::NumericParseError {
                                 sp_num: SpannedContainer::new(*name_id, spanned_expr.span),
-                                fmtted_ty: ChrnClassified::Float,
+                                classified_ty: ChrnClassified::Float,
                             });
                         }
                     },
@@ -4320,6 +4320,7 @@ impl<'res> TypeResolver<'res> {
                     env,
                 )
             }
+            AstExpr::Tuple(_) => todo!("tuple expressions"),
             AstExpr::Array(array_expr) => {
                 //NOTE: Need to store List type id
                 let mut array: Vec<ExprId> = Vec::with_capacity(array_expr.elements.len());

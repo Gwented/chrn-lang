@@ -702,7 +702,7 @@ fn char_literal_test() {
 //TODO: Move the semantic check to parser
 /// Hexadecimal numeric literals must consume decimal digits (0..=9).
 ///
-/// Proves that hexadecimal numeric literals containing decimal digits (e.g. `0x12`, `0x42ab`)
+/// Proves that hexadecimal numeric literals containing decimal digits (e.g., `0x12`, `0x42ab`)
 /// lex as a single contiguous hexadecimal integer token with matching span and interner
 /// representation, rather than splitting into an invalid prefix and a trailing integer.
 #[test]
@@ -1008,7 +1008,7 @@ fn lex_trailing_dot_numeric_literal_is_integer_and_dot() {
     }
 }
 
-/// Incomplete scientific notation (e.g. `1e`, `1e+`, `1.2e`) must terminate scanning
+/// Incomplete scientific notation (e.g., `1e`, `1e+`, `1.2e`) must terminate scanning
 /// before the exponent character, leaving trailing characters for separate tokens.
 ///
 /// Proves that numeric literals with an exponent not followed by digits never produce
