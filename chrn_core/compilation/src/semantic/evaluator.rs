@@ -1,11 +1,11 @@
-use chrn_utils::{intern::Intern, utils::containers::SpannedContainerRef};
+use chrn_utils::intern::Intern;
 
 use crate::{
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     script_compiler::ScriptCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, NumericIntError},
-        values::Value,
+        values::{CONST_VALUE_EXPECTED, Value},
     },
 };
 
@@ -61,19 +61,7 @@ pub fn is_compatible_unary(op: UnaryOp, operand: &Value) -> bool {
 }
 
 /// Evaluates if the given binary operation is possible given language rules
-///
-/// Mirrors `apply_binary_op`. An operand pair accepted here has a matching arm there, and one
-/// rejected here has none. Both sides must be updated together.
-pub fn is_compatible_binary(
-    compiler: &ScriptCompiler,
-    lhs: &Value,
-    op: BinaryOp,
-    rhs: &Value,
-) -> bool {
-    if let Value::RuntimeStr(_) = lhs {
-        unreachable!("Impossible to reach at compile time")
-    }
-
+pub fn is_compatible_binary(lhs: &Value, op: BinaryOp, rhs: &Value) -> bool {
     match op {
         BinaryOp::Add => matches!(
             (lhs, rhs),
@@ -103,6 +91,8 @@ pub fn is_compatible_binary(
                 | (Value::Bool(_), Value::Bool(_))
                 | (Value::Char(_), Value::Char(_))
                 | (Value::InternedStr(_), Value::InternedStr(_))
+                | (Value::List(_), Value::List(_))
+                | (Value::Tuple(_), Value::Tuple(_))
         ),
         BinaryOp::BitOr
         | BinaryOp::BitAnd
@@ -114,16 +104,15 @@ pub fn is_compatible_binary(
     }
 }
 
-pub fn apply_unary_op(op: UnaryOp, sp_operand: SpannedContainerRef<Value>) -> UnaryOpResult {
-    apply_unary_op_with_limit(op, sp_operand, crate::DEFAULT_MAX_NUMERIC_BITS as u64)
+pub fn apply_unary_op(op: UnaryOp, operand: &Value) -> UnaryOpResult {
+    apply_unary_op_with_limit(op, operand, crate::DEFAULT_MAX_NUMERIC_BITS as u64)
 }
 
 pub fn apply_unary_op_with_limit(
     op: UnaryOp,
-    sp_operand: SpannedContainerRef<Value>,
+    operand: &Value,
     max_numeric_bits: u64,
 ) -> UnaryOpResult {
-    let operand = sp_operand.inner;
     if !value_fits_numeric_limit(operand, max_numeric_bits) {
         return UnaryOpResult::NumericLimitExceeded;
     }
@@ -154,36 +143,80 @@ pub fn apply_unary_op_with_limit(
     }
 }
 
-// Not really true anymore. The compatibility check is more like a cheap check. Which we haven't
-// used, at all.
-/// Applies operation assuming that lhs and rhs were checked for compatibility
+/// Applies a binary operation to constant operands.
 pub fn apply_binary_op(
     compiler: &ScriptCompiler,
-    sp_lhs: SpannedContainerRef<Value>,
+    lhs: &Value,
     op: BinaryOp,
-    sp_rhs: SpannedContainerRef<Value>,
+    rhs: &Value,
     interner: &mut Intern,
 ) -> BinaryOpResult {
     apply_binary_op_with_limit(
         compiler,
-        sp_lhs,
+        lhs,
         op,
-        sp_rhs,
+        rhs,
         interner,
         (crate::DEFAULT_MAX_NUMERIC_BITS) as u64,
     )
 }
 
+//TODO: Consider `ControlFlow` if applicable here
+/// Checks for validity regarding `==` and `!=` operators.
+/// `Ok(bool)` implies `BinaryOpResult::Output()` but just in an already destructured type.
+fn apply_eq_or_neq(
+    compiler: &ScriptCompiler,
+    lhs: &Value,
+    rhs: &Value,
+    max_numeric_bits: u64,
+) -> Result<bool, BinaryOpResult> {
+    if !value_fits_numeric_limit(lhs, max_numeric_bits)
+        || !value_fits_numeric_limit(rhs, max_numeric_bits)
+    {
+        return Err(BinaryOpResult::NumericLimitExceeded);
+    }
+
+    let is_eq = match (lhs, rhs) {
+        (Value::ArbitraryInt(lhs), Value::ArbitraryInt(rhs)) => lhs == rhs,
+        (Value::ArbitraryFloat(lhs), Value::ArbitraryFloat(rhs)) => lhs == rhs,
+        (Value::Bool(lhs), Value::Bool(rhs)) => lhs == rhs,
+        (Value::Char(lhs), Value::Char(rhs)) => lhs == rhs,
+        (Value::InternedStr(lhs), Value::InternedStr(rhs)) => lhs == rhs,
+        (Value::Tuple(lhs_ids), Value::Tuple(rhs_ids))
+        | (Value::List(lhs_ids), Value::List(rhs_ids)) => {
+            if lhs_ids.len() != rhs_ids.len() {
+                return Ok(false);
+            }
+
+            let mut is_eq = true;
+            for (&lhs_val_info_id, &rhs_val_info_id) in lhs_ids.iter().zip(rhs_ids) {
+                let lhs_val_info = &compiler.val_infos[lhs_val_info_id];
+                let rhs_val_info = &compiler.val_infos[rhs_val_info_id];
+                let lhs_val_id = lhs_val_info.const_val_id.expect(CONST_VALUE_EXPECTED);
+                let rhs_val_id = rhs_val_info.const_val_id.expect(CONST_VALUE_EXPECTED);
+                let lhs_val = &compiler.vals[lhs_val_id];
+                let rhs_val = &compiler.vals[rhs_val_id];
+
+                // Doesn't break on false because if we had `(2, "hi") == (5, 'b')`, breaking at
+                // the 2 and 5 mismatch would mean we report it as not equal, rather than as an type
+                // error.
+                is_eq &= apply_eq_or_neq(compiler, lhs_val, rhs_val, max_numeric_bits)?;
+            }
+            is_eq
+        }
+        _ => return Err(BinaryOpResult::Invalid),
+    };
+    Ok(is_eq)
+}
+
 pub fn apply_binary_op_with_limit(
     compiler: &ScriptCompiler,
-    sp_lhs: SpannedContainerRef<Value>,
+    lhs: &Value,
     op: BinaryOp,
-    sp_rhs: SpannedContainerRef<Value>,
+    rhs: &Value,
     interner: &mut Intern,
     max_numeric_bits: u64,
 ) -> BinaryOpResult {
-    let lhs = sp_lhs.inner;
-    let rhs = sp_rhs.inner;
     if !value_fits_numeric_limit(lhs, max_numeric_bits)
         || !value_fits_numeric_limit(rhs, max_numeric_bits)
     {
@@ -407,52 +440,13 @@ pub fn apply_binary_op_with_limit(
             },
             _ => None,
         },
-        BinaryOp::EqTo => match lhs {
-            Value::ArbitraryInt(lhs_inner) => match rhs {
-                Value::ArbitraryInt(rhs_inner) => Some(Value::Bool(lhs_inner == rhs_inner)),
-                _ => None,
-            },
-            Value::ArbitraryFloat(lhs_inner) => match rhs {
-                Value::ArbitraryFloat(rhs_inner) => Some(Value::Bool(lhs_inner == rhs_inner)),
-                _ => None,
-            },
-            Value::Bool(lhs_inner) => match rhs {
-                Value::Bool(rhs_inner) => Some(Value::Bool(lhs_inner == rhs_inner)),
-                _ => None,
-            },
-            Value::Char(lhs_inner) => match rhs {
-                Value::Char(rhs_inner) => Some(Value::Bool(lhs_inner == rhs_inner)),
-                _ => None,
-            },
-            Value::InternedStr(lhs_inner) => match rhs {
-                Value::InternedStr(rhs_inner) => Some(Value::Bool(lhs_inner == rhs_inner)),
-                _ => None,
-            },
-            _ => None,
-        },
-        BinaryOp::NotEq => match lhs {
-            Value::ArbitraryInt(lhs_inner) => match rhs {
-                Value::ArbitraryInt(rhs_inner) => Some(Value::Bool(lhs_inner != rhs_inner)),
-                _ => None,
-            },
-            Value::ArbitraryFloat(lhs_inner) => match rhs {
-                Value::ArbitraryFloat(rhs_inner) => Some(Value::Bool(lhs_inner != rhs_inner)),
-                _ => None,
-            },
-            Value::Bool(lhs_inner) => match rhs {
-                Value::Bool(rhs_inner) => Some(Value::Bool(lhs_inner != rhs_inner)),
-                _ => None,
-            },
-            Value::Char(lhs_inner) => match rhs {
-                Value::Char(rhs_inner) => Some(Value::Bool(lhs_inner != rhs_inner)),
-                _ => None,
-            },
-            Value::InternedStr(lhs_inner) => match rhs {
-                Value::InternedStr(rhs_inner) => Some(Value::Bool(lhs_inner != rhs_inner)),
-                _ => None,
-            },
-            _ => None,
-        },
+        BinaryOp::EqTo | BinaryOp::NotEq => {
+            let is_eq = match apply_eq_or_neq(compiler, lhs, rhs, max_numeric_bits) {
+                Ok(eq) => eq,
+                Err(res) => return res,
+            };
+            Some(Value::Bool(is_eq == (op == BinaryOp::EqTo)))
+        }
         BinaryOp::BitOr => match lhs {
             Value::ArbitraryInt(lhs_inner) => match rhs {
                 Value::ArbitraryInt(rhs_inner) => Some(Value::ArbitraryInt(lhs_inner | rhs_inner)),

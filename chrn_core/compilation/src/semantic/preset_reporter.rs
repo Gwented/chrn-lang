@@ -462,12 +462,18 @@ pub(crate) fn create_diag_builder_preset(
             }
         },
         PresetErr::Math(math_err) => match math_err {
-            MathError::BinaryOpMismatch { sp_lhs, sp_rhs, op } => {
+            MathError::BinaryOpMismatch {
+                sp_lhs,
+                lhs_type_id,
+                sp_rhs,
+                rhs_type_id,
+                op,
+            } => {
+                let lhs_repre = Type::canonical_repre(compiler, interner, lhs_type_id);
+                let rhs_repre = Type::canonical_repre(compiler, interner, rhs_type_id);
                 let core_msg = format!(
-                    "type `{}` cannot apply `{}` to type `{}`",
-                    sp_lhs.inner.to_classified(),
+                    "type `{lhs_repre}` cannot apply `{}` to type `{rhs_repre}`",
                     op.to_classified(),
-                    sp_rhs.inner.to_classified(),
                 );
 
                 let builder = SourceDiagnostic::builder(
@@ -481,11 +487,15 @@ pub(crate) fn create_diag_builder_preset(
 
                 static_enricher::enrich_binary_op(builder, sp_lhs.inner, op, sp_rhs.inner)
             }
-            MathError::UnaryOpMismatch { sp_operand, op } => {
+            MathError::UnaryOpMismatch {
+                sp_operand,
+                operand_type_id,
+                op,
+            } => {
+                let operand_repre = Type::canonical_repre(compiler, interner, operand_type_id);
                 let core_msg = format!(
-                    "cannot apply `{}` to type `{}`",
-                    op.to_classified(),
-                    sp_operand.inner.to_classified()
+                    "cannot apply `{}` to type `{operand_repre}`",
+                    op.to_classified()
                 );
 
                 let builder = SourceDiagnostic::builder(

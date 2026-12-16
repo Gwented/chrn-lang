@@ -16,6 +16,11 @@ export wat := "ふわふわタイム〜"[0]
 // manner.
 // chrn_str := "chrn"
 // chrn_str[0]
+/*
+x:=3
+y:=4
+z:=x == y
+*/
 
 // still need an `Error::Expr` state or something alike. Huge missing piece. You know you should
 // realy do this. Gwented.
@@ -23,8 +28,11 @@ export wat := "ふわふわタイム〜"[0]
 // c_str:="chrn"[4]
 chrn_arr := ['c', 'h', 'e', 'r', 'n']
 // Hi tuppy
-tuppy := (2, 2) == (2, 2)
+tuppy := (2, 3, 4, "beep" , 6) == (2, "hi", 4, "beep" ,  6)
+//wuppy := (2, 2) != (2, 2)
+@end
 array := [2, 2] == [2, 2]
+array := [2, 2] != [2, 2]
 
 
 cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3

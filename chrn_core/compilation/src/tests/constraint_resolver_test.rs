@@ -5,7 +5,6 @@ use crate::semantic::arbitraries::{
     ArbitraryFloatKind, float_from_f64, int_from_i32, int_from_u32,
 };
 use crate::semantic::evaluator::{BinaryOpResult, apply_binary_op, apply_binary_op_with_limit};
-use chrn_utils::utils::containers::SpannedContainerRef;
 
 /// Values the compiler generates before any user code, one per intrinsic constant such as
 /// `i8::MAX`. User values start after them.
@@ -229,6 +228,28 @@ fn all_operators_test() {
     assert!(matches!(eval("let X = 5 != 3"), Value::Bool(true)));
     assert!(matches!(eval("let X = 5 != 5"), Value::Bool(false)));
 
+    let res = resolve_single_module(
+        r#"
+            let EQUAL = ([1, 2], "chrn") == ([1, 2], "chrn")
+            let EQUAL_UNDER_NOT_EQ = [1, 2] != [1, 2]
+            let DIFFERENT = (1, "chrn") != (1, "other")
+            let DIFFERENT_LENGTH = [1, 2] == [1]
+        "#,
+        Stage::Constraint,
+    )
+    .expect_ok();
+    for (name, expected) in [
+        ("EQUAL", true),
+        ("EQUAL_UNDER_NOT_EQ", false),
+        ("DIFFERENT", true),
+        ("DIFFERENT_LENGTH", false),
+    ] {
+        assert!(
+            matches!(res.value_of(name), Value::Bool(actual) if actual == expected),
+            "{name} should evaluate to {expected}"
+        );
+    }
+
     // -- Binary: && --
     assert!(matches!(eval("let X = true && true"), Value::Bool(true)));
     assert!(matches!(eval("let X = true && false"), Value::Bool(false)));
@@ -299,6 +320,36 @@ fn all_operators_test() {
 }
 
 #[test]
+fn operator_mismatch_diagnostics_use_canonical_types() {
+    for src in [
+        "let UNARY = !1\nlet BINARY = true * 1",
+        "let UNARY = !NUMBER\nlet BINARY = true * NUMBER\nlet NUMBER = 1",
+    ] {
+        let res = resolve_single_module(src, Stage::Type);
+        for (expected_msg, expected_note) in [
+            ("cannot apply `!` to type `ArbitraryInteger`", "use `~`"),
+            (
+                "type `bool` cannot apply `*` to type `ArbitraryInteger`",
+                "`bool` is not an integer internally",
+            ),
+        ] {
+            let diag = res
+                .ty
+                .diags
+                .iter()
+                .find(|diag| diag.core_msg == expected_msg)
+                .unwrap_or_else(|| {
+                    panic!("missing {expected_msg:?} for {src:?}: {:?}", res.ty.diags)
+                });
+            assert!(
+                diag.notes.iter().any(|note| note.contains(expected_note)),
+                "missing {expected_note:?} for {expected_msg:?} in {src:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn arithmetic_error_test() {
     // Arithmetic errors originate in `TypeResolver::register_expr`, so `Stage::Type`
     // already surfaces them without running the constraint stage.
@@ -333,6 +384,14 @@ fn arithmetic_error_test() {
     // Oversized right shift takes the same checked path.
     expect_err("let X = 8 >> 4294967296", "shift amount is out of range");
 
+    // An unequal first pair must not hide incompatible kinds in a later pair.
+    expect_err(r#"let X = (1, 2) == (3, "hi")"#, "cannot apply");
+    expect_err("let X = [1, 2] != [true, false]", "cannot apply");
+    expect_err(
+        "let X = (1, 2) == [1, 2]",
+        "type `Tuple<ArbitraryInteger, ArbitraryInteger>` cannot apply `==` to type `List<ArbitraryInteger>`",
+    );
+
     // Bitwise NOT follows two's complement sign semantics (~x = -x - 1) across all variants:
     // `!int_from_u32(0)` evaluates to `I64(-1)` rather than variant-dependent `U64(u64::MAX)`.
     assert_eq!(!int_from_u32(0), ArbitraryIntKind::I64(-1));
@@ -341,17 +400,10 @@ fn arithmetic_error_test() {
     {
         let compiler = ScriptCompiler::init(Arena::from(Vec::new()));
         let mut interner = mock_interner(0);
-        let span = SourceSpan::default();
 
         let lhs = Value::ArbitraryInt(ArbitraryIntKind::I64(10));
         let rhs = Value::ArbitraryInt(ArbitraryIntKind::I64(0));
-        match apply_binary_op(
-            &compiler,
-            SpannedContainerRef::new(&lhs, span),
-            BinaryOp::Mod,
-            SpannedContainerRef::new(&rhs, span),
-            &mut interner,
-        ) {
+        match apply_binary_op(&compiler, &lhs, BinaryOp::Mod, &rhs, &mut interner) {
             BinaryOpResult::DivideByZero => (),
             BinaryOpResult::Output(_)
             | BinaryOpResult::Invalid
@@ -367,9 +419,9 @@ fn arithmetic_error_test() {
         let rhs = Value::ArbitraryFloat(float_from_f64(0.0));
         match apply_binary_op_with_limit(
             &compiler,
-            SpannedContainerRef::new(&lhs, span),
+            &lhs,
             BinaryOp::Mod,
-            SpannedContainerRef::new(&rhs, span),
+            &rhs,
             &mut interner,
             u64::MAX,
         ) {
@@ -385,9 +437,9 @@ fn arithmetic_error_test() {
         let rhs = Value::ArbitraryFloat(float_from_f64(0.0));
         match apply_binary_op_with_limit(
             &compiler,
-            SpannedContainerRef::new(&lhs, span),
+            &lhs,
             BinaryOp::Mod,
-            SpannedContainerRef::new(&rhs, span),
+            &rhs,
             &mut interner,
             u64::MAX,
         ) {
@@ -397,13 +449,7 @@ fn arithmetic_error_test() {
 
         let lhs = Value::ArbitraryInt(ArbitraryIntKind::I64(1));
         let rhs = Value::ArbitraryInt(ArbitraryIntKind::I64(-1));
-        match apply_binary_op(
-            &compiler,
-            SpannedContainerRef::new(&lhs, span),
-            BinaryOp::BitLeftShift,
-            SpannedContainerRef::new(&rhs, span),
-            &mut interner,
-        ) {
+        match apply_binary_op(&compiler, &lhs, BinaryOp::BitLeftShift, &rhs, &mut interner) {
             BinaryOpResult::InvalidShift => (),
             BinaryOpResult::Output(_)
             | BinaryOpResult::Invalid

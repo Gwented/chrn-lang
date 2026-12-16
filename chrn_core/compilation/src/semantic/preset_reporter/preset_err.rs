@@ -160,15 +160,16 @@ impl From<IndexError> for PresetErr {
 
 #[derive(Debug)]
 pub enum MathError {
-    /// Spanned lhs, Spanned rhs, Op
     BinaryOpMismatch {
         sp_lhs: SpannedContainer<ValueKind>,
+        lhs_type_id: TypeId,
         sp_rhs: SpannedContainer<ValueKind>,
+        rhs_type_id: TypeId,
         op: BinaryOp,
     },
-    /// Spanned Operand, operator
     UnaryOpMismatch {
         sp_operand: SpannedContainer<ValueKind>,
+        operand_type_id: TypeId,
         op: UnaryOp,
     },
     /// lhs span, rhs span

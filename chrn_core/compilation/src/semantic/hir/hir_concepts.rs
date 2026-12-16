@@ -233,7 +233,7 @@ impl Type {
             BuiltinType::Map(k, v) => {
                 s.push_str("Map<");
                 s.push_str(&Self::canonical_repre_str(compiler, interner, *k, opts));
-                s.push(',');
+                s.push_str(", ");
                 s.push_str(&Self::canonical_repre_str(compiler, interner, *v, opts));
             }
             BuiltinType::Tuple(type_ids) => {
@@ -243,7 +243,7 @@ impl Type {
                         compiler, interner, *type_id, opts,
                     ));
                     if i + 1 < type_ids.len() {
-                        s.push(',');
+                        s.push_str(", ");
                     }
                 }
             }

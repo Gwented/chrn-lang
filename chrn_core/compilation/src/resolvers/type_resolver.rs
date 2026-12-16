@@ -3014,10 +3014,9 @@ impl<'res> TypeResolver<'res> {
                     let const_val = &pending_env.compiler.vals[const_val_id];
                     has_const_val = true;
                     let operand_span = operand_expr.meta.expect_user().span;
-                    let sp_const = SpannedContainerRef::new(const_val, operand_span);
                     match evaluator::apply_unary_op_with_limit(
                         *op,
-                        sp_const,
+                        const_val,
                         (pending_env.cfg.max_numeric_bits()) as u64,
                     ) {
                         UnaryOpResult::Output(val) => Some(val),
@@ -3030,6 +3029,7 @@ impl<'res> TypeResolver<'res> {
                         UnaryOpResult::Invalid => {
                             return Err(MathError::UnaryOpMismatch {
                                 sp_operand: SpannedContainer::new(const_val.kind(), operand_span),
+                                operand_type_id: operand_expr.type_id,
                                 op: *op,
                             })?;
                         }
@@ -3097,13 +3097,11 @@ impl<'res> TypeResolver<'res> {
                         let lhs_span = lhs_expr.meta.expect_user().span;
                         let rhs_span = rhs_expr.meta.expect_user().span;
 
-                        let sp_lhs_const_val = SpannedContainerRef::new(lhs_const_val, lhs_span);
-                        let sp_rhs_const_val = SpannedContainerRef::new(rhs_const_val, rhs_span);
                         match evaluator::apply_binary_op_with_limit(
                             pending_env.compiler,
-                            sp_lhs_const_val,
+                            lhs_const_val,
                             *op,
-                            sp_rhs_const_val,
+                            rhs_const_val,
                             pending_env.interner,
                             (pending_env.cfg.max_numeric_bits()) as u64,
                         ) {
@@ -3123,7 +3121,9 @@ impl<'res> TypeResolver<'res> {
                             BinaryOpResult::Invalid => {
                                 return Err(MathError::BinaryOpMismatch {
                                     sp_lhs: SpannedContainer::new(lhs_const_val.kind(), lhs_span),
+                                    lhs_type_id: lhs_expr.type_id,
                                     sp_rhs: SpannedContainer::new(rhs_const_val.kind(), rhs_span),
+                                    rhs_type_id: rhs_expr.type_id,
                                     op: *op,
                                 })?;
                             }
@@ -3947,13 +3947,11 @@ impl<'res> TypeResolver<'res> {
                         let lhs_span = lhs_expr.meta.expect_user().span;
                         let rhs_span = rhs_expr.meta.expect_user().span;
 
-                        let sp_lhs_const_val = SpannedContainerRef::new(lhs_const_val, lhs_span);
-                        let sp_rhs_const_val = SpannedContainerRef::new(rhs_const_val, rhs_span);
                         match evaluator::apply_binary_op_with_limit(
                             self.compiler,
-                            sp_lhs_const_val,
+                            lhs_const_val,
                             *op,
-                            sp_rhs_const_val,
+                            rhs_const_val,
                             self.interner,
                             (self.cfg.max_numeric_bits()) as u64,
                         ) {
@@ -3975,7 +3973,9 @@ impl<'res> TypeResolver<'res> {
                             BinaryOpResult::Invalid if !lhs_is_unknown && !rhs_is_unknown => {
                                 return Err(MathError::BinaryOpMismatch {
                                     sp_lhs: SpannedContainer::new(lhs_const_val.kind(), lhs_span),
+                                    lhs_type_id: lhs_expr.type_id,
                                     sp_rhs: SpannedContainer::new(rhs_const_val.kind(), rhs_span),
+                                    rhs_type_id: rhs_expr.type_id,
                                     op: *op,
                                 })?;
                             }
@@ -4120,10 +4120,9 @@ impl<'res> TypeResolver<'res> {
                     let const_val = &self.compiler.vals[const_val_id];
                     let operand_span = operand_expr.meta.expect_user().span;
 
-                    let sp_const = SpannedContainerRef::new(const_val, operand_span);
                     match evaluator::apply_unary_op_with_limit(
                         unary.op,
-                        sp_const,
+                        const_val,
                         self.cfg.max_numeric_bits() as u64,
                     ) {
                         UnaryOpResult::Output(val) => Some(val),
@@ -4136,6 +4135,7 @@ impl<'res> TypeResolver<'res> {
                         UnaryOpResult::Invalid if !is_unknown => {
                             return Err(MathError::UnaryOpMismatch {
                                 sp_operand: SpannedContainer::new(const_val.kind(), operand_span),
+                                operand_type_id: operand_expr.type_id,
                                 op: unary.op,
                             })?;
                         }
