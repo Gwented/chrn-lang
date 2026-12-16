@@ -2075,7 +2075,6 @@ impl RefCollector<'_> {
                 }
                 self.expr_refs(&acc.base);
             }
-            AstExpr::Default(_, def_expr) => self.expr_refs(def_expr),
             AstExpr::Call(caller, args) => {
                 self.expr_refs(caller);
                 for arg in args {

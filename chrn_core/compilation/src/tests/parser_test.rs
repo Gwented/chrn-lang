@@ -1253,30 +1253,6 @@ fn parse_expr_grouped() {
     }
 }
 
-#[test]
-fn parse_expr_default() {
-    let text = "let x = y = 42";
-    // `y = 42` is a Default expression: Var(y) with default value Integer(42)
-    let (ast, interner) = parse_text(text);
-
-    let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
-    match &var.spanned_expr.inner {
-        AstExpr::Default(ident, default_val) => {
-            match &ident.inner {
-                AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "y"),
-                other => panic!("expected Var(y), got {other:?}"),
-            }
-            match &default_val.inner {
-                AstExpr::Integer(id, _) => {
-                    assert_eq!(interner.extract_utf8_str(*id), "42")
-                }
-                other => panic!("expected Integer(42), got {other:?}"),
-            }
-        }
-        other => panic!("expected Default, got {other:?}"),
-    }
-}
-
 // =============================================================================
 // Type expression tests
 // =============================================================================
@@ -1671,6 +1647,76 @@ fn parse_chained_member_access() {
             }
         }
         other => panic!("expected MemberAccess, got {other:?}"),
+    }
+}
+
+#[test]
+fn parse_chained_index_expressions() {
+    let text = "let x = thing()[i + 1][j].field + k";
+    let (ast, diags, interner) = parse_text_with_diags(text);
+    assert!(diags.is_empty(), "{diags:?}");
+
+    let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
+    let AstExpr::BinaryExpr {
+        lhs,
+        op: BinaryOp::Add,
+        ..
+    } = &var.spanned_expr.inner
+    else {
+        panic!("expected addition outside the postfix chain");
+    };
+    let AstExpr::MemberAccess(member) = &lhs.inner else {
+        panic!("expected member access on the outer index");
+    };
+    assert_eq!(interner.extract_utf8_str(member.field), "field");
+
+    let outer = &member.base;
+    let AstExpr::Index {
+        base: inner,
+        idx_expr: index,
+    } = &outer.inner
+    else {
+        panic!("expected outer index");
+    };
+    let AstExpr::Var(index_id) = index.inner else {
+        panic!("expected variable as outer index");
+    };
+    assert_eq!(interner.extract_utf8_str(index_id), "j");
+    assert_eq!(
+        &text[outer.span.start as usize..outer.span.end as usize],
+        "thing()[i + 1][j]",
+    );
+
+    let AstExpr::Index {
+        base,
+        idx_expr: index,
+    } = &inner.inner
+    else {
+        panic!("expected inner index");
+    };
+    assert!(matches!(base.inner, AstExpr::Call(..)));
+    assert!(matches!(
+        index.inner,
+        AstExpr::BinaryExpr {
+            op: BinaryOp::Add,
+            ..
+        }
+    ));
+    assert_eq!(
+        &text[inner.span.start as usize..inner.span.end as usize],
+        "thing()[i + 1]",
+    );
+}
+
+#[test]
+fn reject_invalid_index_expressions() {
+    for text in ["let x = thing[]", "let x = thing[i", "let x = thing[i, j]"] {
+        let (ast, diags, _) = parse_text_with_diags(text);
+        assert!(!diags.is_empty(), "expected a diagnostic for {text}");
+        assert!(
+            section_items(&ast, SectionKind::Neutral).is_empty(),
+            "accepted an invalid index in {text}",
+        );
     }
 }
 

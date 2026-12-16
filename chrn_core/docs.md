@@ -269,6 +269,11 @@ to avoid nesting overhead if no properties wish to be set.
 
 `"."`: Member access operator for accessing fields
 
+### Indexing
+
+`thing[i][j]` parses as two successive index operations, each with one expression
+inside the brackets. Indexing binds like calls and member access. Index resolution
+is pending.
 
 ## Modules
 

@@ -10,12 +10,21 @@
 //let y = []
 
 // alias z(x: i32)=[]b:=2
+neg := 3
+neg_ := - 3
+- 3
+  + 2
 
 cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
+chrn_str := "chrn"
+c_str:=chrn_str[0]
+chrn_arr := ['c', 'h', 'e', 'r', 'n']
+c_arr:=chrn_arr[0]
 // Add me
 // tuple := (2, 3)
 // Maybe ignore me
 // set := {2, 3}
+// z := cap_idents[1]
 //let x = iptr::BITS
 
 /* Why does this not report the duplicate xs but reports the print values?
@@ -32,7 +41,6 @@ print(x: i32, x: char)
 // let x = f128::MAX
 // let x: List<ArbitraryInteger> = [[24]]
 
-#max_numeric_bits(1)
 // Should have a note to put keywords that can only be used in a particular section to be put in
 // said section.
 /*override JAVA {
@@ -58,6 +66,7 @@ len: uptr // #ignore_ident
  */
 // Maybe make a union type? The intent of chrn (with no e) is to represent and typecheck as many language
 // concepts as reasonable.
+
 
 nest->
 export struct A { a: i32}

@@ -17,10 +17,10 @@ pub enum AstExpr {
     StaticAccess(Vec<SpannedContainer<PathSegment>>),
     Bool(bool),
     /// Variable name, along with optional default type
-    Default(
-        Box<SpannedContainer<AstExpr>>,
-        Box<SpannedContainer<AstExpr>>,
-    ),
+    // Default(
+    //     Box<SpannedContainer<AstExpr>>,
+    //     Box<SpannedContainer<AstExpr>>,
+    // ),
     Integer(InternedIdUTF8, IntegerNotation),
     Float(InternedIdUTF8, FloatNotation),
     Str(InternedIdUTF8),
@@ -31,6 +31,11 @@ pub enum AstExpr {
         Vec<SpannedContainer<AstExpr>>,
     ),
     MemberAccess(AbstractMemberAccess),
+    /// Indexing operation, e.g. matrix[i][j][k]
+    Index {
+        base: Box<SpannedContainer<AstExpr>>,
+        idx_expr: Box<SpannedContainer<AstExpr>>,
+    },
     Unary(Unary),
     BinaryExpr {
         lhs: Box<SpannedContainer<AstExpr>>,

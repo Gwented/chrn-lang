@@ -3836,58 +3836,6 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
-            AstExpr::Default(ident_expr, spanned_expr) => {
-                let expr_id = self.compiler.exprs.make_id();
-                let val_info_id = self.compiler.val_infos.make_id();
-
-                //WARN: SUSPICIOUS
-                let default_ident_expr_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &ident_expr,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
-
-                let default_val_expr_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &spanned_expr,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
-
-                // Need the entire alias to use this as it's type through checks
-                let type_id = self.compiler.exprs[default_val_expr_id].type_id;
-
-                //TODO: Need symbol of name id
-                //Need it's inputs to be the symbol and spanned expression
-
-                // DO NOT QUESTION THIS
-                //WARN: Needs to be a smimbol
-                let expr_hir = ExprHir::Default(default_ident_expr_id, default_val_expr_id);
-
-                // Is the parameter an input if it doesn't have a value?
-                // The issue is, it's not a known input of any sort, it's just an identifier.
-                // Also, default is just a default so default only defaults when default defaults
-                let resolved_expr = ResolvedExpr::new(
-                    type_id,
-                    expr_hir,
-                    val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
-                    vec![default_val_expr_id],
-                );
-
-                self.compiler.exprs[default_ident_expr_id].user = Some(expr_id);
-                self.compiler.exprs[default_val_expr_id].user = Some(expr_id);
-                self.compiler.exprs.push(resolved_expr);
-
-                Ok(expr_id)
-            }
             AstExpr::Str(name_id) => {
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
@@ -4076,6 +4024,7 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
+            AstExpr::Index { base, idx_expr } => todo!("Resolve index expressions"),
             AstExpr::MemberAccess(abs_member_access) => {
                 match self.resolve_member(
                     parent_sym_id_opt,

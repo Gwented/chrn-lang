@@ -61,7 +61,7 @@ pub fn parse(
     // possibly not even covering a config member. But to get more details, we'd need to carry known
     // sections crossed, which would probably not be worth over-complicating the API for.
     //
-    // Assumes 12 toks : item
+    // Assumes 12 toks : 1 item
     let speculated_items = toks.len() / 12;
 
     // Output it's own summary? Does AstInfo hold a summary?
@@ -1398,6 +1398,7 @@ fn parse_postfix(
     budget: &ParserBudget,
     interner: &Intern,
 ) -> Result<SpannedContainer<AstExpr>, Token> {
+    let start = ctx.peek_span().start;
     let mut lhs = parse_primary(ctx, budget, interner)?;
 
     loop {
@@ -1424,6 +1425,31 @@ fn parse_postfix(
             );
 
             lhs = SpannedContainer::new(AstExpr::Call(Box::new(lhs), args), span);
+        } else if ctx.peek_tok() == Token::OBracket {
+            ctx.advance_tok();
+            let idx = parse_expr(ctx, 0, budget, interner)?;
+
+            ctx.expect_verbose(
+                TokenKind::CBracket,
+                "Expected ']' to close index expression, found ",
+                "",
+                InitialEvidence::new(
+                    SemanticEnv::Expr,
+                    SemanticSituation::UnclosedDelimiter,
+                    Branch::Expr,
+                ),
+                interner,
+            )?;
+
+            let end = ctx.peek_behind(1).span.end;
+            let span = SourceSpan::new(ctx.region.self_id, start, end);
+            lhs = SpannedContainer::new(
+                AstExpr::Index {
+                    base: Box::new(lhs),
+                    idx_expr: Box::new(idx),
+                },
+                span,
+            );
         } else if ctx.peek_kind() == TokenKind::Id && ctx.peek_ahead(1).tok == Token::OParen {
             let call_start = ctx.advance_span();
             ctx.advance_tok();
@@ -1522,25 +1548,6 @@ fn parse_primary(
             )?;
 
             Ok(expr)
-        }
-        Token::Id(TokenIdent { name_id, .. }) if ctx.peek_ahead(1).tok == Token::Assign => {
-            let ident_span = ctx.advance_span();
-
-            let ident_expr = SpannedContainer::new(AstExpr::Var(name_id), ident_span);
-
-            ctx.advance_tok();
-
-            let expr = parse_expr(ctx, 0, budget, interner)?;
-
-            let span = SourceSpan::new(
-                ctx.region.self_id,
-                ident_span.start,
-                ctx.peek_behind(1).span.end,
-            );
-
-            let default = AstExpr::Default(Box::new(ident_expr), Box::new(expr));
-
-            Ok(SpannedContainer::new(default, span))
         }
         Token::Id(_) if ctx.peek_ahead(1).tok == Token::StaticAccess => {
             let start = ctx.peek_span().start;

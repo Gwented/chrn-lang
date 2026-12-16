@@ -6,10 +6,6 @@ use lang::types::builtins::{
 
 use crate::semantic::hir::hir_concepts::{Type, TypeInfo};
 
-// pub const fn new_list(elems: &'static BuiltinTypeMetadataKind) -> TypeMetadataKind {
-//     TypeMetadataKind::Builtin(BuiltinTypeMetadataKind::List(elems))
-// }
-
 //TEST: Not sure what `TypeMetadataKind` will turn into so this is extremely theoritcal
 // This is just to get through what is needed currently.
 pub fn get_type_metadata(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> TypeMetadataKind {
@@ -185,6 +181,5 @@ pub enum TypeMetadataKind {
     Alias,
     Boundaries,
     Enum,
-    // Should this be a `None` instead of explicitly depicted?
-    Unknown,
+    Nil,
 }

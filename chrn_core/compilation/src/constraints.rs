@@ -35,7 +35,7 @@ pub(super) fn can_be_type(meta: &TypeMetadataKind, val: &Value) -> bool {
         TypeMetadataKind::Alias => todo!(),
         TypeMetadataKind::Boundaries => todo!(),
         TypeMetadataKind::Enum => todo!(),
-        TypeMetadataKind::Unknown => todo!(),
+        TypeMetadataKind::Nil => todo!(),
     }
 }
 
