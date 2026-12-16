@@ -66,21 +66,29 @@ impl ResolvedExpr {
 
 #[derive(Debug)]
 pub enum ResolvedExprMetadata {
-    User(SourceSpan),
+    User(UserResolvedExprMetadata),
     Generated,
 }
 
 impl ResolvedExprMetadata {
-    pub fn expect_user(&self) -> SourceSpan {
+    pub fn expect_user(&self) -> &UserResolvedExprMetadata {
         match self {
-            ResolvedExprMetadata::User(span) => *span,
+            ResolvedExprMetadata::User(meta) => meta,
             ResolvedExprMetadata::Generated => {
-                panic!(
-                    "Expected `{:?}`, found `{self:?}`",
-                    ResolvedExprMetadata::Generated
-                )
+                panic!("Expected `ResolvedExprMetadata::User`, found `{self:?}`")
             }
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct UserResolvedExprMetadata {
+    pub span: SourceSpan,
+}
+
+impl UserResolvedExprMetadata {
+    pub fn new(span: SourceSpan) -> Self {
+        Self { span }
     }
 }
 

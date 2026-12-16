@@ -45,7 +45,7 @@ fn assert_numeric_limit_error(
     assert_eq!(diagnostic.level, DiagnosticLevel::Error);
     assert_eq!(
         diagnostic.core_msg,
-        format!("Numeric value exceeds the configured {max_numeric_bits}-bit limit")
+        format!("numeric value exceeds the configured {max_numeric_bits}-bit limit")
     );
     assert!(
         diagnostic.help.is_empty(),
@@ -146,7 +146,7 @@ fn type_resolver_rejects_shifts_above_absolute_limit() {
         assert_eq!(resolution.ty.err_count(), 1);
         let diagnostic = &resolution.ty.diags[0];
         assert_eq!(diagnostic.level, DiagnosticLevel::Error);
-        assert_eq!(diagnostic.core_msg, "Shift amount is out of range");
+        assert_eq!(diagnostic.core_msg, "shift amount is out of range");
         assert!(diagnostic.help.is_empty());
         assert_eq!(diagnostic.annotations.len(), 2);
         assert!(
@@ -682,35 +682,35 @@ fn type_resolver_evaluates_immediate_and_pending_indexes() {
 #[test]
 fn type_resolver_reports_index_errors_on_the_responsible_operand() {
     let negative_index_msg = format!(
-        "Index `-1` is not in supported index range of 0 to {}",
+        "index `-1` is not in supported index range of 0 to {}",
         usize::MAX
     );
     let oversized_index_msg = format!(
-        "Index `18446744073709551616` is not in supported index range of 0 to {}",
+        "index `18446744073709551616` is not in supported index range of 0 to {}",
         usize::MAX
     );
     for (src, msg, operand, base_opt) in [
         (
             "let BAD = true[0]",
-            "Only `List` and `str` types can be indexed, found `bool`",
+            "only `List` and `str` types can be indexed, found `bool`",
             "true",
             None,
         ),
         (
             "let BAD = \"chrn\" [ 2 ][0]",
-            "Only `List` and `str` types can be indexed, found `char`",
+            "only `List` and `str` types can be indexed, found `char`",
             "[ 2 ]",
             None,
         ),
         (
             "let BAD = WORD[2][0]\nlet WORD = \"chrn\"",
-            "Only `List` and `str` types can be indexed, found `char`",
+            "only `List` and `str` types can be indexed, found `char`",
             "[2]",
             None,
         ),
         (
             "let BAD = [1][false]",
-            "Index must be an integer, found `bool`",
+            "index must be an integer, found `bool`",
             "false",
             None,
         ),
@@ -722,13 +722,13 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
         ),
         (
             "let BAD = [1][1]",
-            "Index `1` is out of bounds for length `1`",
+            "index `1` is out of bounds for length `1`",
             "1",
             Some("[1]"),
         ),
         (
             "let BAD = [[1]][0][2]",
-            "Index `2` is out of bounds for length `1`",
+            "index `2` is out of bounds for length `1`",
             "2",
             Some("[[1]][0]"),
         ),
@@ -740,19 +740,19 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
         ),
         (
             "let BAD = \"é\"[OFFSET]\nlet OFFSET = 1",
-            "Index `1` is out of bounds for length `1`",
+            "index `1` is out of bounds for length `1`",
             "OFFSET",
             Some("\"é\""),
         ),
         (
             "let BAD = BASE[OFFSET]\nlet BASE = true\nlet OFFSET = 0",
-            "Only `List` and `str` types can be indexed, found `bool`",
+            "only `List` and `str` types can be indexed, found `bool`",
             "BASE",
             None,
         ),
         (
             "alias Bad(x: i16) = [[x][1] == 0]",
-            "Index `1` is out of bounds for length `1`",
+            "index `1` is out of bounds for length `1`",
             "1",
             Some("[x]"),
         ),
@@ -1024,7 +1024,7 @@ fn standing_expr_rejects_nested_list_and_scalar_mismatch() {
     assert_eq!(diagnostic.level, DiagnosticLevel::Error);
     assert_eq!(
         diagnostic.core_msg,
-        "Expected `List`, found `ArbitraryInteger`"
+        "expected `List`, found `ArbitraryInteger`"
     );
     assert_eq!(diagnostic.annotations.len(), 1);
     assert_eq!(diagnostic.annotations[0].kind, AnnotationKind::Primary);

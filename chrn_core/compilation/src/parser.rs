@@ -118,7 +118,7 @@ pub fn parse(
                     // Report duplicate for if let some bind span
                     if state.has_bind() {
                         ctx.report_verbose(
-                            "Duplicate bind statement",
+                            "duplicate bind statement",
                             InitialEvidence::new(
                                 SemanticEnv::SearchingNeutral,
                                 SemanticSituation::UnexpectedToken,
@@ -185,7 +185,7 @@ pub fn parse(
                     //Could lead to less detailed error messages so may put back in its place.
                     if state.has_front() {
                         ctx.report_verbose(
-                            "Duplicate `front` section",
+                            "duplicate `front` section",
                             InitialEvidence::new(
                                 SemanticEnv::SearchingSection,
                                 SemanticSituation::UnexpectedToken,
@@ -204,7 +204,7 @@ pub fn parse(
 
                     _ = ctx.expect_verbose(
                         TokenKind::SlimArrow,
-                        "Expected '->' after section `front`, found ",
+                        "expected '->' after section `front`, found ",
                         "",
                         InitialEvidence::new(
                             SemanticEnv::SearchingSection,
@@ -250,7 +250,7 @@ pub fn parse(
 
                     if state.has_nest() {
                         ctx.report_verbose(
-                            "Duplicate `nest` section",
+                            "duplicate `nest` section",
                             InitialEvidence::new(
                                 SemanticEnv::SearchingSection,
                                 SemanticSituation::UnexpectedToken,
@@ -266,7 +266,7 @@ pub fn parse(
 
                     _ = ctx.expect_verbose(
                         TokenKind::SlimArrow,
-                        "Expected '->' after section `nest`, found ",
+                        "expected '->' after section `nest`, found ",
                         "",
                         InitialEvidence::new(
                             SemanticEnv::SearchingSection,
@@ -309,7 +309,7 @@ pub fn parse(
                     //probably means syntax should at least still be shown
                     if state.has_complex() {
                         ctx.report_verbose(
-                            "Duplicate `complex` section",
+                            "duplicate `complex` section",
                             InitialEvidence::new(
                                 SemanticEnv::SearchingSection,
                                 SemanticSituation::UnexpectedToken,
@@ -325,7 +325,7 @@ pub fn parse(
 
                     _ = ctx.expect_verbose(
                         TokenKind::SlimArrow,
-                        "Expected '->' after section `complex`, found ",
+                        "expected '->' after section `complex`, found ",
                         "",
                         InitialEvidence::new(
                             SemanticEnv::SearchingSection,
@@ -426,7 +426,7 @@ pub fn parse(
             Token::Invalid(id) => {
                 ctx.advance_tok();
                 let err_str = interner.extract_utf8_str(id);
-                let msg = format!("Invalid token {err_str}");
+                let msg = format!("invalid token {err_str}");
                 let env = if state.is_neutral() {
                     SemanticEnv::SearchingNeutral
                 } else {
@@ -494,7 +494,7 @@ fn parse_alias_stmt(
 
     ctx.expect_verbose(
         TokenKind::OParen,
-        "Expected parameters to define alias, found ",
+        "expected parameters to define alias, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::SectNeutral,
@@ -508,7 +508,7 @@ fn parse_alias_stmt(
 
     ctx.expect_verbose(
         TokenKind::Assign,
-        "Expected '=' to define alias, found ",
+        "expected '=' to define alias, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::SectNeutral,
@@ -562,7 +562,7 @@ fn check_bind(ctx: &mut ParserContext, interner: &Intern) -> Result<(), Token> {
 
     ctx.expect_id_verbose(
         TokenKind::Str,
-        "Expected string literal path after `bind`, found ",
+        "expected string literal path after `bind`, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Bind,
@@ -583,7 +583,7 @@ fn check_import(ctx: &mut ParserContext, interner: &Intern) -> Result<(), Token>
 
     ctx.expect_id_verbose(
         TokenKind::Str,
-        "Expected string literal path, found ",
+        "expected string literal path, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Import,
@@ -599,7 +599,7 @@ fn check_import(ctx: &mut ParserContext, interner: &Intern) -> Result<(), Token>
         ctx.advance_tok();
         ctx.expect_id_verbose(
             TokenKind::Id,
-            "Expected import alias after `as`, found ",
+            "expected import alias after `as`, found ",
             "",
             InitialEvidence::new(
                 SemanticEnv::Import,
@@ -626,7 +626,7 @@ fn parse_typedef(
 
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier to define type, found ",
+        "expected identifier to define type, found ",
         "",
         // Not exactly true that front is being used, just that the type definition flow already
         // exists, so...
@@ -644,7 +644,7 @@ fn parse_typedef(
     ctx.expect_verbose(
         TokenKind::Colon,
         //TODO: Not front specific
-        &format!("Expected ':' after `{err_name}` to define a type, found "),
+        &format!("expected ':' after `{err_name}` to define a type, found "),
         "",
         InitialEvidence::new(
             SemanticEnv::SectNeutral,
@@ -683,7 +683,7 @@ fn parse_nest_sect(
     interner: &Intern,
 ) -> Result<Item, Token> {
     let kw = ctx.expect_kw_verbose(
-        "Expected enum or struct declaration, found ",
+        "expected enum or struct declaration, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::SectNest,
@@ -713,7 +713,7 @@ fn parse_nest_sect(
 
             ctx.expect_verbose(
                 TokenKind::OCurlyBracket,
-                &format!("Expected '{{' to define struct, found "),
+                &format!("expected '{{' to define struct, found "),
                 "",
                 InitialEvidence::new(
                     SemanticEnv::SectNest,
@@ -777,7 +777,7 @@ fn parse_nest_sect(
 
             ctx.expect_verbose(
                 TokenKind::OCurlyBracket,
-                &format!("Expected '{{' to define enum, found"),
+                &format!("expected '{{' to define enum, found"),
                 "",
                 InitialEvidence::new(
                     SemanticEnv::SectNest,
@@ -822,7 +822,7 @@ fn parse_nest_sect(
         _ => {
             ctx.report_verbose(
                 &format!(
-                    "Expected enum or struct declaration, found `{}`",
+                    "expected enum or struct declaration, found `{}`",
                     kw.to_classified()
                 ),
                 InitialEvidence::new(
@@ -855,7 +855,7 @@ fn parse_cfg_expr(
 ) -> Result<AbstractConfig, Token> {
     let _guard = budget.increase_depth().map_err(|_| {
         let msg = format!(
-            "Reached max recursive depth of {}",
+            "reached max recursive depth of {}",
             budget.recursion_tracker.limit()
         );
 
@@ -883,7 +883,7 @@ fn parse_cfg_expr(
             (" or '=>'", "member")
         };
         ctx.report_verbose(
-            format!("Use a '{{' block{or_msg} to define the config {type_msg}"),
+            format!("use a '{{' block{or_msg} to define the config {type_msg}"),
             InitialEvidence::new(
                 SemanticEnv::SectNest,
                 SemanticSituation::UnexpectedToken,
@@ -948,7 +948,7 @@ fn parse_cfg_expr(
                 ctx.expect_verbose(
                     // Didn't really make a way to skip and that's OK!
                     TokenKind::CCurlyBracket,
-                    "Unclosed delimiter '}', found ",
+                    "unclosed delimiter '}', found ",
                     "",
                     InitialEvidence::new(
                         SemanticEnv::Config,
@@ -982,7 +982,7 @@ fn parse_ambiguous_expr(
         let start = ctx.peek_span().start;
         let name_id = ctx.expect_id_verbose(
             TokenKind::Id,
-            "Expected identifier for generic, found ",
+            "expected identifier for generic, found ",
             "",
             InitialEvidence::new(
                 SemanticEnv::Expr,
@@ -1007,7 +1007,7 @@ fn parse_ambiguous_expr(
         let name_id = ctx.expect_id_verbose(
             TokenKind::Id,
             // type expr or namespace?
-            "Expected identifier, found ",
+            "expected identifier, found ",
             "",
             InitialEvidence::new(
                 SemanticEnv::Expr,
@@ -1094,7 +1094,7 @@ fn handle_cfg_metadata(
         let name_span = ctx.peek_span();
         let name_id = ctx.expect_id_verbose(
             TokenKind::Id,
-            "Expected identifier to define config, found ",
+            "expected identifier to define config, found ",
             "",
             InitialEvidence::new(
                 SemanticEnv::Config,
@@ -1126,7 +1126,7 @@ fn parse_option_assignment(
 
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier for config option, found ",
+        "expected identifier for config option, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Config,
@@ -1139,7 +1139,7 @@ fn parse_option_assignment(
 
     ctx.expect_verbose(
         TokenKind::Assign,
-        "Expected '=' to assign value to option, found ",
+        "expected '=' to assign value to option, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Config,
@@ -1225,7 +1225,7 @@ fn parse_var(
 
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier for variable, found ",
+        "expected identifier for variable, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Let,
@@ -1238,7 +1238,7 @@ fn parse_var(
 
     ctx.expect_verbose(
         TokenKind::ColonEq,
-        "Expected ':=' to declare value, found ",
+        "expected ':=' to declare value, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Let,
@@ -1266,7 +1266,7 @@ fn parse_let(
 
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier after `let`, found ",
+        "expected identifier after `let`, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Let,
@@ -1286,7 +1286,7 @@ fn parse_let(
 
     ctx.expect_verbose(
         TokenKind::Assign,
-        "Expected '=' to declare value, found ",
+        "expected '=' to declare value, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Let,
@@ -1312,7 +1312,7 @@ fn parse_expr(
 ) -> Result<SpannedContainer<AstExpr>, Token> {
     let _guard = budget.increase_depth().map_err(|_| {
         let msg = format!(
-            "Reached max recursive depth of {}",
+            "reached max recursive depth of {}",
             budget.recursion_tracker.limit()
         );
 
@@ -1437,7 +1437,7 @@ fn parse_postfix(
 
             ctx.expect_verbose(
                 TokenKind::CBracket,
-                "Expected ']' to close index expression, found ",
+                "expected ']' to close index expression, found ",
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Expr,
@@ -1484,7 +1484,7 @@ fn parse_postfix(
             // Redundant
             let field_id = ctx.expect_id_verbose(
                 TokenKind::Id,
-                "Expected a field identifier after '.', found ",
+                "expected a field identifier after '.', found ",
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Expr,
@@ -1522,7 +1522,7 @@ fn parse_primary(
     //TEST:
     let _guard = budget.increase_depth().map_err(|_| {
         let msg = format!(
-            "Reached max recursive depth of {}",
+            "reached max recursive depth of {}",
             budget.recursion_tracker.limit()
         );
 
@@ -1552,7 +1552,7 @@ fn parse_primary(
 
             ctx.expect_verbose(
                 TokenKind::CParen,
-                "Unclosed ')' close expression, found ",
+                "unclosed ')' close expression, found ",
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Expr,
@@ -1615,7 +1615,7 @@ fn parse_primary(
             let terminator = if t == Token::EOF { "<eof>" } else { "`@end`" };
 
             ctx.report_verbose(
-                &format!("Expected expression, found {terminator}"),
+                &format!("expected expression, found {terminator}"),
                 InitialEvidence::new(
                     SemanticEnv::Expr,
                     SemanticSituation::ReachedEOF,
@@ -1632,7 +1632,7 @@ fn parse_primary(
 
             let fmtted_tok = parse_fmt::fmt_tok(t, interner);
 
-            let msg = format!("Expected a valid expression, found {fmtted_tok}");
+            let msg = format!("expected a valid expression, found {fmtted_tok}");
 
             ctx.report_verbose(
                 &msg,
@@ -1682,7 +1682,7 @@ fn parse_unary(
 ) -> Result<SpannedContainer<AstExpr>, Token> {
     let _guard = budget.increase_depth().map_err(|_| {
         let msg = format!(
-            "Reached max recursive depth of {}",
+            "reached max recursive depth of {}",
             budget.recursion_tracker.limit()
         );
 
@@ -1742,7 +1742,7 @@ fn parse_type_expr(
     //TODO: Foot
     let _guard = budget.increase_depth().map_err(|_| {
         let msg = format!(
-            "Reached max recursive depth of {}",
+            "reached max recursive depth of {}",
             budget.recursion_tracker.limit()
         );
 
@@ -1833,7 +1833,7 @@ fn parse_type_expr(
             ctx.advance_tok();
 
             ctx.report_verbose(
-                "Expected a type, found <eof>",
+                "expected a type, found <eof>",
                 InitialEvidence::new(
                     SemanticEnv::Type,
                     SemanticSituation::ReachedEOF,
@@ -1906,7 +1906,7 @@ fn parse_multi_assign_type(
 
     ctx.expect_verbose(
         TokenKind::Assign,
-        "Expected '=' to assign, found ",
+        "expected '=' to assign, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Type,
@@ -1948,7 +1948,7 @@ fn parse_static_path(
             let start = ctx.peek_span().start;
             let base_id = ctx.expect_id_verbose(
                 TokenKind::Id,
-                "Expected identifier after '::', found ",
+                "expected identifier after '::', found ",
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Expr,
@@ -1979,7 +1979,7 @@ fn parse_static_path(
             let span = ctx.peek_span();
             let name_id = ctx.expect_id_verbose(
                 TokenKind::Id,
-                "Expected identifier after '::', found ",
+                "expected identifier after '::', found ",
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Type,
@@ -2002,7 +2002,7 @@ fn parse_static_path(
             let span = ctx.peek_span();
             let final_ident = ctx.expect_id_verbose(
                 TokenKind::Id,
-                "Expected complete static access, found ",
+                "expected complete static access, found ",
                 "",
                 InitialEvidence::new(
                     SemanticEnv::Type,
@@ -2034,7 +2034,7 @@ fn parse_generic_inputs(
     let _guard = budget.increase_depth();
     ctx.expect_verbose(
         TokenKind::OAngleBracket,
-        "Expected '<' to declare generic, found ",
+        "expected '<' to declare generic, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Expr,
@@ -2064,7 +2064,7 @@ fn parse_generic_inputs(
 
     ctx.expect_verbose(
         TokenKind::CAngleBracket,
-        "Expected '>' to close generic parameters, found ",
+        "expected '>' to close generic parameters, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::Expr,
@@ -2118,7 +2118,7 @@ fn handle_struct_fields(
     if check_end {
         ctx.expect_verbose(
             TokenKind::CCurlyBracket,
-            &format!("Expected field or '}}' to close struct `{struct_name}`, found "),
+            &format!("expected field or '}}' to close struct `{struct_name}`, found "),
             "",
             InitialEvidence::new(
                 SemanticEnv::SectNest,
@@ -2164,7 +2164,7 @@ fn handle_enum_variants(
     if check_end {
         ctx.expect_verbose(
             TokenKind::CCurlyBracket,
-            &format!("Expected variant or '}}' to close enum `{enum_name}`, found "),
+            &format!("expected variant or '}}' to close enum `{enum_name}`, found "),
             "",
             InitialEvidence::new(
                 SemanticEnv::SectNest,
@@ -2189,7 +2189,7 @@ fn parse_variant(
 
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier for variant, found ",
+        "expected identifier for variant, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::SectNest,
@@ -2255,7 +2255,7 @@ fn parse_unparameterized_directive(
     let name_span = ctx.peek_span();
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier for directive, found ",
+        "expected identifier for directive, found ",
         "",
         //TODO: Need overall env passing in
         InitialEvidence::new(
@@ -2285,7 +2285,7 @@ fn parse_directive_preprocess(
     let name_span = ctx.peek_span();
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        "Expected identifier for directive, found ",
+        "expected identifier for directive, found ",
         "",
         //TODO: Need overall env passing in
         InitialEvidence::new(
@@ -2348,7 +2348,7 @@ where
     ctx.expect_verbose(
         delim_ctx.opening(),
         //WARN: Single quotes
-        &format!("Expected opening '{}', found ", delim_ctx.opening()),
+        &format!("expected opening '{}', found ", delim_ctx.opening()),
         "",
         InitialEvidence::new(
             //TODO: Should pass ctx
@@ -2381,7 +2381,7 @@ where
         ctx.expect_verbose(
             delim_ctx.arg_sep(),
             &format!(
-                "Expected `{}` to separate elements, found ",
+                "expected `{}` to separate elements, found ",
                 delim_ctx.arg_sep()
             ),
             "",
@@ -2392,7 +2392,7 @@ where
 
     ctx.expect_verbose(
         delim_ctx.closing(),
-        &format!("Expected closing '{}', found ", delim_ctx.closing()),
+        &format!("expected closing '{}', found ", delim_ctx.closing()),
         "",
         InitialEvidence::new(env, SemanticSituation::UnclosedDelimiter, branch),
         interner,
@@ -2422,7 +2422,7 @@ fn parse_alias_decl(
 
                 ctx.expect_verbose(
                     TokenKind::Colon,
-                    "Expected ':' to define a type or boundary, found ",
+                    "expected ':' to define a type or boundary, found ",
                     "",
                     InitialEvidence::new(
                         SemanticEnv::SectNeutral,
@@ -2440,7 +2440,7 @@ fn parse_alias_decl(
             _ => {
                 ctx.advance_tok();
 
-                let msg = "Only identifiers can be in alias parameters";
+                let msg = "only identifiers can be in alias parameters";
                 ctx.report_verbose(
                     msg,
                     InitialEvidence::new(
@@ -2463,7 +2463,7 @@ fn parse_alias_decl(
 
         _ = ctx.expect_verbose(
             delim_ctx.arg_sep(),
-            "Expected ',' to separate arguments, found ",
+            "expected ',' to separate arguments, found ",
             "",
             InitialEvidence::new(
                 SemanticEnv::SectNeutral,
@@ -2477,7 +2477,7 @@ fn parse_alias_decl(
 
     ctx.expect_verbose(
         delim_ctx.closing(),
-        "Expected ')' to close declaration, found ",
+        "expected ')' to close declaration, found ",
         "",
         InitialEvidence::new(
             SemanticEnv::SectNeutral,
@@ -2511,7 +2511,7 @@ fn handle_conds(
 //TEST:
 /// Identifier parsing helper
 ///
-/// Forms an "Expected {expected_name}, found " msg
+/// Forms an "expected {expected_name}, found " msg
 /// If no `expected_name` is given the `TokenKind`'s default naming is used.
 fn parse_id(
     ctx: &mut ParserContext,
@@ -2542,7 +2542,7 @@ fn parse_id(
 
     let name_id = ctx.expect_id_verbose(
         TokenKind::Id,
-        &format!("Expected {expected_name}, found "),
+        &format!("expected {expected_name}, found "),
         "",
         evidence,
         interner,
@@ -2564,7 +2564,7 @@ fn parse_export(ctx: &mut ParserContext, interner: &Intern) -> Result<bool, ()> 
             ctx.advance_tok();
 
             ctx.report_verbose(
-                "Cannot apply `export` more than once",
+                "cannot apply `export` more than once",
                 InitialEvidence::new(
                     SemanticEnv::SearchingSection,
                     SemanticSituation::UnexpectedToken,
@@ -2599,7 +2599,7 @@ fn report_export(
     interner: &Intern,
 ) {
     ctx.report_verbose(
-        &format!("Cannot use `export` on `{}`", fmtted),
+        &format!("cannot use `export` on `{}`", fmtted),
         InitialEvidence::new(
             SemanticEnv::SearchingSection,
             SemanticSituation::UnexpectedToken,

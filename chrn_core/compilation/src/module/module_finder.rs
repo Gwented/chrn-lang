@@ -289,7 +289,7 @@ impl ModuleFinder<'_> {
             inner
         } else {
             let core_msg = format!(
-                "Identifier \"{}\" contains non-UTF-8",
+                "identifier \"{}\" contains non-UTF-8",
                 src_manager.display_source(src_id, interner)
             );
 
@@ -302,7 +302,7 @@ impl ModuleFinder<'_> {
             .add_annotation(src_span, AnnotationKind::Primary, None)
             //TODO: This is more of a warn than error because the compiler still functions
             // fine without the identifier.
-            .add_note("Non-UTF-8 is accepted as a path but requires an `as` alias so the module can still be referenced in-file")
+            .add_note("non-UTF-8 is accepted as a path but requires an `as` alias so the module can still be referenced in-file")
             .build();
 
             return Err(QuoteError::Diagnostic(src_diag));
@@ -369,7 +369,7 @@ impl ModuleFinder<'_> {
             Ok(p) => Ok(p),
             Err(kind) => match kind {
                 PathConversionErrorKind::InvalidUTF8 => {
-                    let msg = "Invalid UTF-8 found within path".to_string();
+                    let msg = "invalid UTF-8 found within path".to_string();
                     let src_diag = SourceDiagnostic::builder(
                         None,
                         DiagnosticLevel::Error,
@@ -442,7 +442,7 @@ impl ModuleFinder<'_> {
 
         // Solely for the intent of giving a more descriptive error
         if read_path_meta.has_backslash() {
-            let core_msg = "Only '/' can be used as path separators.".to_string();
+            let core_msg = "only '/' can be used as path separators.".to_string();
             let builder = SourceDiagnostic::builder(
                 ErrorCode::ImportErr.into(),
                 DiagnosticLevel::Error,
@@ -465,7 +465,7 @@ impl ModuleFinder<'_> {
                     Ok(s) => s,
                     Err(_) => {
                         // Will route to different strings if ever needed
-                        let core_msg = "Virtual source must be valid UTF-8";
+                        let core_msg = "virtual source must be valid UTF-8";
                         //TODO: ErrorCode
                         let builder = SourceDiagnostic::builder(
                             None,
@@ -474,14 +474,14 @@ impl ModuleFinder<'_> {
                             self.current_region.src_id,
                         )
                         .add_annotation(path_span, AnnotationKind::Primary, None)
-                        .add_note("Unlike file paths, in-memory sources must be valid UTF-8");
+                        .add_note("unlike file paths, in-memory sources must be valid UTF-8");
                         return Err(QuoteError::Diagnostic(builder.build()));
                     }
                 };
                 let interned_id = match interner.get_interned_id_from_str(&ident) {
                     Some(id) => id,
                     None => {
-                        let core_msg = format!("Could not find module `{ident}` in memory");
+                        let core_msg = format!("could not find module `{ident}` in memory");
                         //TODO: ErrorCode
                         let builder = SourceDiagnostic::builder(
                             None,
@@ -500,7 +500,7 @@ impl ModuleFinder<'_> {
                 let src_id = match src_manager.get_source_id_from_interned_id(interned_id) {
                     Some(id) => id,
                     None => {
-                        let core_msg = format!("Could not find module `{ident}` in memory");
+                        let core_msg = format!("could not find module `{ident}` in memory");
                         //TODO: ErrorCode
                         let builder = SourceDiagnostic::builder(
                             None,

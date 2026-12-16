@@ -596,7 +596,7 @@ impl NamespaceResolver<'_> {
 
         let scope_type = orig_sym.scope_origin;
 
-        let core_msg = format!("Duplicate identifier `{dup_name}` in section `{scope_type}`",);
+        let core_msg = format!("duplicate identifier `{dup_name}` in section `{scope_type}`",);
 
         let src_diag = SourceDiagnostic::builder(
             ErrorCode::ScopeErr.into(),

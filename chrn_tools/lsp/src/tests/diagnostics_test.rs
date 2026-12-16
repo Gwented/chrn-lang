@@ -520,7 +520,7 @@ async fn test_session_reports_duplicate_import_identifiers() {
 
     let dup = diagnostics
         .iter()
-        .find(|d| d.message.contains("Duplicate import"))
+        .find(|d| d.message.contains("duplicate import"))
         .expect("the aliased collision must be reported as a duplicate import identifier");
     assert!(
         dup.message.contains("`alpha`"),
@@ -832,7 +832,7 @@ fn test_virtual_import_recovery_attributes_reserved_names_and_broken_regions() {
             );
         }
         let broken_diag = &state.config_errors.diags[2];
-        assert_eq!(broken_diag.core_msg, "Could not find `@end` after `@def`");
+        assert_eq!(broken_diag.core_msg, "could not find `@end` after `@def`");
         let broken_region =
             &state.region_arena[compiler.mods[broken_id].kind.expect_user().region_id];
         assert_eq!(broken_diag.src_id, broken_region.src_id);
@@ -852,7 +852,7 @@ fn test_virtual_import_recovery_attributes_reserved_names_and_broken_regions() {
         let diagnostics = state.get_lsp_diagnostics();
         let broken = diagnostics
             .iter()
-            .find(|diag| diag.message.contains("Could not find `@end`"))
+            .find(|diag| diag.message.contains("could not find `@end`"))
             .unwrap();
         assert!(broken.message.contains("broken"), "{:?}", broken.message);
         assert_eq!(broken.severity, Some(DiagnosticSeverity::ERROR));

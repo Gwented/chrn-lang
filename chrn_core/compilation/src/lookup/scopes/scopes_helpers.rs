@@ -69,7 +69,7 @@ pub fn find_sym_id_with_static_ret_preset(
             let builder = SourceDiagnostic::builder(
                 ErrorCode::GenericsErr.into(),
                 DiagnosticLevel::Error,
-                "Not expecting a type",
+                "not expecting a type",
                 env.region.src_id,
             )
             .add_annotation(last_seg.span, AnnotationKind::Primary, None);

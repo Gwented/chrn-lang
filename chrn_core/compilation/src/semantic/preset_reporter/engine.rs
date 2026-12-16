@@ -101,5 +101,5 @@ pub(super) fn exec_list_available(
     };
 
     // Expecting "Available {kind}: {content}"
-    (builder.add_help(format!("Available {available_str}")), true)
+    (builder.add_help(format!("available {available_str}")), true)
 }

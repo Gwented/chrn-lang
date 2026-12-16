@@ -107,7 +107,7 @@ async fn test_entry_preprocess_directive_controls_imports_and_resets_after_edits
         for diagnostic in &state.ty_errors.diags {
             assert_eq!(
                 diagnostic.core_msg,
-                "Numeric value exceeds the configured 8-bit limit"
+                "numeric value exceeds the configured 8-bit limit"
             );
             assert_eq!(diagnostic.annotations.len(), 2);
             for annotation in &diagnostic.annotations {
@@ -126,7 +126,7 @@ async fn test_entry_preprocess_directive_controls_imports_and_resets_after_edits
     assert!(session.diagnostics(&uri).iter().any(|diagnostic| {
         diagnostic
             .message
-            .contains("Numeric value exceeds the configured 8-bit limit")
+            .contains("numeric value exceeds the configured 8-bit limit")
     }));
 
     session.change_full(&uri, &body).await;
@@ -151,7 +151,7 @@ async fn test_entry_preprocess_directive_controls_imports_and_resets_after_edits
         );
         assert_eq!(
             state.parse_errors.diags[0].core_msg,
-            "Expected opening '(', found `<eof>`",
+            "expected opening '(', found `<eof>`",
         );
         assert!(state.ty_errors.diags.is_empty(), "{:?}", state.ty_errors);
     }

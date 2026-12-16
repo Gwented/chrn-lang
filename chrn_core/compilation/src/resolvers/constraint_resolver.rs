@@ -166,15 +166,15 @@ impl<'a> ConstraintResolver<'a> {
                     let Some(input) = DirectivePreprocessExpectInput::from_val(val, &expr.expr_hir)
                     else {
                         let core_msg =
-                            format!("No directive uses input `{}`", val.kind().to_classified());
+                            format!("no directive uses input `{}`", val.kind().to_classified());
                         let builder = SourceDiagnostic::builder(
                             None,
                             DiagnosticLevel::Error,
                             core_msg,
                             env.region.src_id,
                         )
-                        .add_annotation(expr.meta.expect_user(), AnnotationKind::Primary, None)
-                        .add_note("May change");
+                        .add_annotation(expr.meta.expect_user().span, AnnotationKind::Primary, None)
+                        .add_note("may change");
                         self.summary.push_diag(builder.build());
                         continue;
                     };
@@ -186,7 +186,7 @@ impl<'a> ConstraintResolver<'a> {
                             constraint_err,
                             sp_found_val_kind: SpannedContainer::new(
                                 val.kind(),
-                                expr.meta.expect_user(),
+                                expr.meta.expect_user().span,
                             ),
                         };
                         preset_reporter::report_preset(
@@ -475,7 +475,7 @@ impl<'a> ConstraintResolver<'a> {
                         // TODO: It's type being acknowledged may help
                         let core_msg = format!("expected {expect_str}");
 
-                        let err_span = opt_expr.meta.expect_user();
+                        let err_span = opt_expr.meta.expect_user().span;
 
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -509,9 +509,9 @@ impl<'a> ConstraintResolver<'a> {
                         // let err_expr_id = opt_expr.inputs[err_idx_opt];
                         // TODO: Should the idx still be accounted for to specifically not where the
                         // error is in compatibility?
-                        // let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                        // let err_span = self.compiler.exprs[err_expr_id].meta.expect_user().span;
 
-                        let err_span = opt_expr.meta.expect_user();
+                        let err_span = opt_expr.meta.expect_user().span;
 
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -542,8 +542,8 @@ impl<'a> ConstraintResolver<'a> {
                         );
 
                         // let err_expr_id = opt_expr.inputs[err_idx];
-                        // let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
-                        let err_span = opt_expr.meta.expect_user();
+                        // let err_span = self.compiler.exprs[err_expr_id].meta.expect_user().span;
+                        let err_span = opt_expr.meta.expect_user().span;
 
                         SourceDiagnostic::builder(
                             ErrorCode::SchemaOptionErr.into(),
@@ -568,7 +568,8 @@ impl<'a> ConstraintResolver<'a> {
                             MismatchTarget::Config => ("".to_string(), opt_ctx.cfg_name_span),
                             MismatchTarget::ValueInfoId { val_info_id, idx } => {
                                 let err_expr_id = self.compiler.val_infos[val_info_id].expr_id;
-                                let err_span = self.compiler.exprs[err_expr_id].meta.expect_user();
+                                let err_span =
+                                    self.compiler.exprs[err_expr_id].meta.expect_user().span;
                                 (format!(" (index {idx})"), err_span)
                             }
                         };
@@ -664,13 +665,13 @@ impl<'a> ConstraintResolver<'a> {
                             MismatchTarget::Config => {
                                 let val_str = self.compiler.vals[const_val_id]
                                     .to_string(self.compiler, self.interner);
-                                let err_span = opt_expr.meta.expect_user();
+                                let err_span = opt_expr.meta.expect_user().span;
                                 ("".to_string(), err_span, val_str)
                             }
                             MismatchTarget::ValueInfoId { idx, val_info_id } => {
                                 let val_info = &self.compiler.val_infos[val_info_id];
                                 let err_expr = &self.compiler.exprs[val_info.expr_id];
-                                let err_span = err_expr.meta.expect_user();
+                                let err_span = err_expr.meta.expect_user().span;
                                 let val_id = val_info.const_val_id.expect(CONST_VALUE_EXPECTED);
                                 let val = &self.compiler.vals[val_id];
                                 let val_str = val.to_string(self.compiler, self.interner);
@@ -1796,7 +1797,7 @@ impl<'a> ConstraintResolver<'a> {
             // I kinda would rather it just did nothing rather than report
             Type::Unknown => Err(None),
             Type::Func(_) => {
-                let core_msg = "Functions can only be in condition blocks".to_string();
+                let core_msg = "functions can only be in condition blocks".to_string();
 
                 //NOTE: I don't THINK this warrants a code?
                 let src_diag = SourceDiagnostic::basic_builder(

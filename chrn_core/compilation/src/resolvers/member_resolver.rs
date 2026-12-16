@@ -134,7 +134,7 @@ impl MemberResolver<'_> {
                 TypeExprResult::Type(type_id) => {
                     if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
                         let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
-                        let core_msg = format!("Cannot use type `{fmtted_ty}` for a field");
+                        let core_msg = format!("cannot use type `{fmtted_ty}` for a field");
 
                         let builder = SourceDiagnostic::builder(
                             None,
@@ -229,7 +229,7 @@ impl MemberResolver<'_> {
             .add_annotation(
                 abs_struct.name_span,
                 AnnotationKind::Secondary,
-                "Found inside this struct".to_string().into(),
+                "found inside this struct".to_string().into(),
             );
             self.summary.push_diag(builder.build());
         }
@@ -273,7 +273,7 @@ impl MemberResolver<'_> {
                     TypeExprResult::Type(type_id) => {
                         if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
                             let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
-                            let core_msg = format!("Cannot use type `{fmtted_ty}` for a variant");
+                            let core_msg = format!("cannot use type `{fmtted_ty}` for a variant");
 
                             let builder = SourceDiagnostic::builder(
                                 None,
@@ -358,7 +358,7 @@ impl MemberResolver<'_> {
             .add_annotation(
                 abs_enum.name_span,
                 AnnotationKind::Secondary,
-                "Found inside this enum".to_string().into(),
+                "found inside this enum".to_string().into(),
             );
             self.summary.push_diag(builder.build());
         }

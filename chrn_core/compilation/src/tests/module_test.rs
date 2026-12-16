@@ -156,7 +156,7 @@ fn load_source_preserves_regions_and_diagnostics_for_both_source_kinds() {
                     if serial_start.is_none() =>
                 {
                     assert_eq!(diag.src_id, src_id);
-                    assert_eq!(diag.core_msg, "Could not find `@end` after `@def`");
+                    assert_eq!(diag.core_msg, "could not find `@end` after `@def`");
                     assert!(diag.annotations.iter().any(|annotation| {
                         annotation.kind == AnnotationKind::Primary
                             && annotation.span == SourceSpan::new(region_id, 7, 8)
@@ -1600,7 +1600,7 @@ fn modfinder_unclosed_empty_path_reports_without_panicking() {
         diags
             .diags
             .iter()
-            .any(|diag| diag.core_msg == "Unclosed quotes")
+            .any(|diag| diag.core_msg == "unclosed quotes")
     );
 }
 
@@ -3066,7 +3066,7 @@ fn directory_import_diagnostic_identifies_importer() {
     assert_eq!(diag.level, DiagnosticLevel::Error);
     assert_eq!(
         diag.core_msg,
-        format!("The path \"{}\" is a directory", target.display())
+        format!("the path \"{}\" is a directory", target.display())
     );
     assert_eq!(diag.annotations.len(), 1);
     assert_eq!(diag.annotations[0].kind, AnnotationKind::Primary);

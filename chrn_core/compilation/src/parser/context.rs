@@ -286,7 +286,7 @@ impl<'a> ParserContext<'a> {
     /// More composable "Expected but found" error.
     /// This must ALWAYS be advanced before usage due to the found token always being assumed to be
     /// the previous token.
-    /// Format: "Expected {emsg}, found {fmsg}"
+    /// Format: "expected {emsg}, found {fmsg}"
     pub(super) fn report_template(
         &mut self,
         emsg: &str,
@@ -297,7 +297,7 @@ impl<'a> ParserContext<'a> {
         let found = self.peek_behind(1);
         let branch = initial_evidence.branch;
 
-        let core_msg = format!("Expected {emsg}, found {fmsg}");
+        let core_msg = format!("expected {emsg}, found {fmsg}");
 
         let (mut builder, situation_opt) = self.create_diag_builder(&found, core_msg);
         // If EOF then override otherwise keep same semantics
@@ -411,7 +411,7 @@ impl<'a> ParserContext<'a> {
                             std::hint::unreachable_unchecked();
                         },
                     };
-                    builder = builder.add_help(format!("Can be escaped with `e#{}`", s));
+                    builder = builder.add_help(format!("can be escaped with `e#{}`", s));
                 }
                 _ => changed = false,
             },
@@ -428,7 +428,7 @@ impl<'a> ParserContext<'a> {
                         let s_suffix = s_suffix!(similar.len());
                         let similar_msg = Self::fmt_founds(
                             &similar,
-                            &format!("Similar directive{s_suffix}:"),
+                            &format!("similar directive{s_suffix}:"),
                             "`",
                         );
                         builder = builder.add_help(similar_msg);
@@ -468,12 +468,12 @@ impl<'a> ParserContext<'a> {
                 .add_annotation(
                     prev_span,
                     AnnotationKind::Secondary,
-                    format!("Token before {terminator_str}").into(),
+                    format!("token before {terminator_str}").into(),
                 )
                 .add_annotation(
                     evidence.found.span,
                     AnnotationKind::Primary,
-                    format!("Unexpected {terminator_str}").into(),
+                    format!("unexpected {terminator_str}").into(),
                 );
             }
             SemanticSituation::KeywordBinding => match evidence.found.tok {
@@ -486,7 +486,7 @@ impl<'a> ParserContext<'a> {
                         //TODO: Scope reasoning to not recommend specific KW if invalid in the
                         //particular scope
                         let similar_msg =
-                            Self::fmt_founds(&similar, &format!("Similar keyword{s_suffix}:"), "`");
+                            Self::fmt_founds(&similar, &format!("similar keyword{s_suffix}:"), "`");
                         builder = builder.add_help(similar_msg);
                     } else {
                         changed = false;
@@ -537,7 +537,7 @@ impl<'a> ParserContext<'a> {
             Branch::Neutral(neutral_branch) => match neutral_branch {
                 NeutralBranch::Let => match found.tok {
                     Token::Keyword(kw) if expected == TokenKind::Id => {
-                        let help = format!("Can be escaped with `e#{}`", kw.to_classified());
+                        let help = format!("can be escaped with `e#{}`", kw.to_classified());
                         builder.add_help(help)
                     }
                     Token::Colon
@@ -567,7 +567,7 @@ impl<'a> ParserContext<'a> {
                         if let Some(Some((similar_vec, fmtted_ty))) = similar_opt {
                             let help = Self::fmt_founds(
                                 &similar_vec,
-                                &format!("Found similar {fmtted_ty}"),
+                                &format!("found similar {fmtted_ty}"),
                                 "`",
                             );
 
@@ -614,13 +614,13 @@ impl<'a> ParserContext<'a> {
                         if expected == TokenKind::Id
                             && prev_prev_tok.tok.kind() == TokenKind::Colon =>
                     {
-                        let help = "Was this meant to be `::`?".to_string();
+                        let help = "was this meant to be `::`?".to_string();
                         builder.add_help(help)
                     }
                     Token::Keyword(kw)
                         if expected == TokenKind::Id && next_kind == TokenKind::Colon =>
                     {
-                        let help = format!("Can be escaped with `e#{}`", kw.to_classified());
+                        let help = format!("can be escaped with `e#{}`", kw.to_classified());
                         builder.add_help(help)
                     }
                     Token::Str(_) if expected == TokenKind::Colon && prev_kind == TokenKind::Id => {
@@ -634,7 +634,7 @@ impl<'a> ParserContext<'a> {
 
                         if let Some(kw) = Keyword::try_from_interned_id(possible_kw_id) {
                             let help = format!(
-                                "If this was meant to use the statement `{}`, place this within `neutral`, which is the area before any section is used",
+                                "if this was meant to use the statement `{}`, place this within `neutral`, which is the area before any section is used",
                                 kw.to_classified()
                             );
 
@@ -677,7 +677,7 @@ impl<'a> ParserContext<'a> {
                             if let Token::Keyword(kw) = prev_tok.tok {
                                 if kw == Keyword::Struct || kw == Keyword::Enum {
                                     let help =
-                                        format!("Can be escaped with `e#{}`", kw.to_classified());
+                                        format!("can be escaped with `e#{}`", kw.to_classified());
 
                                     return builder.add_help(help);
                                 }
@@ -698,7 +698,7 @@ impl<'a> ParserContext<'a> {
                         //NOTE: Not sure if this should stick
                         // Also very normal sized message.
                         let note =
-                            "Static access is not permitted within config declarations.\n  If this was a module namespace, declare this in it's module of origin.\n  If this was a type namespace, this must be defined inside the config itself using available syntax."
+                            "static access is not permitted within config declarations.\n  If this was a module namespace, declare this in it's module of origin.\n  If this was a type namespace, this must be defined inside the config itself using available syntax."
                                 .to_string();
                         builder.add_note(note)
                     }
@@ -711,7 +711,7 @@ impl<'a> ParserContext<'a> {
                             && prev_tok.tok.kind() == TokenKind::Id
                             && prev_prev_tok.tok == Token::Dot =>
                     {
-                        let help = "May be missing a comma to separate previous option".to_string();
+                        let help = "may be missing a comma to separate previous option".to_string();
                         builder.add_help(help)
                     }
                     _ => builder,
@@ -731,7 +731,7 @@ impl<'a> ParserContext<'a> {
                         if !similar_vec.is_empty() {
                             let help = Self::fmt_founds(
                                 &similar_vec,
-                                &format!("Found similar section"),
+                                &format!("found similar section"),
                                 "`",
                             );
 
@@ -746,26 +746,26 @@ impl<'a> ParserContext<'a> {
             // Branch::Expr => todo!(),
             Branch::Cond => match found.tok {
                 Token::Id(_) if expected == TokenKind::CBracket => {
-                    let help = "Is there a missing comma to separate conditions?".to_string();
+                    let help = "is there a missing comma to separate conditions?".to_string();
                     builder.add_help(help)
                 }
                 Token::CBracket if prev_kind == TokenKind::Comma => {
-                    let help = "Remove trailing ',' or add a condition".to_string();
+                    let help = "remove trailing ',' or add a condition".to_string();
                     builder.add_help(help)
                 }
                 _ => builder,
             },
             Branch::Type => match found.tok {
                 Token::Keyword(kw) => {
-                    let help = format!("Can be escaped with `e#{}`", kw.to_classified());
+                    let help = format!("can be escaped with `e#{}`", kw.to_classified());
                     builder.add_help(help)
                 }
                 Token::Dot => {
-                    let help = "Was this meant to be `::`?".to_string();
+                    let help = "was this meant to be `::`?".to_string();
                     builder.add_help(help)
                 }
                 Token::CAngleBracket if prev_kind == TokenKind::Comma => {
-                    let help = "Was there a trailing ',' ?".to_string();
+                    let help = "was there a trailing ',' ?".to_string();
                     builder.add_help(help)
                 }
                 _ => builder,
@@ -779,7 +779,7 @@ impl<'a> ParserContext<'a> {
                     if !similar_vec.is_empty() {
                         let help = Self::fmt_founds(
                             &similar_vec,
-                            &format!("Found similar directive"),
+                            &format!("found similar directive"),
                             "`",
                         );
 

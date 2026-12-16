@@ -198,7 +198,7 @@ impl<R: Read> ConfigLoader<'_, R> {
                     match self.read_quotes(quote_type) {
                         QuoteResult::Success => (),
                         QuoteResult::Unclosed => {
-                            let core_msg = "Unclosed quotes";
+                            let core_msg = "unclosed quotes";
 
                             let rel_q_start = quote_start as u32;
                             let q_span = SourceSpan::new(
@@ -216,13 +216,13 @@ impl<R: Read> ConfigLoader<'_, R> {
                             .add_annotation(
                                 q_span,
                                 AnnotationKind::Primary,
-                                "Possible start of unclosed quote".to_string().into(),
+                                "possible start of unclosed quote".to_string().into(),
                             );
 
                             if (quote_type == b'"' && double_quotes_seen > 1)
                                 || (quote_type == b'\'' && single_quotes_seen > 1)
                             {
-                                let note = "There are other quotes within the file so the line given could be incorrect".to_string();
+                                let note = "there are other quotes within the file so the line given could be incorrect".to_string();
                                 diag_builder = diag_builder.add_note(note);
                             }
 
@@ -413,7 +413,7 @@ impl<R: Read> ConfigLoader<'_, R> {
                 self.current_src_id,
             )
             //WARN: Maybe change depending on if @def WAS actually used
-            .add_note("Possibly missing @def or @end usage")
+            .add_note("possibly missing @def or @end usage")
             .build();
             diag_summary.push_diag(diag);
         }
@@ -424,7 +424,7 @@ impl<R: Read> ConfigLoader<'_, R> {
         if !requires_end {
             ConfigLoaderOutput::Success(region, diag_summary)
         } else {
-            let core_msg = "Could not find `@end` after `@def`";
+            let core_msg = "could not find `@end` after `@def`";
 
             let def_span = def_span.expect("@def must exist for this branch to be seen");
 
@@ -445,7 +445,7 @@ impl<R: Read> ConfigLoader<'_, R> {
             .add_annotation(
                 eof_span,
                 AnnotationKind::Primary,
-                "Unexpected <eof>".to_string().into(),
+                "unexpected <eof>".to_string().into(),
             )
             .build();
 
@@ -585,7 +585,7 @@ impl<R: Read> ConfigLoader<'_, R> {
         }
 
         if depth > 0 {
-            let core_msg = "Unclosed multi-line comment";
+            let core_msg = "unclosed multi-line comment";
 
             // To include full multi-line syntax. / + 2 = /*
             let comment_start_span = SourceSpan::new(
@@ -609,12 +609,12 @@ impl<R: Read> ConfigLoader<'_, R> {
             .add_annotation(
                 comment_start_span,
                 AnnotationKind::Secondary,
-                "Comment starts here".to_string().into(),
+                "comment starts here".to_string().into(),
             )
             .add_annotation(
                 eof_span,
                 AnnotationKind::Primary,
-                "Unexpected <eof>".to_string().into(),
+                "unexpected <eof>".to_string().into(),
             );
 
             // If a file really did hit eof during a multi-line comment the file is more likely than

@@ -30,7 +30,7 @@ pub(super) fn enrich_binary_op(
         // }
         //TODO: make a function
         (ValueKind::InternedStr, BinaryOp::Mult, ValueKind::InternedStr) => {
-            builder.add_note("String repetition is not supported")
+            builder.add_note("string repetition is not supported")
         }
         (ValueKind::Bool, _, _) | (_, _, ValueKind::Bool) if op.is_arithmetic_op() => {
             builder.add_note("`bool` is not an integer internally")
@@ -46,7 +46,7 @@ pub(super) fn enrich_unary_op(
 ) -> SourceDiagnosticBuilder {
     match (op, operand) {
         (UnaryOp::Not, ValueKind::I64) => {
-            builder.add_note("If this was intended to be `BITNOT` use `~` 🦀")
+            builder.add_note("if this was intended to be `BITNOT` use `~` 🦀")
         }
         _ => builder,
     }

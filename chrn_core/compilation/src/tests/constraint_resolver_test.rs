@@ -322,19 +322,19 @@ fn arithmetic_error_test() {
     };
 
     // Int mod by zero: without the `Mod` zero guard the evaluator panics on `% 0`.
-    expect_err("let X = 10 % 0", "Cannot divide by zero");
+    expect_err("let X = 10 % 0", "cannot divide by zero");
     // Int div by zero: `Div` has a separate guard returning the same variant.
-    expect_err("let X = 10 / 0", "Cannot divide by zero");
+    expect_err("let X = 10 / 0", "cannot divide by zero");
     // Float div by zero: same guard for the float path.
-    expect_err("let X = 10.0 / 0.0", "Cannot divide by zero");
+    expect_err("let X = 10.0 / 0.0", "cannot divide by zero");
     // Negative shift: `checked_shift_amount` rejects negatives; unchecked path panics/OOMs.
-    expect_err("let X = 1 << -1", "Shift amount is out of range");
+    expect_err("let X = 1 << -1", "shift amount is out of range");
     // Shift exceeding u32: `checked_shift_amount` rejects amounts that do not fit in u32.
-    expect_err("let X = 1 << 4294967296", "Shift amount is out of range");
+    expect_err("let X = 1 << 4294967296", "shift amount is out of range");
     // Shift exceeding MAX_SHIFT_BITS (1_000_000): bounds BigInt allocation, prevents OOM/hang.
-    expect_err("let X = 1 << 1000001", "Shift amount is out of range");
+    expect_err("let X = 1 << 1000001", "shift amount is out of range");
     // Oversized right shift takes the same checked path.
-    expect_err("let X = 8 >> 4294967296", "Shift amount is out of range");
+    expect_err("let X = 8 >> 4294967296", "shift amount is out of range");
 
     // Bitwise NOT follows two's complement sign semantics (~x = -x - 1) across all variants:
     // `!int_from_u32(0)` evaluates to `I64(-1)` rather than variant-dependent `U64(u64::MAX)`.

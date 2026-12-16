@@ -115,21 +115,21 @@ pub fn form_string_from_io_err(err: &std::io::Error, path: &Path) -> Option<Stri
         std::io::ErrorKind::NotFound => {
             // Is file too specific!
             // Probably I don't know
-            Some(format!("No file found in path \"{}\"", path.display()))
+            Some(format!("no file found in path \"{}\"", path.display()))
         }
 
         std::io::ErrorKind::IsADirectory => {
-            Some(format!("The path \"{}\" is a directory", path.display()))
+            Some(format!("the path \"{}\" is a directory", path.display()))
         }
         std::io::ErrorKind::PermissionDenied => Some(format!(
-            "Cannot read file \"{}\" due to not having read permissions",
+            "cannot read file \"{}\" due to not having read permissions",
             path.display()
         )),
         std::io::ErrorKind::AlreadyExists => {
-            Some(format!("The path \"{}\" already exists", path.display()))
+            Some(format!("the path \"{}\" already exists", path.display()))
         }
         std::io::ErrorKind::NotADirectory => Some(format!(
-            "The path \"{}\" is not a directory",
+            "the path \"{}\" is not a directory",
             path.display()
         )),
         // std::io::ErrorKind::ResourceBusy => todo!(),

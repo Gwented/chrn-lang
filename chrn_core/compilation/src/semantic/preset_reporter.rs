@@ -105,7 +105,7 @@ pub(crate) fn create_diag_builder_preset(
             }
 
             let core_msg = format!(
-                "Type must satisfy {} to use `#{}`",
+                "type must satisfy {} to use `#{}`",
                 boundaries_str, classified_direct,
             );
 
@@ -118,13 +118,13 @@ pub(crate) fn create_diag_builder_preset(
             .add_annotation(
                 sp_directive.span,
                 AnnotationKind::Secondary,
-                "Required by this directive".to_string().into(),
+                "required by this directive".to_string().into(),
             )
             .add_annotation(sym_span, AnnotationKind::Primary, None)
         }
         PresetErr::UnknownDirective(sp_interned_id) => {
             let err_name = interner.extract_utf8_str(sp_interned_id.inner);
-            let core_msg = format!("Unknown directive `#{err_name}`");
+            let core_msg = format!("unknown directive `#{err_name}`");
 
             let mut builder = SourceDiagnostic::builder(
                 ErrorCode::DirectiveErr.into(),
@@ -161,7 +161,7 @@ pub(crate) fn create_diag_builder_preset(
 
             SourceDiagnostic::builder(ErrorCode::DirectiveErr.into(), DiagnosticLevel::Error, core_msg,  region.src_id)
                     .add_annotation(sp_directive.span, AnnotationKind::Primary, None)
-                    .add_note("This is not allowed since it would overlap with any specifics directives given to a defined type from `nest->`")
+                    .add_note("this is not allowed since it would overlap with any specifics directives given to a defined type from `nest->`")
         }
         PresetErr::FuncConstraintMismatch {
             constraint,
@@ -211,12 +211,12 @@ pub(crate) fn create_diag_builder_preset(
             .add_annotation(
                 err_ty_span,
                 AnnotationKind::Secondary,
-                "Recursive".to_string().into(),
+                "recursive".to_string().into(),
             )
             .add_annotation(
                 sp_directive.span,
                 AnnotationKind::Primary,
-                "Conflicting directive here".to_string().into(),
+                "conflicting directive here".to_string().into(),
             )
             // I feel like a note should be here though
             //
@@ -227,13 +227,13 @@ pub(crate) fn create_diag_builder_preset(
         //TODO: May be set for removal.
         PresetErr::NumericParseError { sp_num, fmtted_ty } => {
             let invalid = interner.extract_utf8_str(sp_num.inner);
-            let core_msg = format!("Failed to parse {fmtted_ty} \"{}\"", invalid);
+            let core_msg = format!("failed to parse {fmtted_ty} \"{}\"", invalid);
 
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_num.span, AnnotationKind::Primary, None)
         }
         PresetErr::NumericLimitExceeded { spans, max_bits } => {
-            let core_msg = format!("Numeric value exceeds the configured {max_bits}-bit limit");
+            let core_msg = format!("numeric value exceeds the configured {max_bits}-bit limit");
             let builder =
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id);
             match spans {
@@ -248,13 +248,13 @@ pub(crate) fn create_diag_builder_preset(
         PresetErr::Index(index_err) => match index_err {
             IndexError::InvalidBase(found) => {
                 let ty = Type::canonical_repre(compiler, interner, found.inner);
-                let core_msg = format!("Only `List` and `str` types can be indexed, found `{ty}`");
+                let core_msg = format!("only `List` and `str` types can be indexed, found `{ty}`");
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(found.span, AnnotationKind::Primary, None)
             }
             IndexError::NonInteger(found) => {
                 let ty = Type::canonical_repre(compiler, interner, found.inner);
-                let core_msg = format!("Index must be an integer, found `{ty}`");
+                let core_msg = format!("index must be an integer, found `{ty}`");
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(found.span, AnnotationKind::Primary, None)
             }
@@ -262,7 +262,7 @@ pub(crate) fn create_diag_builder_preset(
                 //TODO: Maybe a note like if it's a negative one
                 let val = compiler.vals[sp_idx.inner].to_string(compiler, interner);
                 let core_msg = format!(
-                    "Index `{val}` is not in supported index range of 0 to {}",
+                    "index `{val}` is not in supported index range of 0 to {}",
                     usize::MAX
                 );
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
@@ -274,7 +274,7 @@ pub(crate) fn create_diag_builder_preset(
                 len,
             } => {
                 let val = compiler.vals[sp_idx.inner].to_string(compiler, interner);
-                let core_msg = format!("Index `{val}` is out of bounds for length `{len}`");
+                let core_msg = format!("index `{val}` is out of bounds for length `{len}`");
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(sp_idx.span, AnnotationKind::Primary, None)
                     .add_annotation(
@@ -313,7 +313,7 @@ pub(crate) fn create_diag_builder_preset(
                 .add_annotation(
                     sp_searched_type_name_id.span,
                     AnnotationKind::Primary,
-                    format!("Is type `{ty_name}`").into(),
+                    format!("is type `{ty_name}`").into(),
                 );
 
                 let list_opt = EngineOptionBase::builder(EngineOption::ListAvailable(
@@ -345,7 +345,7 @@ pub(crate) fn create_diag_builder_preset(
                         //scope solely, this will say that the ENTIRE module does not contain the given
                         //type, but that's not true. Maybe we need a little more info given or at least
                         //acknkowledgement of the scope question mark.
-                        format!("No symbol `{err_name}` defined in module `{err_mod_name}`")
+                        format!("no symbol `{err_name}` defined in module `{err_mod_name}`")
                     }
                     //NOTE: Not current symbol exists that has it's own scope except modules
                     AssociatedScopeKind::Scope(scope_id) => {
@@ -361,7 +361,7 @@ pub(crate) fn create_diag_builder_preset(
                         let sym_name_id = compiler.syms[sym_owner].name_id;
                         let sym_name = interner.extract_utf8_str(sym_name_id);
 
-                        format!("Namespace `{sym_name}` does not contain `{err_name}`")
+                        format!("namespace `{sym_name}` does not contain `{err_name}`")
                     }
                 };
 
@@ -439,7 +439,7 @@ pub(crate) fn create_diag_builder_preset(
                 let sym_mod_name = interner.extract_utf8_str(sym_mod.name_id);
                 let sym_name = interner.extract_utf8_str(sym.name_id);
 
-                let core_msg = format!("Type `{sym_name}` is private in module `{sym_mod_name}`");
+                let core_msg = format!("type `{sym_name}` is private in module `{sym_mod_name}`");
 
                 let builder = SourceDiagnostic::builder(
                     ErrorCode::PrivacyErr.into(),
@@ -452,7 +452,7 @@ pub(crate) fn create_diag_builder_preset(
                 // If it can be exported isn't checked because private type access means it's not
                 // intrinsic, not intrinsic means it's user, user means it can be exported.
                 .add_help(format!(
-                    "Consider using `export` on `{sym_name}` if that was intended"
+                    "consider using `export` on `{sym_name}` if that was intended"
                 ));
 
                 builder
@@ -461,7 +461,7 @@ pub(crate) fn create_diag_builder_preset(
         PresetErr::Math(math_err) => match math_err {
             MathError::BinaryOpMismatch { sp_lhs, sp_rhs, op } => {
                 let core_msg = format!(
-                    "Type `{}` cannot apply `{}` to type `{}`",
+                    "type `{}` cannot apply `{}` to type `{}`",
                     sp_lhs.inner.to_classified(),
                     op.to_classified(),
                     sp_rhs.inner.to_classified(),
@@ -480,7 +480,7 @@ pub(crate) fn create_diag_builder_preset(
             }
             MathError::UnaryOpMismatch { sp_operand, op } => {
                 let core_msg = format!(
-                    "Cannot apply `{}` to type `{}`",
+                    "cannot apply `{}` to type `{}`",
                     op.to_classified(),
                     sp_operand.inner.to_classified()
                 );
@@ -495,14 +495,14 @@ pub(crate) fn create_diag_builder_preset(
                 static_enricher::enrich_unary_op(builder, op, sp_operand.inner)
             }
             MathError::DivideByZero { lhs_span, rhs_span } => {
-                let core_msg = format!("Cannot divide by zero");
+                let core_msg = format!("cannot divide by zero");
 
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(lhs_span, AnnotationKind::Primary, None)
                     .add_annotation(rhs_span, AnnotationKind::Primary, None)
             }
             MathError::InvalidShift { lhs_span, rhs_span } => {
-                let core_msg = format!("Shift amount is out of range");
+                let core_msg = format!("shift amount is out of range");
 
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(lhs_span, AnnotationKind::Primary, None)
@@ -563,12 +563,12 @@ pub(crate) fn create_diag_builder_preset(
         }
         //TODO: Not done
         PresetErr::UndefinedMember(span) => {
-            let core_msg = format!("Cannot infer member access");
+            let core_msg = format!("cannot infer member access");
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(
                     span,
                     AnnotationKind::Primary,
-                    "Nothing is inferred to match this member"
+                    "nothing is inferred to match this member"
                         .to_string()
                         .into(),
                 )
@@ -579,7 +579,7 @@ pub(crate) fn create_diag_builder_preset(
             sp_found_sym_id,
         } => {
             let core_msg = format!(
-                "Expected `{}`, found `{}`",
+                "expected `{}`, found `{}`",
                 expected_kind.to_classified(),
                 SymbolKind::to_classified(compiler, sp_found_sym_id.inner)
             );
@@ -594,7 +594,7 @@ pub(crate) fn create_diag_builder_preset(
             // What if there was a formatter that understood that any builtin does not want
             // back-quotes and. Maybe not.
             let core_msg = format!(
-                "Expected `{}`, found `{}`",
+                "expected `{}`, found `{}`",
                 expected_kind.to_string(),
                 Type::canonical_repre(&compiler, interner, sp_found_type_id.inner)
             );
@@ -634,7 +634,7 @@ pub(crate) fn create_diag_builder_preset(
             }
 
             let msg = format!(
-                "Inferred {current_msg} conflicts with another expression's constraints of {conflicting_msg}"
+                "inferred {current_msg} conflicts with another expression's constraints of {conflicting_msg}"
             );
 
             todo!()
@@ -645,7 +645,7 @@ pub(crate) fn create_diag_builder_preset(
             classification,
         } => {
             let dup_name = interner.extract_utf8_str(sp_original.inner);
-            let core_msg = format!("Duplicate {classification} identifier `{dup_name}`");
+            let core_msg = format!("duplicate {classification} identifier `{dup_name}`");
 
             // Maybe give `None` here..
             SourceDiagnostic::builder(
@@ -658,12 +658,12 @@ pub(crate) fn create_diag_builder_preset(
             .add_annotation(
                 sp_dup.span,
                 AnnotationKind::Primary,
-                "Duplicate".to_string().into(),
+                "duplicate".to_string().into(),
             )
             .add_annotation(
                 sp_original.span,
                 AnnotationKind::Secondary,
-                "Original".to_string().into(),
+                "original".to_string().into(),
             )
         }
         PresetErr::ArgCountMismatch {
@@ -672,7 +672,7 @@ pub(crate) fn create_diag_builder_preset(
             span,
         } => {
             let s_suffix = s_suffix!(expected);
-            let core_msg = format!("Expected {expected} argument{s_suffix}, found {found}");
+            let core_msg = format!("expected {expected} argument{s_suffix}, found {found}");
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(span, AnnotationKind::Primary, None)
         }
@@ -688,7 +688,7 @@ fn make_directive_constraint_err_msg(
 ) -> String {
     let schema = schema_kind.schema();
     let header = if schema.arg_layout.arg_len() > 1 {
-        format!("Argument #{} ", arg_idx + 1)
+        format!("argument #{} ", arg_idx + 1)
     } else {
         // Stating the argument number may incorrectly allude to there being more arguments
         "".into()
@@ -775,7 +775,7 @@ pub fn type_expr_result_to_preset_err(
         }
         TypeExprResult::UnknownGenericIdent(sp_name_id) => {
             let name = interner.extract_utf8_str(sp_name_id.inner);
-            let core_msg = format!("Unknown generic identifier `{name}`");
+            let core_msg = format!("unknown generic identifier `{name}`");
 
             let src_diag = SourceDiagnostic::builder(
                 ErrorCode::GenericsErr.into(),
@@ -786,7 +786,7 @@ pub fn type_expr_result_to_preset_err(
             .add_annotation(sp_name_id.span, AnnotationKind::Primary, None)
             // Redundant?
             .add_help(format!(
-                "Only the data structures `List`, `Set`, `Map` and `Tuple` exist"
+                "only the data structures `List`, `Set`, `Map` and `Tuple` exist"
             ));
 
             Some(PresetErr::General(src_diag))
@@ -814,7 +814,7 @@ pub fn static_access_result_to_preset_err(
             let src_diag = if let Some(prev) = prev_seg {
                 let prev_seg_name = interner.extract_utf8_str(prev.inner);
                 let core_msg = format!(
-                    "Could not find `{}` in namespace `{}`",
+                    "could not find `{}` in namespace `{}`",
                     current_seg_name, prev_seg_name
                 );
 
@@ -826,7 +826,7 @@ pub fn static_access_result_to_preset_err(
                 )
                 .add_annotation(current_seg.span, AnnotationKind::Primary, None)
             } else {
-                let core_msg = format!("Could not find namespace in `{current_seg_name}`");
+                let core_msg = format!("could not find namespace in `{current_seg_name}`");
 
                 SourceDiagnostic::builder(
                     ErrorCode::ScopeErr.into(),
@@ -841,7 +841,7 @@ pub fn static_access_result_to_preset_err(
         }
         StaticAccessResult::NoNamespace(sp_name_id) => {
             let namespace_name = interner.extract_utf8_str(sp_name_id.inner);
-            let core_msg = format!("No namespace found in `{namespace_name}`");
+            let core_msg = format!("no namespace found in `{namespace_name}`");
 
             let src_diag = SourceDiagnostic::builder(
                 ErrorCode::ScopeErr.into(),
@@ -854,7 +854,7 @@ pub fn static_access_result_to_preset_err(
             Some(PresetErr::General(src_diag))
         }
         StaticAccessResult::GenericUsingStaticPath(generic_span) => {
-            let core_msg = "Generics cannot contain namespaces".to_string();
+            let core_msg = "generics cannot contain namespaces".to_string();
             let src_diag = SourceDiagnostic::basic_builder(
                 ErrorCode::GenericsErr.into(),
                 DiagnosticLevel::Error,

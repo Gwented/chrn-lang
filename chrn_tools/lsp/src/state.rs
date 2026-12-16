@@ -555,14 +555,14 @@ impl DocumentState {
         let main_region_id = compiler.mods[ModuleId::new(0)].kind.expect_user().region_id;
         for expr in &compiler.exprs.items {
             // Compiler-generated exprs carry no source span, so there is nothing to index.
-            let ResolvedExprMetadata::User(span) = &expr.meta else {
+            let ResolvedExprMetadata::User(meta) = &expr.meta else {
                 continue;
             };
-            if span.region_id != main_region_id {
+            if meta.span.region_id != main_region_id {
                 continue;
             }
             if let ExprHir::Var(sym_id) = expr.expr_hir {
-                map.push((*span, SemanticEntity::Symbol(sym_id)));
+                map.push((meta.span, SemanticEntity::Symbol(sym_id)));
             }
         }
 

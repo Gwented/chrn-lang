@@ -170,30 +170,30 @@ fn preprocess_schema_rejection_is_distinct_from_parser_syntax() {
 fn preprocess_malformed_syntax_and_eof_are_rejected() {
     let mut panics = Vec::new();
     for (text, expected_message) in [
-        ("#", "Expected identifier for directive, found `<eof>`"),
-        ("#max_numeric_bits", "Expected opening '(', found `<eof>`"),
-        ("#max_numeric_bits 64", "Expected opening '(', found \"64\""),
-        ("#max_numeric_bits[64]", "Expected opening '(', found `[`"),
-        ("#max_numeric_bits(", "Expected closing ')', found `<eof>`"),
+        ("#", "expected identifier for directive, found `<eof>`"),
+        ("#max_numeric_bits", "expected opening '(', found `<eof>`"),
+        ("#max_numeric_bits 64", "expected opening '(', found \"64\""),
+        ("#max_numeric_bits[64]", "expected opening '(', found `[`"),
+        ("#max_numeric_bits(", "expected closing ')', found `<eof>`"),
         (
             "#max_numeric_bits(64",
-            "Expected `,` to separate elements, found `<eof>`",
+            "expected `,` to separate elements, found `<eof>`",
         ),
         (
             "#max_numeric_bits(64,",
-            "Expected closing ')', found `<eof>`",
+            "expected closing ')', found `<eof>`",
         ),
         (
             "#max_numeric_bits(,64)",
-            "Expected a valid expression, found `,`",
+            "expected a valid expression, found `,`",
         ),
         (
             "#max_numeric_bits(64,,)",
-            "Expected a valid expression, found `,`",
+            "expected a valid expression, found `,`",
         ),
         (
             "#max_numeric_bits(64 32)",
-            "Expected `,` to separate elements, found \"32\"",
+            "expected `,` to separate elements, found \"32\"",
         ),
     ] {
         let (arena, mut interner, mut settings, compiler) = mock_single_module_compiler(text);

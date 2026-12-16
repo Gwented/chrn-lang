@@ -260,7 +260,7 @@ fn cfg_incomplete_marker_preserves_unclosed_quote_diagnostic_test() {
             assert_eq!(region.serial_start, None);
             assert_eq!(
                 diag.core_msg,
-                "Unclosed quotes"
+                "unclosed quotes"
             );
             assert_eq!(diag.annotations.len(), 1);
             let primary = &diag.annotations[0];
@@ -684,7 +684,7 @@ fn cfg_missing_at_end_at_region_limit_has_in_bounds_eof_span_test() {
             assert_eq!(region.script_start, 0);
             assert_eq!(region.serial_start, None);
             assert_eq!(region.src_bytes, input[..LIMIT]);
-            assert_eq!(diag.core_msg, "Could not find `@end` after `@def`");
+            assert_eq!(diag.core_msg, "could not find `@end` after `@def`");
             let primary = diag
                 .annotations
                 .iter()
@@ -716,12 +716,13 @@ fn cfg_multi_comment_close_straddling_read_limit_is_unclosed_test() {
 
     match load_cfg_bytes(&input) {
         ConfigLoaderOutput::Broken(_, ConfigLoadError::Diagnostic(diag)) => {
-            assert_eq!(diag.core_msg, "Unclosed multi-line comment");
+            assert_eq!(diag.core_msg, "unclosed multi-line comment");
             let primary = diag
                 .annotations
                 .iter()
                 .find(|annotation| annotation.kind == AnnotationKind::Primary)
                 .expect("straddling comment diagnostic must identify the in-budget EOF");
+            assert_eq!(primary.label.as_deref(), Some("unexpected <eof>"));
             assert_eq!(
                 primary.span.start..primary.span.end,
                 (LIMIT - 1) as u32..LIMIT as u32,
@@ -792,7 +793,7 @@ fn cfg_at_end_straddling_read_limit_is_rejected_test() {
                 "region must not exceed 64KiB cap, got {} bytes",
                 region.src_bytes.len()
             );
-            assert_eq!(diag.core_msg, "Could not find `@end` after `@def`");
+            assert_eq!(diag.core_msg, "could not find `@end` after `@def`");
         }
         other => panic!("expected Broken with Diagnostic, got: {other:?}"),
     }
@@ -883,7 +884,7 @@ fn cfg_quote_beyond_embedding_limit_is_not_scanned_test() {
                 (LIMIT - 1) as u32..LIMIT as u32,
                 "a quote outside the region must not replace the in-budget EOF span"
             );
-            assert_eq!(diag.core_msg, "Could not find `@end` after `@def`");
+            assert_eq!(diag.core_msg, "could not find `@end` after `@def`");
         }
         other => panic!("expected a missing-end diagnostic, got {other:?}"),
     }

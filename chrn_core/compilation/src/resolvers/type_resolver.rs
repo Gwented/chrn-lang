@@ -69,7 +69,7 @@ use crate::semantic::evaluator::{BinaryOpResult, UnaryOpResult};
 use crate::semantic::hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo};
 use crate::semantic::hir::hir_directives::{DirectiveClass, DirectivePreprocessSchema};
 use crate::semantic::hir::hir_exprs::{
-    ExprHir, Param, PossibleMember, ResolvedExpr, ResolvedExprMetadata,
+    ExprHir, Param, PossibleMember, ResolvedExpr, ResolvedExprMetadata, UserResolvedExprMetadata,
 };
 use crate::semantic::hir::hir_impls::{
     ConfigMember, ConfigMemberCommon, ConfigMemberComplexMetadata, ConfigMemberMetadataKind,
@@ -650,7 +650,7 @@ impl<'res> TypeResolver<'res> {
                 if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
                     let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
                     let core_msg =
-                        format!("Cannot use type `{fmtted_ty}` for a front defined type");
+                        format!("cannot use type `{fmtted_ty}` for a front defined type");
 
                     let builder = SourceDiagnostic::builder(
                         None,
@@ -1035,7 +1035,7 @@ impl<'res> TypeResolver<'res> {
                 type_id,
                 expr_hir,
                 val_info_id,
-                ResolvedExprMetadata::User(abs_param.name_span),
+                ResolvedExprMetadata::User(UserResolvedExprMetadata::new(abs_param.name_span)),
                 Vec::new(),
             );
 
@@ -1074,7 +1074,7 @@ impl<'res> TypeResolver<'res> {
             .add_annotation(
                 abs_alias.name_span,
                 AnnotationKind::Secondary,
-                "Found inside this alias".to_string().into(),
+                "found inside this alias".to_string().into(),
             );
             self.summary.push_diag(builder.build());
         }
@@ -1263,7 +1263,7 @@ impl<'res> TypeResolver<'res> {
                 let builder = SourceDiagnostic::builder(
                     ErrorCode::GenericsErr.into(),
                     DiagnosticLevel::Error,
-                    "Config root must be a user defined type",
+                    "config root must be a user defined type",
                     env.region.src_id,
                 )
                 .add_annotation(last_seg.span, AnnotationKind::Primary, None);
@@ -1291,7 +1291,7 @@ impl<'res> TypeResolver<'res> {
                     if !matches!(root_meta, ConfigRootMetadataKind::Complex) {
                         // Should make this a general typechecker act
                         // can_use_* or can use based enum for cfg root/memb
-                        let core_msg = "Cannot use options outside of `complex`";
+                        let core_msg = "cannot use options outside of `complex`";
                         let builder = SourceDiagnostic::builder(
                             //TODO: Member and root specific version maybe since this is getting pretty
                             //specific
@@ -1356,9 +1356,9 @@ impl<'res> TypeResolver<'res> {
                 //multi-assign. Could change but as of right now this is a guarantee.
                 AstStmt::MultiAssignType(abs_multi) => {
                     let core_msg = if !matches!(root_meta, ConfigRootMetadataKind::Override) {
-                        "Cannot use `change` outside of `override`"
+                        "cannot use `change` outside of `override`"
                     } else {
-                        "No override context expects `change` at root"
+                        "no override context expects `change` at root"
                     };
 
                     let span = if let Some(first) = abs_multi.to_assign.get(0) {
@@ -1405,7 +1405,7 @@ impl<'res> TypeResolver<'res> {
             .add_annotation(
                 last_seg.span,
                 AnnotationKind::Secondary,
-                "Found inside this config root".to_string().into(),
+                "found inside this config root".to_string().into(),
             );
             self.summary.push_diag(builder.build());
         }
@@ -1420,7 +1420,7 @@ impl<'res> TypeResolver<'res> {
 
         if !typechecker::check_cfg_root(&self.compiler, found_sym_id) {
             let classified = SymbolKind::to_classified(&self.compiler, found_sym_id);
-            let core_msg = format!("Cannot use type `{classified}` as a config root");
+            let core_msg = format!("cannot use type `{classified}` as a config root");
 
             let builder = SourceDiagnostic::builder(
                 ErrorCode::ConfigDeclErr.into(),
@@ -1429,7 +1429,7 @@ impl<'res> TypeResolver<'res> {
                 env.region.src_id,
             )
             .add_annotation(last_seg.span, AnnotationKind::Primary, None)
-            .add_note("Only user defined types and intrinsic namespaces are valid config roots");
+            .add_note("only user defined types and intrinsic namespaces are valid config roots");
             self.summary.push_diag(builder.build());
             return;
         };
@@ -1570,7 +1570,7 @@ impl<'res> TypeResolver<'res> {
                                             AnnotationKind::Secondary,
                                             "member searched for".to_string().into(),
                                         )
-                                        .add_help(format!("If this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
+                                        .add_help(format!("if this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
                                         .build()
                                 }
                                 MemberLookupResult::MemberNotFoundInType(type_id) => {
@@ -1615,7 +1615,7 @@ impl<'res> TypeResolver<'res> {
                                     .add_annotation(
                                         sp_memb_name_id.span,
                                         AnnotationKind::Secondary,
-                                        "Searched for this member".to_string().into(),
+                                        "searched for this member".to_string().into(),
                                     )
                                     .build()
                                 }
@@ -1783,7 +1783,7 @@ impl<'res> TypeResolver<'res> {
                 let orig_span = original_cfg.span;
                 let current_cfg_span = current_cfg.span;
 
-                let core_msg = format!("More than one config member has identifier `{dup_name}`");
+                let core_msg = format!("more than one config member has identifier `{dup_name}`");
 
                 let spans: Vec<SourceSpan> = sp_path_segs.iter().map(|s| s.span).collect();
                 let sp_path_span = source_span::merge_spans(&spans)
@@ -1799,12 +1799,12 @@ impl<'res> TypeResolver<'res> {
                 .add_annotation(
                     sp_path_span,
                     AnnotationKind::Secondary,
-                    "Found inside this config root".to_string().into(),
+                    "found inside this config root".to_string().into(),
                 )
                 .add_annotation(
                     orig_span,
                     AnnotationKind::Secondary,
-                    format!("Original usage of `{dup_name}` here").into(),
+                    format!("original usage of `{dup_name}` here").into(),
                 )
                 .add_annotation(current_cfg_span, AnnotationKind::Primary, None)
                 .build();
@@ -1908,7 +1908,7 @@ impl<'res> TypeResolver<'res> {
                         ));
 
                         // May be more specific
-                        let core_msg = "Cannot declare options in `override` context";
+                        let core_msg = "cannot declare options in `override` context";
                         let builder = SourceDiagnostic::builder(
                             ErrorCode::ConfigDeclErr.into(),
                             DiagnosticLevel::Error,
@@ -2111,7 +2111,7 @@ impl<'res> TypeResolver<'res> {
                         }
                     } else {
                         // Catches non-override
-                        let core_msg = "Cannot use `change` outside of `override`";
+                        let core_msg = "cannot use `change` outside of `override`";
 
                         let start = abs_multi.to_assign[0].span.start;
                         let end = abs_multi.assign_to[abs_multi.assign_to.len() - 1].span.end;
@@ -2218,7 +2218,7 @@ impl<'res> TypeResolver<'res> {
             .add_annotation(
                 sp_parent_name_id.span,
                 AnnotationKind::Secondary,
-                "Found inside this config member".to_string().into(),
+                "found inside this config member".to_string().into(),
             );
             self.summary.push_diag(builder.build());
         }
@@ -2278,7 +2278,7 @@ impl<'res> TypeResolver<'res> {
                                 if depth + 1 == crate::CFG_MAX_COMPLEX_NEST_LEVEL {
                                     // Is this confusing?
                                     // Maybe from the perspective of ownership this could make more sense?
-                                    let core_msg = "Nesting level of 2 is too deep for a `complex` scope config";
+                                    let core_msg = "nesting level of 2 is too deep for a `complex` scope config";
 
                                     let builder = SourceDiagnostic::builder(
                                         ErrorCode::ConfigDeclErr.into(),
@@ -2290,25 +2290,25 @@ impl<'res> TypeResolver<'res> {
                                     .add_annotation(
                                         sp_parent_name_id.span,
                                         AnnotationKind::Secondary,
-                                        "One level nesting".to_string().into(),
+                                        "one level nesting".to_string().into(),
                                     )
                                     // Pointing to root
                                     .add_annotation(
                                         root_span,
                                         AnnotationKind::Secondary,
-                                        "Root".to_string().into(),
+                                        "root".to_string().into(),
                                     )
                                     // Pointing second nesting point
                                     .add_annotation(
                                         sp_memb_name_id.span,
                                         AnnotationKind::Primary,
-                                        "Two level nesting is too deep".to_string().into(),
+                                        "two level nesting is too deep".to_string().into(),
                                     )
                                     // Is this ok to add?
                                     // It's hard to tell what information to add since we have the type name and
                                     // could point out just making a different top level config for it but - !{}}}
                                     // Ok maybe that should happen
-                                    .add_help("Prefer defining another config root instead");
+                                    .add_help("prefer defining another config root instead");
                                     self.summary.push_diag(builder.build());
 
                                     // Breaks instead of returning so that the present information about the current
@@ -2373,13 +2373,13 @@ impl<'res> TypeResolver<'res> {
                                                 .add_annotation(
                                                     sp_parent_name_id.span,
                                                     AnnotationKind::Secondary,
-                                                    format!("Is type `{parent_memb_fmtted_ty}`")
+                                                    format!("is type `{parent_memb_fmtted_ty}`")
                                                         .into(),
                                                 )
                                                 .add_annotation(
                                                     sp_memb_name_id.span,
                                                     AnnotationKind::Secondary,
-                                                    "Impossible member access".to_string().into(),
+                                                    "impossible member access".to_string().into(),
                                                 )
                                                 //TODO:
                                                 .build()
@@ -2443,7 +2443,7 @@ impl<'res> TypeResolver<'res> {
                                                 .add_annotation(
                                                     sp_memb_name_id.span,
                                                     AnnotationKind::Secondary,
-                                                    "Searched for this member".to_string().into(),
+                                                    "searched for this member".to_string().into(),
                                                 )
                                                 .build()
                                             }
@@ -2481,7 +2481,7 @@ impl<'res> TypeResolver<'res> {
                                         unreachable!()
                                     };
 
-                                    let core_msg = "Cannot define config members for a type that has no members";
+                                    let core_msg = "cannot define config members for a type that has no members";
                                     let builder = SourceDiagnostic::builder(
                                         ErrorCode::ConfigDeclErr.into(),
                                         DiagnosticLevel::Error,
@@ -2491,13 +2491,13 @@ impl<'res> TypeResolver<'res> {
                                     .add_annotation(
                                         sp_parent_name_id.span,
                                         AnnotationKind::Primary,
-                                        "Has no members".to_string().into(),
+                                        "has no members".to_string().into(),
                                     )
                                     // Also Into<String>?
                                     .add_annotation(
                                         sp_memb_name_id.span,
                                         AnnotationKind::Secondary,
-                                        "Can't exist".to_string().into(),
+                                        "can't exist".to_string().into(),
                                     );
                                     self.summary.push_diag(builder.build());
                                     continue;
@@ -2663,7 +2663,7 @@ impl<'res> TypeResolver<'res> {
             .add_annotation(
                 root_span,
                 AnnotationKind::Secondary,
-                "Found inside this config root".to_string().into(),
+                "found inside this config root".to_string().into(),
             );
             self.summary.push_diag(builder.build());
         };
@@ -3013,9 +3013,8 @@ impl<'res> TypeResolver<'res> {
                 let const_val_opt = if let Some(const_val_id) = operand_val_info.const_val_id {
                     let const_val = &pending_env.compiler.vals[const_val_id];
                     has_const_val = true;
-                    let operand_span = operand_expr.meta.expect_user();
-                    let sp_const =
-                        SpannedContainerRef::new(const_val, operand_expr.meta.expect_user());
+                    let operand_span = operand_expr.meta.expect_user().span;
+                    let sp_const = SpannedContainerRef::new(const_val, operand_span);
                     match evaluator::apply_unary_op_with_limit(
                         *op,
                         sp_const,
@@ -3095,8 +3094,8 @@ impl<'res> TypeResolver<'res> {
                         let lhs_const_val = &pending_env.compiler.vals[lhs_const_val_id];
                         let rhs_const_val = &pending_env.compiler.vals[rhs_const_val_id];
                         has_const_val = true;
-                        let lhs_span = lhs_expr.meta.expect_user();
-                        let rhs_span = rhs_expr.meta.expect_user();
+                        let lhs_span = lhs_expr.meta.expect_user().span;
+                        let rhs_span = rhs_expr.meta.expect_user().span;
 
                         let sp_lhs_const_val = SpannedContainerRef::new(lhs_const_val, lhs_span);
                         let sp_rhs_const_val = SpannedContainerRef::new(rhs_const_val, rhs_span);
@@ -3201,7 +3200,7 @@ impl<'res> TypeResolver<'res> {
                                 expected_kind: expected_kind.into(),
                                 sp_found_type_id: SpannedContainer::new(
                                     expr.type_id,
-                                    expr.meta.expect_user(),
+                                    expr.meta.expect_user().span,
                                 ),
                             });
                         }
@@ -3345,7 +3344,7 @@ impl<'res> TypeResolver<'res> {
             _ => {
                 let span = match base_resolved_expr.expr_hir {
                     ExprHir::Index { bracket_span, .. } => bracket_span,
-                    _ => base_resolved_expr.meta.expect_user(),
+                    _ => base_resolved_expr.meta.expect_user().span,
                 };
                 let found = SpannedContainer::new(base_resolved_expr.type_id, span);
                 return Err(IndexError::InvalidBase(found).into());
@@ -3355,7 +3354,7 @@ impl<'res> TypeResolver<'res> {
         if !matches!(idx_ty, Type::BuiltinTypeInfo(info) if info.ty.kind().is_integer()) {
             let found = SpannedContainer::new(
                 idx_resolved_expr.type_id,
-                idx_resolved_expr.meta.expect_user(),
+                idx_resolved_expr.meta.expect_user().span,
             );
             return Err(IndexError::NonInteger(found).into());
         }
@@ -3375,7 +3374,8 @@ impl<'res> TypeResolver<'res> {
             unreachable!("Already checked `is_integer()`");
         };
 
-        let sp_idx_val_id = SpannedContainer::new(idx_val_id, idx_resolved_expr.meta.expect_user());
+        let sp_idx_val_id =
+            SpannedContainer::new(idx_val_id, idx_resolved_expr.meta.expect_user().span);
         let base_val_info = &compiler.val_infos[base_resolved_expr.val_info_id];
 
         let idx_usize_opt = match val {
@@ -3392,7 +3392,7 @@ impl<'res> TypeResolver<'res> {
             let base_hir = &compiler.exprs[base_val_info.expr_id].expr_hir;
             if let ExprHir::Array(elems) = base_hir {
                 if idx_usize >= elems.len() {
-                    let base_span = base_resolved_expr.meta.expect_user();
+                    let base_span = base_resolved_expr.meta.expect_user().span;
                     return Err(IndexError::OutOfBounds {
                         sp_idx_val_id,
                         base_span,
@@ -3410,7 +3410,7 @@ impl<'res> TypeResolver<'res> {
                 let val_info_id_opt = elems.get(idx_usize);
                 let val_info_id = val_info_id_opt.ok_or(IndexError::OutOfBounds {
                     sp_idx_val_id,
-                    base_span: base_resolved_expr.meta.expect_user(),
+                    base_span: base_resolved_expr.meta.expect_user().span,
                     len: elems.len(),
                 })?;
                 let val_id = compiler.val_infos[*val_info_id].const_val_id;
@@ -3422,13 +3422,13 @@ impl<'res> TypeResolver<'res> {
             _ => unreachable!("Type does not align with value (have fun)"),
         };
 
+        // Since `len()` goes off bytes held, this needs to get the actual `char` count.
         let val_opt = string.chars().nth(idx_usize);
         let Some(val) = val_opt else {
-            let base_span = base_resolved_expr.meta.expect_user();
+            let base_span = base_resolved_expr.meta.expect_user().span;
             return Err(IndexError::OutOfBounds {
                 sp_idx_val_id,
                 base_span,
-                // Since `len()` goes off bytes held, this needs to get the actual `char` count.
                 len: string.chars().count(),
             }
             .into());
@@ -3487,7 +3487,9 @@ impl<'res> TypeResolver<'res> {
                                     type_id,
                                     expr_hir,
                                     val_info_id,
-                                    ResolvedExprMetadata::User(spanned_expr.span),
+                                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
+                                        spanned_expr.span,
+                                    )),
                                     Vec::new(),
                                 )
                             }
@@ -3547,7 +3549,9 @@ impl<'res> TypeResolver<'res> {
                                         type_id,
                                         expr_hir,
                                         val_info_id,
-                                        ResolvedExprMetadata::User(spanned_expr.span),
+                                        ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
+                                            spanned_expr.span,
+                                        )),
                                         Vec::new(),
                                     )
                                 }
@@ -3558,7 +3562,7 @@ impl<'res> TypeResolver<'res> {
                                 | Type::TypeDef(_)
                                 | Type::Unknown => {
                                     let core_msg =
-                                        "Cannot have a type within expressions".to_string();
+                                        "cannot have a type within expressions".to_string();
 
                                     let src_diag = SourceDiagnostic::builder(
                                         None,
@@ -3611,7 +3615,9 @@ impl<'res> TypeResolver<'res> {
                                         val_info.type_id,
                                         expr_hir,
                                         val_info_id,
-                                        ResolvedExprMetadata::User(spanned_expr.span),
+                                        ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
+                                            spanned_expr.span,
+                                        )),
                                         Vec::new(),
                                     )
                                 }
@@ -3647,7 +3653,9 @@ impl<'res> TypeResolver<'res> {
                                         reserved_ty_id,
                                         expr_hir,
                                         val_info_id,
-                                        ResolvedExprMetadata::User(spanned_expr.span),
+                                        ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
+                                            spanned_expr.span,
+                                        )),
                                         Vec::new(),
                                     )
                                 }
@@ -3754,7 +3762,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     Vec::new(),
                 );
 
@@ -3797,7 +3805,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     Vec::new(),
                 );
 
@@ -3853,8 +3861,8 @@ impl<'res> TypeResolver<'res> {
                     (Some(lhs_const_val_id), Some(rhs_const_val_id)) => {
                         let lhs_const_val = &self.compiler.vals[lhs_const_val_id];
                         let rhs_const_val = &self.compiler.vals[rhs_const_val_id];
-                        let lhs_span = lhs_expr.meta.expect_user();
-                        let rhs_span = rhs_expr.meta.expect_user();
+                        let lhs_span = lhs_expr.meta.expect_user().span;
+                        let rhs_span = rhs_expr.meta.expect_user().span;
 
                         let sp_lhs_const_val = SpannedContainerRef::new(lhs_const_val, lhs_span);
                         let sp_rhs_const_val = SpannedContainerRef::new(rhs_const_val, rhs_span);
@@ -3945,7 +3953,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     vec![lhs_id, rhs_id],
                 );
 
@@ -3977,7 +3985,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     Vec::new(),
                 );
                 self.compiler.exprs.push(resolved_expr);
@@ -4000,7 +4008,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     Vec::new(),
                 );
                 self.compiler.exprs.push(resolved_expr);
@@ -4026,7 +4034,7 @@ impl<'res> TypeResolver<'res> {
 
                 let const_val_opt = if let Some(const_val_id) = operand_val_info.const_val_id {
                     let const_val = &self.compiler.vals[const_val_id];
-                    let operand_span = operand_expr.meta.expect_user();
+                    let operand_span = operand_expr.meta.expect_user().span;
 
                     let sp_const = SpannedContainerRef::new(const_val, operand_span);
                     match evaluator::apply_unary_op_with_limit(
@@ -4079,7 +4087,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     vec![operand_id],
                 );
 
@@ -4114,7 +4122,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     vec![],
                 );
 
@@ -4168,7 +4176,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     inputs,
                 );
                 let val_info = ValueInfo::new(type_id, expr_id, None);
@@ -4225,7 +4233,7 @@ impl<'res> TypeResolver<'res> {
                     type_id,
                     expr_hir,
                     val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     vec![base_expr_id, idx_expr_id],
                 );
                 let val_info = ValueInfo::new(type_id, expr_id, const_val_id);
@@ -4284,7 +4292,7 @@ impl<'res> TypeResolver<'res> {
                         SpannedContainer::new(AstExpr::Var(*interned_id), last_seg.span)
                     }
                     PathSegment::Generic(_) => {
-                        let core_msg = "Generics are only usable in type expressions".to_string();
+                        let core_msg = "generics are only usable in type expressions".to_string();
                         let src_diag = SourceDiagnostic::builder(
                             // Maybe make this `None` since this is more so an obvious quick fix error
                             ErrorCode::GenericsErr.into(),
@@ -4364,7 +4372,7 @@ impl<'res> TypeResolver<'res> {
                                 expected_kind: expected_kind.into(),
                                 sp_found_type_id: SpannedContainer::new(
                                     expr.type_id,
-                                    expr.meta.expect_user(),
+                                    expr.meta.expect_user().span,
                                 ),
                             });
                         }
@@ -4399,7 +4407,7 @@ impl<'res> TypeResolver<'res> {
                 } else {
                     // TODO: May be a better way of handling
                     if array.is_empty() {
-                        let core_msg = "Empty array is inferred to have no type";
+                        let core_msg = "empty array is inferred to have no type";
                         let builder = SourceDiagnostic::builder(
                             None,
                             DiagnosticLevel::Error,
@@ -4463,7 +4471,7 @@ impl<'res> TypeResolver<'res> {
                     array_type_id,
                     array_expr_hir,
                     array_val_info_id,
-                    ResolvedExprMetadata::User(spanned_expr.span),
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     inputs,
                 );
 
@@ -4518,7 +4526,7 @@ impl<'res> TypeResolver<'res> {
                 // return Ok(PossibleMember::Type(type_id));
             } else {
                 let msg = format!(
-                    "Could not find `{}` as a module or value",
+                    "could not find `{}` as a module or value",
                     self.interner.extract_utf8_str(name_id)
                 );
 
@@ -4573,12 +4581,12 @@ impl<'res> TypeResolver<'res> {
                 .add_annotation(
                     cycled_span,
                     AnnotationKind::Secondary,
-                    "This has no value yet".to_string().into(),
+                    "this has no value yet".to_string().into(),
                 )
                 .add_annotation(
                     current_span,
                     AnnotationKind::Primary,
-                    format!("Uses `{cycled_name}` before it has a value").into(),
+                    format!("uses `{cycled_name}` before it has a value").into(),
                 );
 
                 return Err(PresetErr::General(src_diag));

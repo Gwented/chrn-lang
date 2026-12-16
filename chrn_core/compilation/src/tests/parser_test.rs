@@ -1449,7 +1449,7 @@ fn parse_front_section_missing_arrow_yields_diagnostics() {
     assert!(
         diags[0]
             .core_msg
-            .starts_with("Expected '->' after section `front`, found "),
+            .starts_with("expected '->' after section `front`, found "),
         "expected the front section's missing-arrow diagnostic, got {diags:?}"
     );
 }
@@ -1482,7 +1482,7 @@ fn parse_duplicate_section_yields_diagnostics() {
         DiagnosticLevel::Error,
         "duplicate-section diagnostic should be an error"
     );
-    assert_eq!(diags[0].core_msg, "Duplicate `front` section");
+    assert_eq!(diags[0].core_msg, "duplicate `front` section");
 }
 
 #[test]
