@@ -177,13 +177,6 @@ fn infer_val_str_does_not_read_the_interner() {
     );
 }
 
-#[test]
-fn infer_val_unknown_is_none() {
-    let mut compiler = core_only_compiler();
-
-    assert_eq!(infer_type_from_val(&mut compiler, &Value::Nil), None);
-}
-
 /// Arrays retain their collection type around the inferred element type.
 #[test]
 fn infer_val_array_yields_list_type() {
@@ -267,7 +260,7 @@ fn infer_val_func_yields_return_type() {
     );
 }
 
-/// Tuples exist only to express type constraints and never reach inference as a value.
+/// Tuple literals derive their type from their element expressions.
 #[test]
 #[should_panic]
 fn infer_val_tuple_is_unreachable() {

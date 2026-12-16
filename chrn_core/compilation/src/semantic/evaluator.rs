@@ -2,6 +2,7 @@ use chrn_utils::{intern::Intern, utils::containers::SpannedContainerRef};
 
 use crate::{
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
+    script_compiler::ScriptCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, NumericIntError},
         values::Value,
@@ -61,9 +62,14 @@ pub fn is_compatible_unary(op: UnaryOp, operand: &Value) -> bool {
 
 /// Evaluates if the given binary operation is possible given language rules
 ///
-/// Mirrors `apply_binary_op`: an operand pair accepted here has a matching arm there, and one
+/// Mirrors `apply_binary_op`. An operand pair accepted here has a matching arm there, and one
 /// rejected here has none. Both sides must be updated together.
-pub fn is_compatible_binary(lhs: &Value, op: BinaryOp, rhs: &Value) -> bool {
+pub fn is_compatible_binary(
+    compiler: &ScriptCompiler,
+    lhs: &Value,
+    op: BinaryOp,
+    rhs: &Value,
+) -> bool {
     if let Value::RuntimeStr(_) = lhs {
         unreachable!("Impossible to reach at compile time")
     }
@@ -148,15 +154,18 @@ pub fn apply_unary_op_with_limit(
     }
 }
 
+// Not really true anymore. The compatibility check is more like a cheap check. Which we haven't
+// used, at all.
 /// Applies operation assuming that lhs and rhs were checked for compatibility
-//TODO: BIGFLOAT
 pub fn apply_binary_op(
+    compiler: &ScriptCompiler,
     sp_lhs: SpannedContainerRef<Value>,
     op: BinaryOp,
     sp_rhs: SpannedContainerRef<Value>,
     interner: &mut Intern,
 ) -> BinaryOpResult {
     apply_binary_op_with_limit(
+        compiler,
         sp_lhs,
         op,
         sp_rhs,
@@ -166,6 +175,7 @@ pub fn apply_binary_op(
 }
 
 pub fn apply_binary_op_with_limit(
+    compiler: &ScriptCompiler,
     sp_lhs: SpannedContainerRef<Value>,
     op: BinaryOp,
     sp_rhs: SpannedContainerRef<Value>,

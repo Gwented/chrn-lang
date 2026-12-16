@@ -1,11 +1,13 @@
 use super::helpers::*;
-use crate::resolvers::typechecker::is_same_ty;
+use crate::parser::ast::ast_concepts::BinaryOp;
+use crate::resolvers::typechecker::{check_val_aligns_with_ty, is_same_ty};
 use crate::script_compiler::compiler_consts::{
     CORE_BIGFLOAT, CORE_BIGINT, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_U64, CORE_UNKNOWN,
 };
 use crate::semantic::arbitraries::{ArbitraryIntKind, int_from_i64};
+use crate::semantic::evaluator::is_compatible_binary;
 use crate::semantic::hir::hir_concepts::Type;
-use crate::semantic::hir::hir_exprs::ResolvedExpr;
+use crate::semantic::hir::hir_exprs::{ExprHir, ResolvedExpr};
 use crate::semantic::hir::hir_impls::ImplMemberKind;
 use crate::semantic::hir::hir_symbols::SymbolKind;
 use crate::semantic::values::ValueInfo;
@@ -1114,6 +1116,96 @@ fn is_same_ty_rejects_maps_with_both_parameters_different() {
         !is_same_ty(&resolution.compiler.types, first, second),
         "Map<str, i32> and Map<i32, str> must differ in both parameters"
     );
+}
+
+#[test]
+fn tuple_expr_preserves_order_and_resolves_forward_elements() {
+    let src = "let PENDING = (NUMBER + 1, (FLAG,), 'x')
+         let DIRECT = (42, (true,), 'x')
+         let FROM_LIST = [PENDING, DIRECT][0]
+         let WIDENED = (LARGE + 1,)
+         let NUMBER = 41
+         let FLAG = true
+         let LARGE = 9223372036854775808
+         front->
+            widened: Tuple<u64>
+            expected: Tuple<i64, Tuple<bool>, char>
+            narrower: Tuple<u8, Tuple<bool>, char>
+            shorter: Tuple<i64, Tuple<bool>>
+            wrong_order: Tuple<char, Tuple<bool>, i64>
+            wrong_nested: Tuple<i64, Tuple<char>, char>";
+    let resolution = resolve_single_module(src, Stage::Type).expect_ok();
+    let compiler = &resolution.compiler;
+    let expected_type_id = named_comparison_type(&resolution, "expected");
+    let val_info = |name| {
+        let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
+        let VariableState::Known(id) = find_user_var(compiler, name_id).state else {
+            panic!("{name} should resolve to a known value");
+        };
+        &compiler.val_infos[id]
+    };
+    for name in ["PENDING", "DIRECT"] {
+        let info = val_info(name);
+        let expr = &compiler.exprs[info.expr_id];
+        let ExprHir::Tuple(elems) = &expr.expr_hir else {
+            panic!("{name} should retain its tuple expression");
+        };
+        assert_eq!(*elems, expr.inputs);
+        assert_eq!(elems.len(), 3);
+        assert!(
+            elems
+                .iter()
+                .all(|id| compiler.exprs[*id].user == Some(info.expr_id))
+        );
+        for type_id in [info.type_id, expr.type_id] {
+            assert!(
+                is_same_ty(&compiler.types, type_id, expected_type_id),
+                "{name}"
+            );
+        }
+
+        let val_id = info.const_val_id.unwrap();
+        let Value::Tuple(elems) = &compiler.vals[val_id] else {
+            panic!("{name} should hold a tuple value");
+        };
+        let [number, nested, character] = elems.as_slice() else {
+            panic!("{name} should hold three elements");
+        };
+        let elem_val = |id| &compiler.vals[compiler.val_infos[id].const_val_id.unwrap()];
+        assert!(matches!(
+            elem_val(*number),
+            Value::ArbitraryInt(ArbitraryIntKind::I64(42))
+        ));
+        assert!(matches!(elem_val(*character), Value::Char('x')));
+        let Value::Tuple(nested) = elem_val(*nested) else {
+            panic!("the second element should be a singleton tuple");
+        };
+        assert_eq!(nested.len(), 1);
+        assert!(matches!(elem_val(nested[0]), Value::Bool(true)));
+
+        let narrower_type_id = named_comparison_type(&resolution, "narrower");
+        assert!(check_val_aligns_with_ty(compiler, narrower_type_id, val_id));
+        for target in ["shorter", "wrong_order", "wrong_nested"] {
+            let target_type_id = named_comparison_type(&resolution, target);
+            assert!(
+                !check_val_aligns_with_ty(compiler, target_type_id, val_id),
+                "{name} matched {target}"
+            );
+        }
+    }
+    let widened = val_info("WIDENED");
+    assert!(is_same_ty(
+        &compiler.types,
+        widened.type_id,
+        named_comparison_type(&resolution, "widened"),
+    ));
+    let from_list = val_info("FROM_LIST");
+    assert!(is_same_ty(
+        &compiler.types,
+        from_list.type_id,
+        expected_type_id
+    ));
+    assert_eq!(from_list.const_val_id, val_info("PENDING").const_val_id);
 }
 
 #[test]

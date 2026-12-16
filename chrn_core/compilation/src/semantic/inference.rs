@@ -33,9 +33,8 @@ pub(crate) fn infer_type_from_val(compiler: &mut ScriptCompiler, val: &Value) ->
                 .ret_type
         }
         Value::InternedStr(_) => TypeId::new(compiler_consts::CORE_STR),
-        // Tuples only express type constraints; runtime values cannot result from constant evaluation.
+        Value::Nil => unimplemented!(),
         Value::Tuple(_) | Value::RuntimeStr(_) => unreachable!(),
-        Value::Nil => return None,
         // Previous loop makes this impossible
         Value::List(_) => unreachable!(),
     };

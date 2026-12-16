@@ -121,6 +121,8 @@ pub enum ExprHir {
     // TODO: Decide if ExprHir or inputs should be the owner of this in `ResolvedExpr`
     /// Array of elements, e.g., `[1, 2, 3 ,4]`
     Array(Vec<ExprId>),
+    /// Tuple of elements, e.g., `(1, true)`
+    Tuple(Vec<ExprId>),
 }
 
 //TEST:

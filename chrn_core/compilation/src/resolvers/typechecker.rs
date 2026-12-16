@@ -132,31 +132,19 @@ pub fn check_val_aligns_with_ty(
             (Type::BuiltinTypeInfo(info), _) => {
                 break check_val_aligns_with_ty_builtin(compiler, &info.ty, constrained_val_id);
             }
-            (Type::Func(func_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
-            (Type::Func(func_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
-            (Type::Func(func_def), Value::Bool(_)) => todo!(),
-            (Type::Func(func_def), Value::Char(_)) => todo!(),
-            (Type::Func(func_def), Value::Func(symbol_id)) => todo!(),
-            (Type::Func(func_def), Value::Tuple(value_info_ids)) => todo!(),
-            (Type::Func(func_def), Value::List(value_info_ids)) => todo!(),
-            (Type::Func(func_def), Value::InternedStr(tagged_id)) => todo!(),
-            (Type::Func(func_def), Value::RuntimeStr(_)) => todo!(),
-            (Type::Func(func_def), Value::Nil) => todo!(),
+            // Ignore until functions are thought through.
+            // (Type::Func(func_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
+            // (Type::Func(func_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
+            // (Type::Func(func_def), Value::Bool(_)) => todo!(),
+            // (Type::Func(func_def), Value::Char(_)) => todo!(),
+            // (Type::Func(func_def), Value::Func(symbol_id)) => todo!(),
+            // (Type::Func(func_def), Value::Tuple(value_info_ids)) => todo!(),
+            // (Type::Func(func_def), Value::List(value_info_ids)) => todo!(),
+            // (Type::Func(func_def), Value::InternedStr(tagged_id)) => todo!(),
+            // (Type::Func(func_def), Value::RuntimeStr(_)) => todo!(),
+            // (Type::Func(func_def), Value::Nil) => todo!(),
             // Aliases are SUPPOSED to be a construct that always evaluates to a boolean
             (Type::Alias(alias_def), Value::Bool(_)) => todo!(),
-            // Should this implicitly go inside? Probably.
-            // (Type::TypeDef(type_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
-            // (Type::TypeDef(type_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
-            // (Type::TypeDef(type_def), Value::Bool(_)) => todo!(),
-            // (Type::TypeDef(type_def), Value::Char(_)) => todo!(),
-            // (Type::TypeDef(type_def), Value::Func(symbol_id)) => todo!(),
-            // (Type::TypeDef(type_def), Value::Tuple(value_info_ids)) => todo!(),
-            // (Type::TypeDef(type_def), Value::List(value_info_ids)) => {
-            //     todo!()
-            // }
-            // (Type::TypeDef(type_def), Value::InternedStr(tagged_id)) => todo!(),
-            // (Type::TypeDef(type_def), Value::RuntimeStr(_)) => todo!(),
-            // (Type::TypeDef(type_def), Value::Unknown) => todo!(),
             (Type::TypeDef(type_def), _) => {
                 // Grind type being used initially makes this impossible to match
                 required_type_id = type_def.type_id;
@@ -247,12 +235,31 @@ pub fn check_val_aligns_with_ty_builtin(
             }
             true
         }
-        // Maps need to be values eventually
+        // NOTE: Map may be counted as a type `Tuple<k, v>` where all it expects is a len 2 tuple, instead
+        // of getting it's own syntax. It would be more so, a 2 len tuple CAN be a map, but it is
+        // still just a tuple, it's only a map when it needs to be.
         (BuiltinType::Map(type_id, type_id1), _) => todo!(),
         // Maybe not sets as values we'll see
         (BuiltinType::Set(type_id), _) => todo!(),
-        // This needs to be value
-        (BuiltinType::Tuple(type_ids), Value::Tuple(val_info_ids)) => todo!(),
+        (BuiltinType::Tuple(type_ids), Value::Tuple(val_info_ids)) => {
+            if type_ids.len() != val_info_ids.len() {
+                return false;
+            }
+            for (new_required_type_id, &val_info_id) in type_ids.iter().zip(val_info_ids) {
+                let Some(new_constrained_val_id) = compiler.val_infos[val_info_id].const_val_id
+                else {
+                    return false;
+                };
+                if !check_val_aligns_with_ty(
+                    compiler,
+                    *new_required_type_id,
+                    new_constrained_val_id,
+                ) {
+                    return false;
+                }
+            }
+            true
+        }
         _ => return false,
         // BuiltinType::Runtime => todo!(),
     }

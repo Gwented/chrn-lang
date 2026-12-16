@@ -1,8 +1,11 @@
 use super::helpers::*;
+use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::script_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, float_from_f64, int_from_i32, int_from_u32,
 };
+use crate::semantic::evaluator::{BinaryOpResult, apply_binary_op, apply_binary_op_with_limit};
+use chrn_utils::utils::containers::SpannedContainerRef;
 
 /// Values the compiler generates before any user code, one per intrinsic constant such as
 /// `i8::MAX`. User values start after them.
@@ -297,12 +300,6 @@ fn all_operators_test() {
 
 #[test]
 fn arithmetic_error_test() {
-    use crate::parser::ast::ast_concepts::BinaryOp;
-    use crate::semantic::evaluator::{BinaryOpResult, apply_binary_op, apply_binary_op_with_limit};
-    use chrn_utils::{
-        source_utils::source_span::SourceSpan, utils::containers::SpannedContainerRef,
-    };
-
     // Arithmetic errors originate in `TypeResolver::register_expr`, so `Stage::Type`
     // already surfaces them without running the constraint stage.
     let expect_err = |text: &str, expected_msg: &str| {
@@ -342,12 +339,14 @@ fn arithmetic_error_test() {
 
     // Direct guard contracts on the evaluator, independent of resolution plumbing.
     {
+        let compiler = ScriptCompiler::init(Arena::from(Vec::new()));
         let mut interner = mock_interner(0);
         let span = SourceSpan::default();
 
         let lhs = Value::ArbitraryInt(ArbitraryIntKind::I64(10));
         let rhs = Value::ArbitraryInt(ArbitraryIntKind::I64(0));
         match apply_binary_op(
+            &compiler,
             SpannedContainerRef::new(&lhs, span),
             BinaryOp::Mod,
             SpannedContainerRef::new(&rhs, span),
@@ -367,6 +366,7 @@ fn arithmetic_error_test() {
         let lhs = Value::ArbitraryFloat(float_from_f64(5.5));
         let rhs = Value::ArbitraryFloat(float_from_f64(0.0));
         match apply_binary_op_with_limit(
+            &compiler,
             SpannedContainerRef::new(&lhs, span),
             BinaryOp::Mod,
             SpannedContainerRef::new(&rhs, span),
@@ -384,6 +384,7 @@ fn arithmetic_error_test() {
         );
         let rhs = Value::ArbitraryFloat(float_from_f64(0.0));
         match apply_binary_op_with_limit(
+            &compiler,
             SpannedContainerRef::new(&lhs, span),
             BinaryOp::Mod,
             SpannedContainerRef::new(&rhs, span),
@@ -397,6 +398,7 @@ fn arithmetic_error_test() {
         let lhs = Value::ArbitraryInt(ArbitraryIntKind::I64(1));
         let rhs = Value::ArbitraryInt(ArbitraryIntKind::I64(-1));
         match apply_binary_op(
+            &compiler,
             SpannedContainerRef::new(&lhs, span),
             BinaryOp::BitLeftShift,
             SpannedContainerRef::new(&rhs, span),

@@ -209,7 +209,6 @@ impl VariableMetadata {
 /// incremental buildup would need the tree to start at the original variable symbol, which makes
 /// propagation much more complex, in comparison to the current route where it removes that concern
 /// entirely from the `VarDef` itself.
-// I cannot read
 #[derive(Debug)]
 pub enum VariableState {
     ReservedTypeSlot(TypeId),

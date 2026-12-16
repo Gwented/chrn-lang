@@ -22,7 +22,10 @@ export wat := "ふわふわタイム〜"[0]
 // HOW DOES IT KNOW MY NAME??
 // c_str:="chrn"[4]
 chrn_arr := ['c', 'h', 'e', 'r', 'n']
-e_in_chrn := (2 + 2  
+// Hi tuppy
+tuppy := (2, 2) == (2, 2)
+array := [2, 2] == [2, 2]
+
 
 cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
 // Add me

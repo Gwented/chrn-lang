@@ -49,8 +49,8 @@ pub enum BuiltinType {
     Map(TypeId, TypeId),
     Set(TypeId),
     Tuple(Vec<TypeId>),
-    //TODO: Runtime should either disallow all conditions and only take in unrestricted arguments, or
-    //be type inferred, given arguments or conditions
+    //TODO: Runtime should either disallow all conditions and only take in unrestricted arguments,
+    //or be type inferred, given arguments or conditions. Should this be apart of `BuiltinType`?
     Runtime,
 }
 

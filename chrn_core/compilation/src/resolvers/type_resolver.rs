@@ -3100,6 +3100,7 @@ impl<'res> TypeResolver<'res> {
                         let sp_lhs_const_val = SpannedContainerRef::new(lhs_const_val, lhs_span);
                         let sp_rhs_const_val = SpannedContainerRef::new(rhs_const_val, rhs_span);
                         match evaluator::apply_binary_op_with_limit(
+                            pending_env.compiler,
                             sp_lhs_const_val,
                             *op,
                             sp_rhs_const_val,
@@ -3164,6 +3165,10 @@ impl<'res> TypeResolver<'res> {
                 };
             }
             ExprHir::Call { caller, args } => todo!(),
+            ExprHir::Tuple(_) => {
+                (has_resolved_ty, has_const_val) =
+                    Self::refresh_tuple(pending_env.compiler, current_expr_id);
+            }
             ExprHir::Array(expr_ids) => {
                 let array_len = expr_ids.len();
 
@@ -3189,6 +3194,8 @@ impl<'res> TypeResolver<'res> {
                         //NOTE: Should this only report if the array get's all const?
                         //
                         // Checking for type mismatch like "[2, 'c']"
+                        //TODO: Just as the tuple, maybe try to catch the last typecheck because hwo
+                        //knows how deep these are going (I do)
                         if !typechecker::is_same_ty(
                             &pending_env.compiler.types,
                             current_type_id,
@@ -3306,6 +3313,82 @@ impl<'res> TypeResolver<'res> {
         }
 
         Ok((has_resolved_ty, has_const_val))
+    }
+
+    /// For updating a tuple during registration and while resolving pending elements.
+    /// Returns `(has_resolved_ty, has_const_val)`
+    fn refresh_tuple(compiler: &mut ScriptCompiler, expr_id: ExprId) -> (bool, bool) {
+        let tup_expr = &compiler.exprs[expr_id];
+        let ExprHir::Tuple(elems) = &tup_expr.expr_hir else {
+            unreachable!();
+        };
+        let tup_type_id = tup_expr.type_id;
+        let tup_val_info_id = tup_expr.val_info_id;
+        let mut has_resolved_ty = !compiler.check_unknown(tup_type_id);
+        let mut has_const_val = compiler.val_infos[tup_val_info_id].const_val_id.is_some();
+
+        if has_resolved_ty && has_const_val {
+            return (true, true);
+        }
+        //TODO: Maybe we can cache somewhere later since this check is pretty SCARY depending on size.
+        if has_resolved_ty {
+            let Type::BuiltinTypeInfo(BuiltinTypeInfo {
+                ty: BuiltinType::Tuple(type_ids),
+                ..
+            }) = &mut compiler.types[tup_type_id].ty
+            else {
+                unreachable!();
+            };
+
+            //TODO: We need to MAYBE think of a healthier way of making this not required.
+            // Just using `Deferred` on everything sounds like a bad decision. Closest solution now
+            // is to just flatten depending on the deferred level maybe? The main issue is that we
+            // could see `Deferred(Deferred(Deferred(...)))` and so on take affect egregiously.
+
+            // Even though the type is resolved this is needed because if one of the type ids
+            // assigned changed because perhaps they were inferred before, this would need to be
+            // updated as well.
+            //
+            // Test "tuple_expr_preserves_order_and_resolves_forward_elements" shows this issue if
+            // this branch were removed.
+            for (type_id, &elem_id) in type_ids.iter_mut().zip(elems) {
+                *type_id = compiler.exprs[elem_id].type_id;
+            }
+        } else if elems.iter().all(|&elem_id| {
+            let elem = &compiler.exprs[elem_id];
+            !compiler.check_unknown(elem.type_id)
+        }) {
+            // Every elements type was found to be known
+            let mut type_ids = Vec::with_capacity(elems.len());
+            for &elem_id in elems {
+                type_ids.push(compiler.exprs[elem_id].type_id);
+            }
+            let info = BuiltinTypeInfo::new(BuiltinType::Tuple(type_ids));
+
+            compiler.types[tup_type_id] = TypeInfo::new(
+                Type::BuiltinTypeInfo(info),
+                compiler.intrinsic_registry.core_mod_id,
+            );
+            has_resolved_ty = true;
+        }
+
+        // Every elements value is const
+        if !has_const_val
+            && elems.iter().all(|&elem_id| {
+                let elem = &compiler.exprs[elem_id];
+                compiler.val_infos[elem.val_info_id].const_val_id.is_some()
+            })
+        {
+            let mut val_info_ids = Vec::with_capacity(elems.len());
+            for &elem_id in elems {
+                val_info_ids.push(compiler.exprs[elem_id].val_info_id);
+            }
+            let val_id = compiler.vals.push(Value::Tuple(val_info_ids));
+            compiler.val_infos[tup_val_info_id].const_val_id = Some(val_id);
+            has_const_val = true;
+        }
+
+        (has_resolved_ty, has_const_val)
     }
 
     /// `Ok(None)` means a type is still pending.
@@ -3867,6 +3950,7 @@ impl<'res> TypeResolver<'res> {
                         let sp_lhs_const_val = SpannedContainerRef::new(lhs_const_val, lhs_span);
                         let sp_rhs_const_val = SpannedContainerRef::new(rhs_const_val, rhs_span);
                         match evaluator::apply_binary_op_with_limit(
+                            self.compiler,
                             sp_lhs_const_val,
                             *op,
                             sp_rhs_const_val,
@@ -4320,7 +4404,44 @@ impl<'res> TypeResolver<'res> {
                     env,
                 )
             }
-            AstExpr::Tuple(_) => todo!("tuple expressions"),
+            AstExpr::Tuple(elems) => {
+                let mut inputs = Vec::with_capacity(elems.len());
+                for sp_expr in elems {
+                    let expr_id = self.register_expr(
+                        parent_sym_id_opt,
+                        sp_expr,
+                        local_scope_id,
+                        associated_scope,
+                        lookup_pat,
+                        scope_type,
+                        env,
+                    )?;
+                    inputs.push(expr_id);
+                }
+
+                let expr_id = self.compiler.exprs.make_id();
+                for input in &inputs {
+                    self.compiler.exprs[*input].user = Some(expr_id);
+                }
+
+                let type_id = self
+                    .compiler
+                    .push_ty(TypeInfo::new(Type::Unknown, env.current_mod));
+                let val_info = ValueInfo::new(type_id, expr_id, None);
+                let val_info_id = self.compiler.val_infos.push(val_info);
+                let expr = ResolvedExpr::new(
+                    type_id,
+                    ExprHir::Tuple(inputs.clone()),
+                    val_info_id,
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
+                    inputs,
+                );
+
+                self.compiler.exprs.push(expr);
+                Self::refresh_tuple(self.compiler, expr_id);
+
+                Ok(expr_id)
+            }
             AstExpr::Array(array_expr) => {
                 //NOTE: Need to store List type id
                 let mut array: Vec<ExprId> = Vec::with_capacity(array_expr.elements.len());
