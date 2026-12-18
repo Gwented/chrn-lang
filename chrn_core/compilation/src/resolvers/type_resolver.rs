@@ -33,7 +33,6 @@ use lang::types::builtins::BuiltinType;
 
 use crate::chrn_config::ChrnConfig;
 use crate::chrn_config::chrn_perf::ChrnPerfStage;
-use crate::constraints::FuncArgConstraint;
 use crate::id_tag_decls::{
     AliasTag, ConfigMemberTag, ConfigRootTag, DirectiveParameterizedTag, EnumTag, ExternTypeTag,
     FieldTag, MultiTypeAssignmentTag, OptionAssignmentMemberTag, OptionAssignmentRootTag,
@@ -77,6 +76,7 @@ use crate::semantic::hir::hir_impls::{
     LinkedConfigOverrideMemberKind, MultiTypeAssignment, OptionAssignmentMember,
     OptionAssignmentRoot,
 };
+use crate::semantic::hir::hir_symbols::hir_funcs::{FuncArgConstraint, FuncArgLayout};
 use crate::semantic::hir::hir_symbols::{
     Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata, VariableState,
 };
@@ -1124,7 +1124,6 @@ impl<'res> TypeResolver<'res> {
         //TODO: Arg constraint and option tpe constraint.
         //Could technically happen in constraint resolver since it. Yes.
         let alias_def = self.compiler.get_alias_mut(parent_sym_id);
-        let param_count = params.len() as u32;
 
         debug_assert_eq!(alias_def.conds.len(), 0);
         debug_assert_eq!(alias_def.directives.len(), 0);
@@ -1134,11 +1133,8 @@ impl<'res> TypeResolver<'res> {
         // This could just be an explicit field, but in case of future changes keeping it under the
         // same layer of arg constraints so it's compatible with the already present checks in
         // `ConstraintResolver`.
-        alias_def
-            .arg_constraints
-            // Well param count and arg count could mean a lot of different things
-            // Ok
-            .push(FuncArgConstraint::ArgCount(param_count));
+        // Maybe just make this arg count.
+        // alias_def.arg_constraints.push(todo!());
 
         alias_def.conds = conds;
         alias_def.directives = directives;
@@ -4747,7 +4743,6 @@ impl<'res> TypeResolver<'res> {
         for abs_directive in abs_directives {
             match resolution::resolve_directive(abs_directive) {
                 Some(direct) => {
-                    //FIXME:
                     let directive_id = compiler_consts::directive_to_id_const(&direct);
                     let sp_directive_id =
                         SpannedContainer::new(directive_id, abs_directive.sp_name_id.span);

@@ -6,7 +6,6 @@ use chrn_utils::{
 use lang::{chrn_classifier::ChrnClassified, types::boundaries::TypeBoundaryFlags};
 
 use crate::{
-    constraints::FuncArgConstraint,
     lookup::scopes::scopes_concepts::AssociatedScopeKind,
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     resolvers::typechecker::typechecker_concepts::{ExpectedKind, ExpectedKindType},
@@ -17,7 +16,7 @@ use crate::{
                 DirectivePreprocessValueSource, DirectiveUnparameterized,
                 directive_preprocess_args::DirectivePreprocessConstraintErrorKind,
             },
-            hir_symbols::{BuiltinFuncKind, SymbolKindFlat},
+            hir_symbols::{BuiltinFuncKind, SymbolKindFlat, hir_funcs::FuncArgConstraint},
         },
         values::{Value, ValueKind},
     },

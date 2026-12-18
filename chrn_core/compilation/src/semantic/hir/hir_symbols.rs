@@ -12,21 +12,24 @@ use lang::{
 };
 
 use crate::{
-    constraints::FuncArgConstraint,
     id_tag_decls::{
         AliasTag, EnumTag, FieldTag, FuncTag, StructTag, TypeDefTag, VarTag, VariantTag,
     },
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
     script_compiler::ScriptCompiler,
-    semantic::hir::{hir_concepts::Type, hir_exprs::Param},
+    semantic::hir::{hir_concepts::Type, hir_exprs::Param, hir_symbols::hir_funcs::FuncArgLayout},
 };
 
+pub mod hir_funcs;
+
+/// Declaration origin of `Symbol`
 #[derive(Debug, Clone, Copy)]
 pub enum SymbolOrigin {
     Module(ModuleId),
     Compiler,
 }
 
+/// Named symbol
 #[derive(Debug)]
 pub struct Symbol {
     pub name_id: InternedIdUTF8,
@@ -72,7 +75,7 @@ impl Symbol {
     }
 }
 
-/// Maps to different notable symbols which index into their respectful vectors
+/// Named symbol kind
 #[derive(Debug, Clone, Copy)]
 pub enum SymbolKind {
     /// Represents a type symbol
@@ -155,6 +158,7 @@ impl ChrnClassifiable for SymbolKindFlat {
     }
 }
 
+/// HIR variable
 #[derive(Debug)]
 pub struct VarDef {
     /// `SymbolId` of `self`
@@ -282,7 +286,7 @@ impl MemberSymbolKind {
     }
 }
 
-/// HIR representation of the language `struct` type
+/// HIR `struct` type
 #[derive(Debug)]
 pub struct StructDef {
     pub self_id: TaggedId<SymbolId, StructTag>,
@@ -314,7 +318,7 @@ impl ChrnClassifiable for StructDef {
     }
 }
 
-/// HIR representation of the language `enum` type
+/// HIR `enum` type
 #[derive(Debug)]
 pub struct EnumDef {
     pub self_id: TaggedId<SymbolId, EnumTag>,
@@ -351,7 +355,7 @@ impl ChrnClassifiable for EnumDef {
     }
 }
 
-/// HIR representation of the language `variant` type
+/// HIR enum variant
 #[derive(Debug)]
 pub struct VariantRepre {
     // TODO: Need to maybe bundle this with the Option TypeId since they both mean the same thing in
@@ -406,7 +410,8 @@ impl VariantRepre {
     }
 }
 
-/// Typedefs are: "front-> name: str" meaning the typedef type has types so it has a type id
+/// HIR `TypeDef`
+/// Could represent a field or front-defined type
 #[derive(Debug)]
 pub struct TypeDef {
     pub self_id: TaggedId<SymbolId, TypeDefTag>,
@@ -444,23 +449,24 @@ impl ChrnClassifiable for TypeDef {
     }
 }
 
-//TODO: Const fns
+/// HIR function
 #[derive(Debug)]
 pub struct FuncDef {
     pub self_id: TaggedId<SymbolId, FuncTag>,
     pub name_id: InternedIdUTF8,
     pub kind: BuiltinFuncKind,
+    //TODO: The issue is predicates don't have parameters, they just expect the current user to
+    //fulfill the constraint then implicitly applies itself to it. Maybe just keep this as all for
+    //call syntax functions?
+    pub type_constraints: TypeBoundaryFlags,
     /// Given:
     /// x: i32 [IsEmpty]
     /// IsEmpty's usage in this example directly depends on the type of self.
     /// But given "Log(x)", it would not be dependent on self, meaning it should be ignored in
     /// regards to
-    // I don't remember adding this to be entirely, completely, honest.
     pub affects_type_constraint: bool,
     //TODO: Not sure what this should be used for yet
-    pub type_constraints: TypeBoundaryFlags,
-    //TODO: Make more like the directives
-    pub arg_constraints: Vec<FuncArgConstraint>,
+    pub arg_layout: Vec<FuncArgLayout>,
     pub ret_type: TypeId,
 }
 
@@ -470,7 +476,7 @@ impl FuncDef {
         name_id: InternedIdUTF8,
         kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
-        arg_constraints: Vec<FuncArgConstraint>,
+        arg_layout: Vec<FuncArgLayout>,
         affects_type_constraint: bool,
         ret_type: TypeId,
     ) -> FuncDef {
@@ -478,9 +484,9 @@ impl FuncDef {
             self_id,
             name_id,
             kind,
-            affects_type_constraint,
             type_constraints,
-            arg_constraints,
+            affects_type_constraint,
+            arg_layout,
             ret_type,
         }
     }
@@ -492,6 +498,7 @@ impl ChrnClassifiable for FuncDef {
     }
 }
 
+/// HIR field type
 #[derive(Debug)]
 pub struct FieldRepre {
     /// SymbolId of the type in which this field was locally declared in, not the symbol
@@ -532,13 +539,13 @@ impl FieldRepre {
     }
 }
 
+/// HIR `alias` type
 #[derive(Debug)]
 pub struct AliasDef {
     pub self_id: TaggedId<SymbolId, AliasTag>,
     pub name_span: SourceSpan,
     pub params: Vec<Param>,
     pub ty_constraints: TypeBoundaryFlags,
-    pub arg_constraints: Vec<FuncArgConstraint>,
     pub local_scope_id: ScopeId,
     pub directives: Vec<SpannedContainer<DirectiveId>>,
     pub conds: Vec<ExprId>,
@@ -549,7 +556,6 @@ impl AliasDef {
         self_id: TaggedId<SymbolId, AliasTag>,
         name_span: SourceSpan,
         params: Vec<Param>,
-        arg_constraints: Vec<FuncArgConstraint>,
         local_scope_id: ScopeId,
     ) -> AliasDef {
         AliasDef {
@@ -557,11 +563,17 @@ impl AliasDef {
             name_span,
             params,
             ty_constraints: TypeBoundaryFlags::runtime(),
-            arg_constraints,
             local_scope_id,
             conds: Vec::new(),
             directives: Vec::new(),
         }
+    }
+    // Replacing `arg_constraints` which was here prior. Only used `ArgCount(param_count)`
+    // beforehand, which is why this replaced it.
+    // CALL IT ARITY ALL IT ARITY
+    // I'm not naming it arity.
+    pub fn arg_count(&self) -> u32 {
+        self.params.len() as u32
     }
 }
 
@@ -571,7 +583,7 @@ impl ChrnClassifiable for AliasDef {
     }
 }
 
-/// Encodes all built-in functions
+/// Built-in functions
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuiltinFuncKind {
     IsEmpty,

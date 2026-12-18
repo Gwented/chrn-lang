@@ -8,17 +8,24 @@ use dashu_int::IBig;
 use lang::types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType};
 
 use crate::{
-    constraints::FuncArgConstraint,
     lookup::scopes::scopes_concepts::ScopeType,
+    resolvers::typechecker::typechecker_concepts::ExpectedKindType,
     script_compiler::{
         compiler_consts::CORE_UNKNOWN,
         helpers::instantiation_symbols::{
-            InstantiationFunc, InstantiationNamespace, InstantiationSymbolBase,
-            InstantiationSymbolKind, InstantiationSymbolOrigin, InstantiationType,
-            InstantiationTypeKind, InstantiationValueKind, InstantiationVar,
+            InstantiationFunc, InstantiationFuncArg, InstantiationFuncArgLayout,
+            InstantiationNamespace, InstantiationSymbolBase, InstantiationSymbolKind,
+            InstantiationSymbolOrigin, InstantiationType, InstantiationTypeKind,
+            InstantiationValueKind, InstantiationVar,
         },
     },
-    semantic::hir::hir_symbols::BuiltinFuncKind,
+    semantic::hir::{
+        hir_concepts::TypeKind,
+        hir_symbols::{
+            BuiltinFuncKind,
+            hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
+        },
+    },
 };
 
 //TODO: Split these
@@ -64,9 +71,10 @@ const fn new_core_type(
 //     [new_core_namespace(intern::INTERNED_CORE, &CORE_NAMESPACE)];
 
 // core::types/funcs/..
-pub static CORE_NAMESPACE: [InstantiationSymbolBase; 2] = [
+pub static CORE_NAMESPACE: [InstantiationSymbolBase; 3] = [
     new_core_namespace(intern::INTERNED_TYPES_LOWER, &TYPES_NAMESPACE),
     new_core_namespace(intern::INTERNED_FUNCS, &FUNCS_NAMESPACE),
+    new_core_namespace(intern::INTERNED_MATH, &MATH_NAMESPACE),
 ];
 
 // Concrete/Boundary?
@@ -1152,8 +1160,8 @@ pub fn count_instantiation_bases(bases: &[InstantiationSymbolBase]) -> Instantia
     counts
 }
 
-/// Counts the types and funcs namespaces and intrinsic type members, excluding type and function
-/// symbols reserved separately.
+/// Counts the core namespaces and intrinsic type members, excluding type and function symbols
+/// reserved separately.
 pub fn core_instantiation_reservations() -> InstantiationReservations {
     let mut counts = InstantiationReservations {
         symbols: CORE_NAMESPACE.len(),
@@ -1181,14 +1189,46 @@ const fn new_core_func(
     name_id: InternedId,
     kind: BuiltinFuncKind,
     type_constraints: TypeBoundaryFlags,
-    arg_constraints: &'static [FuncArgConstraint],
+    affects_type_constraint: bool,
+    arg_constraints: &'static [InstantiationFuncArgLayout],
     ret_type: &'static InstantiationType,
 ) -> InstantiationSymbolBase {
-    let func = InstantiationFunc::new(kind, type_constraints, true, arg_constraints, ret_type);
+    let func = InstantiationFunc::new(
+        kind,
+        type_constraints,
+        affects_type_constraint,
+        arg_constraints,
+        ret_type,
+    );
     new_core_type(name_id, InstantiationTypeKind::Func(func), None)
 }
 //TODO: After functions are changed. After. After. After. Afton.
-pub static MATH_NAMESPACE: [InstantiationSymbolBase; 0] = [];
+pub static MATH_NAMESPACE: [InstantiationSymbolBase; 0] = [
+//     new_core_func(
+//     intern::INTERNED_ADD,
+//     BuiltinFuncKind::Add,
+//     TypeBoundaryFlags::all(),
+//     affects_type_constraint,
+//     arg_constraints,
+//     ret_type,
+// )
+];
+
+const CHARACTER_MAPPABLE_ARG_LAYOUT: InstantiationFuncArgLayout = InstantiationFuncArgLayout::new(
+    &[InstantiationFuncArg::new(&[
+        FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
+            TypeBoundaryFlags::CHARACTER_MAPPABLE,
+        ))),
+    ])],
+    &[],
+);
+
+const RANGE_ARG: InstantiationFuncArg = InstantiationFuncArg::new(&[
+    FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
+        TypeBoundaryFlags::NUMERIC,
+    ))),
+    FuncArgConstraint::SameTypeAsSelf,
+]);
 
 /// Loaded by `load_core_funcs`. Must be done after compile-time types are loaded.
 pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 7] = [
@@ -1196,70 +1236,67 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 7] = [
         intern::INTERNED_IS_EMPTY,
         BuiltinFuncKind::IsEmpty,
         TypeBoundaryFlags::COLLECTION,
-        &[FuncArgConstraint::ArgCount(0)],
+        true, // affects_type_constraint
+        &[InstantiationFuncArgLayout::new(&[], &[])],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
     new_core_func(
         intern::INTERNED_IS_WHITESPACE,
         BuiltinFuncKind::IsWhitespace,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
-        &[
-            FuncArgConstraint::ArgCount(0),
-            FuncArgConstraint::CharacterMappable,
-        ],
+        true, // affects_type_constraint
+        &[InstantiationFuncArgLayout::new(&[], &[])],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
     new_core_func(
         intern::INTERNED_CONTAINS,
         BuiltinFuncKind::Contains,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
-        &[
-            FuncArgConstraint::ArgCount(1),
-            FuncArgConstraint::CharacterMappable,
-        ],
+        true, // affects_type_constraint
+        &[CHARACTER_MAPPABLE_ARG_LAYOUT],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
     new_core_func(
         intern::INTERNED_STARTSW,
         BuiltinFuncKind::StartsW,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
-        &[
-            FuncArgConstraint::ArgCount(1),
-            FuncArgConstraint::CharacterMappable,
-        ],
+        true, // affects_type_constraint
+        &[CHARACTER_MAPPABLE_ARG_LAYOUT],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
     new_core_func(
         intern::INTERNED_ENDSW,
         BuiltinFuncKind::EndsW,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
-        &[
-            FuncArgConstraint::ArgCount(1),
-            FuncArgConstraint::CharacterMappable,
-        ],
+        true, // affects_type_constraint
+        &[CHARACTER_MAPPABLE_ARG_LAYOUT],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
     new_core_func(
         intern::INTERNED_RANGE,
         BuiltinFuncKind::Range,
         TypeBoundaryFlags::RANGED,
-        &[
-            FuncArgConstraint::ArgCount(2),
-            FuncArgConstraint::Numeric,
-            FuncArgConstraint::MatchingArgumentTypes,
-            FuncArgConstraint::SameTypeAsSelf,
-        ],
+        true, // affects_type_constraint
+        &[InstantiationFuncArgLayout::new(
+            &[RANGE_ARG, RANGE_ARG],
+            &[HigherFuncArgConstraint::MatchingArgumentTypes],
+        )],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
     new_core_func(
         intern::INTERNED_EQUALS,
         BuiltinFuncKind::Equals,
         TypeBoundaryFlags::COMPARABLE,
-        &[
-            FuncArgConstraint::ArgCount(1),
-            FuncArgConstraint::Comparable,
-            FuncArgConstraint::SameTypeAsSelf,
-        ],
+        true, // affects_type_constraint
+        &[InstantiationFuncArgLayout::new(
+            &[InstantiationFuncArg::new(&[
+                FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
+                    TypeBoundaryFlags::COMPARABLE,
+                ))),
+                FuncArgConstraint::SameTypeAsSelf,
+            ])],
+            &[],
+        )],
         const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
 ];

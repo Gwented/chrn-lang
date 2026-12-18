@@ -23,8 +23,8 @@ use crate::{
         helpers::{
             compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET,
             core_helpers::core_helpers_dataset::{
-                BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, FUNCS_NAMESPACE, TYPES_NAMESPACE,
-                core_instantiation_reservations, count_instantiation_bases,
+                BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, CORE_NAMESPACE, FUNCS_NAMESPACE,
+                TYPES_NAMESPACE, core_instantiation_reservations, count_instantiation_bases,
             },
             instantiation_symbols::{
                 InstantiationFunc, InstantiationNamespace, InstantiationSymbolBase,
@@ -396,9 +396,32 @@ fn core_funcs_follow_boundaries() {
             "type_constraints at {type_id:?}"
         );
         assert_eq!(
-            func_def.arg_constraints, core_func.arg_constraints,
-            "arg_constraints at {type_id:?}"
+            func_def.arg_layout.len(),
+            core_func.arg_constraints.len(),
+            "layout count at {type_id:?}"
         );
+        for (layout_idx, (layout, core_layout)) in func_def
+            .arg_layout
+            .iter()
+            .zip(core_func.arg_constraints)
+            .enumerate()
+        {
+            assert_eq!(
+                layout.higher_arg_constraints, core_layout.higher_arg_constraints,
+                "higher argument constraints in layout {layout_idx} at {type_id:?}"
+            );
+            assert_eq!(
+                layout.args.len(),
+                core_layout.args.len(),
+                "argument count in layout {layout_idx} at {type_id:?}"
+            );
+            for (arg_idx, (arg, core_arg)) in layout.args.iter().zip(core_layout.args).enumerate() {
+                assert_eq!(
+                    arg.constraints, core_arg.constraints,
+                    "constraints for argument {arg_idx} in layout {layout_idx} at {type_id:?}"
+                );
+            }
+        }
         let InstantiationTypeKind::BuiltinType(ret_type) = &core_func.ret_type.kind else {
             panic!("expected a built-in return type for {:?}", core_func.kind);
         };
@@ -545,14 +568,14 @@ fn startup_reservations_match_loaded_data() {
         UNPARAMETERIZED_DIRECTIVES_DATASET.len()
     );
 
-    // `load_core` creates the core, types, and funcs scopes plus built-in intrinsic namespaces;
+    // `load_core` creates the core, types, funcs, and math scopes plus built-in intrinsic namespaces;
     // module-symbol registration creates one compiler scope per module, including core.
     let expected_scope_count = compiler.mods.len() + 1 + ns_counts.scopes;
     assert_eq!(compiler.scopes.len(), expected_scope_count);
     assert_eq!(compiler.scopes.capacity(), expected_scope_count);
 
     let core_mod = &compiler.mods[compiler.intrinsic_registry.core_mod_id];
-    let expected_core_exports = 2;
+    let expected_core_exports = CORE_NAMESPACE.len();
     assert_eq!(core_mod.exports.len(), expected_core_exports);
     assert_eq!(core_mod.exports.capacity(), expected_core_exports);
 }

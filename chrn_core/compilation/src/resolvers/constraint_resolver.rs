@@ -22,7 +22,6 @@ use lang::{
 
 use crate::{
     chrn_config::{ChrnConfig, chrn_perf::ChrnPerfStage},
-    constraints::FuncArgConstraint,
     id_tag_decls::{
         AliasTag, ConfigRootTag, DirectiveParameterizedTag, EnumTag, OptionAssignmentMemberTag,
         OptionAssignmentRootTag, StructTag, TypeDefTag, VarTag,
@@ -45,7 +44,7 @@ use crate::{
                 DirectivePreprocessSchema, DirectiveUnparameterized,
             },
             hir_impls::{ConfigMember, ConfigMemberMetadataKind, ConfigRootKind},
-            hir_symbols::MemberSymbolKind,
+            hir_symbols::{MemberSymbolKind, hir_funcs::FuncArgConstraint},
         },
         preset_reporter::{
             self,
@@ -86,7 +85,7 @@ impl<'a> ConstraintResolver<'a> {
     pub fn resolve(&mut self, env: &ResolverEnv) -> SourceDiagnosticSummary {
         self.cfg.perf_tracker_mut().start(env.region.src_id);
         // Everything skipped is not a factor in this compilation step.
-        for comp_unit in env.comp_syms.iter().cloned() {
+        for comp_unit in env.comp_syms.iter().copied() {
             match comp_unit {
                 CompilationUnit::TypeDef(sym_id) => self.resolve_typedef(sym_id, env),
                 CompilationUnit::Struct(sym_id) => self.resolve_struct(sym_id, env),
@@ -1845,6 +1844,9 @@ impl<'a> ConstraintResolver<'a> {
     /// continuation on `Err`
     // TODO: Can be simplified eventually
     // Need to redo this so that it accounts for the constraints, not just builtin types
+    //
+    // Wow. This code is horrible. I don't think a model could come up with something this bad it's
+    // almost beautiful. Amazing.
     fn check_arg_constraints(
         &self,
         parent_ty_id: TypeId,
@@ -1864,6 +1866,7 @@ impl<'a> ConstraintResolver<'a> {
         //
         //             if found_arg_count != *arg_count_constraint {
         //                 let mut spans: Vec<SourceSpan> = expr_id_args
+        //
         //                     .iter()
         //                     .map(|ex_id| self.compiler.exprs[ex_id ].span)
         //                     .collect();

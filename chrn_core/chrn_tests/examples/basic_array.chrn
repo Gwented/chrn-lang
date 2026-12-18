@@ -1,12 +1,29 @@
 99 trillion percent of the time spent internally is indexing an arena.
 @def
 
+/// Lower how terminal unclosed single quotes are. Please. These are in the notes too.
+//NO
+
 // To compute built-in functions should take compute_call(compiler, kind, args)
 // Not sure how runtime oriented ones will be taken care of but they will only
 // be const fns so.
 // Should have basic math::add/sub/div/mult doable. Maybe eventually internally 
 // Needs to be global namespace. Remove funcs maybe. neq() eq()
 // x + 2 -> add(x, 2)
+a := 3 b := 4
+// Considering monomoprhizatoinajd
+// So when we resolve the callee and all inputs and ensure they match constraint-wise,
+// we generate addi32(x,y) or something inline, with a concrete return type.
+// Or maybe we just adjust an enum in the original function to resolve to a concrete return
+// type.
+x := core::math::add(2,3)
+
+// alias x(u: i32) = [log(self)] // If self can go into params (It will) whats the point of affects?
+
+// Ignore this ignore this entirely DO NOT LOOK AT THIS
+// fn x() = []: {i32}
+
+@end
 e#3 := add(2, 2) // Should be 3
 
 @end

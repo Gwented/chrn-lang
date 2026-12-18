@@ -1,6 +1,6 @@
 use chrn_utils::{
     err_codes::ErrorCode,
-    id_types::{AstId, DirectiveId, ImplId, SymbolId, TypeId, id_tags::TaggedId},
+    id_types::{AstId, ImplId, SymbolId, TypeId, id_tags::TaggedId},
     intern::Intern,
     source_utils::source_diagnostic::{
         DiagnosticLevel, SourceDiagnostic, SourceDiagnosticSink, SourceDiagnosticSummary,
@@ -478,13 +478,7 @@ impl NamespaceResolver<'_> {
         current_mod.scopes.push(local_scope_id);
 
         // Ok ok
-        let alias_def = AliasDef::new(
-            tagged,
-            abs_alias.name_span,
-            Vec::new(),
-            Vec::new(),
-            local_scope_id,
-        );
+        let alias_def = AliasDef::new(tagged, abs_alias.name_span, Vec::new(), local_scope_id);
 
         let symbol = Symbol::new(
             abs_alias.name_id,

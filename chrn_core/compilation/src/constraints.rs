@@ -254,7 +254,7 @@ pub fn get_type_constraints(
         // Have to check if every field in a given struct or enum is aligned under a constraint
         Type::Struct(struct_def) => todo!(),
         Type::Enum(enum_def) => todo!(),
-        Type::Func(func_def) => Some(func_def.type_constraints),
+        Type::Func(func_def) => todo!(),
         Type::Alias(alias_def) => todo!(),
         Type::Boundaries(ty_constraint_flags) => Some(*ty_constraint_flags),
         // Wait should this?
@@ -268,30 +268,6 @@ pub fn get_type_constraints(
     }
 }
 
-// Nat
-// Real
-// Prime
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FuncArgConstraint {
-    ArgCount(u32),
-    // Ordering(OrderingType),
-    DynType,
-    MatchingArgumentTypes,
-    /// Must be the same type as the type the condition is made for
-    Numeric,
-    Integer,
-    Float,
-    CharacterMappable,
-    Bool,
-    Str,
-    Comparable,
-    // Ok?
-    SameTypeAsSelf,
-    // Collection,
-    // Suspicious
-    Variadic,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderingType {
     Greater,
@@ -299,64 +275,6 @@ pub enum OrderingType {
     LessThan,
     LessOrEq,
     Eq,
-}
-
-// impl ArgConstraint {
-//     // TODO: Composable constraints for aliases
-//     /// Takes in a function kind that is built in and returns it's constraints
-//     pub fn from_builtin(kind: BuiltinFuncKind) -> Vec<ArgConstraint> {
-//         match kind {
-//             BuiltinFuncKind::IsEmpty => vec![ArgConstraint::ArgCount(0), ArgConstraint::Str],
-//             BuiltinFuncKind::StartsW => {
-//                 // Maybe if we got something like 0x1FF it could StartsW(0x1FF)?
-//                 vec![ArgConstraint::ArgCount(1), ArgConstraint::DynType]
-//             }
-//             BuiltinFuncKind::EndsW => {
-//                 vec![ArgConstraint::ArgCount(1), ArgConstraint::DynType]
-//             }
-//             BuiltinFuncKind::Contains => {
-//                 vec![ArgConstraint::ArgCount(1), ArgConstraint::DynType]
-//             }
-//             BuiltinFuncKind::Range => {
-//                 vec![
-//                     ArgConstraint::ArgCount(2),
-//                     ArgConstraint::Numeric,
-//                     ArgConstraint::MatchingArgumentTypes,
-//                 ]
-//             }
-//             BuiltinFuncKind::Equals => {
-//                 vec![ArgConstraint::Variadic]
-//             }
-//             BuiltinFuncKind::IsWhitespace => {
-//                 vec![ArgConstraint::ArgCount(0), ArgConstraint::CharacterMappable]
-//             }
-//         }
-//     }
-// }
-
-impl Display for FuncArgConstraint {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            FuncArgConstraint::DynType => write!(f, "DynamicType"),
-            FuncArgConstraint::MatchingArgumentTypes => write!(f, "MatchingArgumentType"),
-            FuncArgConstraint::Numeric => write!(f, "Numeric"),
-            FuncArgConstraint::Integer => write!(f, "Integer"),
-            FuncArgConstraint::Float => write!(f, "Float"),
-            FuncArgConstraint::Str => write!(f, "str"),
-            FuncArgConstraint::ArgCount(count) => {
-                if *count == 0 || *count > 1 {
-                    write!(f, "{count} arguments")
-                } else {
-                    write!(f, "{count} argument")
-                }
-            }
-            FuncArgConstraint::CharacterMappable => write!(f, "CharacterMappable"),
-            FuncArgConstraint::Variadic => write!(f, "variadic"),
-            FuncArgConstraint::Bool => write!(f, "bool"),
-            FuncArgConstraint::Comparable => write!(f, "Comparable"),
-            FuncArgConstraint::SameTypeAsSelf => write!(f, "Same type as self"),
-        }
-    }
 }
 
 // Can't really use AstId since it's not an ExprId and it would pretty much be a guess as to what

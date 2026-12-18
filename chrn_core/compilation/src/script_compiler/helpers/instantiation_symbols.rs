@@ -6,18 +6,18 @@ use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, TypeId, id_tags::Tag
 use dashu_float::DBig;
 use dashu_int::IBig;
 use lang::types::{
-    boundaries::TypeBoundaryFlags,
-    builtins::BuiltinType,
-    externs::ExternPlatformType,
+    boundaries::TypeBoundaryFlags, builtins::BuiltinType, externs::ExternPlatformType,
 };
 
 use crate::{
-    constraints::FuncArgConstraint,
     id_tag_decls::FuncTag,
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
-        hir::hir_symbols::{BuiltinFuncKind, FuncDef, Symbol, SymbolKind, SymbolOrigin},
+        hir::hir_symbols::{
+            BuiltinFuncKind, FuncDef, Symbol, SymbolKind, SymbolOrigin,
+            hir_funcs::{FuncArg, FuncArgConstraint, FuncArgLayout, HigherFuncArgConstraint},
+        },
         values::Value,
     },
 };
@@ -157,8 +157,7 @@ pub struct InstantiationFunc {
     pub kind: BuiltinFuncKind,
     pub type_constraints: TypeBoundaryFlags,
     pub affects_type_constraint: bool,
-    pub arg_constraints: &'static [FuncArgConstraint],
-    /// The type returned by this function.
+    pub arg_constraints: &'static [InstantiationFuncArgLayout],
     pub ret_type: &'static InstantiationType,
 }
 
@@ -167,7 +166,7 @@ impl InstantiationFunc {
         kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
         affects_type_constraint: bool,
-        arg_constraints: &'static [FuncArgConstraint],
+        arg_constraints: &'static [InstantiationFuncArgLayout],
         ret_type: &'static InstantiationType,
     ) -> Self {
         Self {
@@ -185,15 +184,60 @@ impl InstantiationFunc {
         name_id: InternedIdUTF8,
         ret_type_id: TypeId,
     ) -> FuncDef {
+        let arg_layout = self
+            .arg_constraints
+            .iter()
+            .map(InstantiationFuncArgLayout::to_arg_layout)
+            .collect();
         FuncDef::new(
             sym_id,
             name_id,
             self.kind,
             self.type_constraints,
-            self.arg_constraints.to_vec(),
+            arg_layout,
             self.affects_type_constraint,
             ret_type_id,
         )
+    }
+}
+
+/// Compile-time schema for `FuncArgLayout`
+#[derive(Debug)]
+pub struct InstantiationFuncArgLayout {
+    pub args: &'static [InstantiationFuncArg],
+    pub higher_arg_constraints: &'static [HigherFuncArgConstraint],
+}
+
+impl InstantiationFuncArgLayout {
+    pub const fn new(
+        args: &'static [InstantiationFuncArg],
+        higher_arg_constraints: &'static [HigherFuncArgConstraint],
+    ) -> Self {
+        Self {
+            args,
+            higher_arg_constraints,
+        }
+    }
+
+    fn to_arg_layout(&self) -> FuncArgLayout {
+        let args = self
+            .args
+            .iter()
+            .map(|arg| FuncArg::new(arg.constraints.to_vec()))
+            .collect();
+        FuncArgLayout::new(args, self.higher_arg_constraints.to_vec())
+    }
+}
+
+/// Compile-time schema for `FuncArg`
+#[derive(Debug)]
+pub struct InstantiationFuncArg {
+    pub constraints: &'static [FuncArgConstraint],
+}
+
+impl InstantiationFuncArg {
+    pub const fn new(constraints: &'static [FuncArgConstraint]) -> Self {
+        Self { constraints }
     }
 }
 

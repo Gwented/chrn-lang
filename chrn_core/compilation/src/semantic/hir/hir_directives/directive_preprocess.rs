@@ -213,6 +213,7 @@ pub struct DirectivePreprocessSchema {
     /// What compilation level this schema applies its effects to
     pub effect: DirectivePreprocessEffect,
     /// Stage when the compiler has enough information for this option to be processed
+    /// The application of the directive MUST be done AFTER the stage it's ready.
     pub ready_stage: CompilerStage,
 }
 

@@ -956,11 +956,7 @@ impl ScriptCompiler {
             ScopeType::Core,
             None,
             false,
-            Table::with_capacities(
-                0,
-                // The types namespace adds one binding so + 1
-                core_helpers::TYPES_NAMESPACE.len() + core_helpers::FUNCS_NAMESPACE.len() + 1,
-            ),
+            Table::with_capacities(0, core_helpers::CORE_NAMESPACE.len()),
         );
 
         let scope_info = ScopeInfo::new(core_scope, None, core_mod_id);
@@ -985,6 +981,7 @@ impl ScriptCompiler {
 
         let repo = self.load_core_types(core_mod.self_id, core_scope_id);
         self.load_core_funcs(core_mod.self_id, core_scope_id);
+        self.load_core_math(core_mod.self_id, core_scope_id);
 
         let table = &mut self.scopes[core_scope_id].scope.table;
         core_mod.exports.reserve_exact(table.interned_to_sym.len());
@@ -1312,7 +1309,42 @@ impl ScriptCompiler {
         sym_id
     }
 
-    /// Helper to load all of core's functions and predicates
+    /// Loads `core::math::*`
+    fn load_core_math(&mut self, core_mod_id: ModuleId, core_scope_id: ScopeId) {
+        let math_ns_base = InstantiationSymbolBase::new(
+            intern::INTERNED_MATH.into_tagged::<UTF8Tag>(),
+            InstantiationSymbolOrigin::Core,
+            ScopeType::Core,
+            // There's nothing we can do. There's nothing we can do. There
+            Some(InstantiationNamespace::new(&core_helpers::MATH_NAMESPACE)),
+            false,
+            InstantiationSymbolKind::Namespace,
+        );
+        let math_scope_id = self.register_instantiation_namespace(
+            core_scope_id,
+            SymbolOrigin::Module(core_mod_id),
+            &math_ns_base,
+        );
+
+        for base in &core_helpers::MATH_NAMESPACE {
+            let InstantiationSymbolKind::Type(ty) = &base.kind else {
+                unreachable!()
+            };
+            let (sym_id, _) = self.register_instantiation_type(
+                math_scope_id,
+                SymbolOrigin::Module(core_mod_id),
+                base,
+                ty,
+            );
+            self.intrinsic_registry
+                .glob_implicit_idents
+                .insert(base.name_id, sym_id);
+        }
+    }
+
+    // Maybe call it core::predicates? Something other than funcs since, it's not just x, it's
+    // y.
+    /// Loads `core::funcs::*`
     fn load_core_funcs(&mut self, core_mod_id: ModuleId, core_scope_id: ScopeId) {
         //TODO:
         let funcs_ns_base = InstantiationSymbolBase::new(
