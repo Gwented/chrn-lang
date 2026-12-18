@@ -581,6 +581,10 @@ pub enum BuiltinFuncKind {
     StartsW,
     EndsW,
     Equals,
+    Add,
+    Sub,
+    Mult,
+    Div,
 }
 
 pub enum FuncForm {
@@ -595,7 +599,11 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Range
             | BuiltinFuncKind::StartsW
             | BuiltinFuncKind::EndsW
-            | BuiltinFuncKind::Contains => FuncForm::Call,
+            | BuiltinFuncKind::Contains
+            | BuiltinFuncKind::Add
+            | BuiltinFuncKind::Sub
+            | BuiltinFuncKind::Mult
+            | BuiltinFuncKind::Div => FuncForm::Call,
             BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => FuncForm::Predicate,
         }
     }
@@ -620,6 +628,10 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::EndsW => ChrnClassified::FuncEndsW,
             BuiltinFuncKind::Equals => ChrnClassified::FuncEquals,
             BuiltinFuncKind::IsEmpty => ChrnClassified::IsEmpty,
+            BuiltinFuncKind::Add => ChrnClassified::Plus,
+            BuiltinFuncKind::Sub => ChrnClassified::Hyphen,
+            BuiltinFuncKind::Mult => ChrnClassified::Ampersand,
+            BuiltinFuncKind::Div => ChrnClassified::Slash,
         }
     }
 }

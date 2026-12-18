@@ -3468,7 +3468,7 @@ impl<'res> TypeResolver<'res> {
         };
 
         let Some(idx_usize) = idx_usize_opt else {
-            return Err(IndexError::InvalidPosition(sp_idx_val_id).into());
+            return Err(IndexError::InvalidIndex(sp_idx_val_id).into());
         };
 
         let Some(base_val_id) = base_val_info.const_val_id else {

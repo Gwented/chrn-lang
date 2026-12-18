@@ -721,7 +721,7 @@ front->
 import "chrn.chrn" as cherning
 import "definitions.chrn"
 
-let stuff = cherning::MAGIC_NUMBER * 2
+stuff := cherning::MAGIC_NUMBER * 2
 
 front->
 name: str

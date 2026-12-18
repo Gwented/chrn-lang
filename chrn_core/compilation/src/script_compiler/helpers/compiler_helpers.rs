@@ -10,7 +10,8 @@ use crate::{
     script_compiler::compiler_consts, semantic::hir::hir_directives::DirectiveUnparameterized,
 };
 
-pub static DIRECTIVES_DATASET: [(InternedIdUTF8, DirectiveUnparameterized);
+/// Unparameterized directives dataset
+pub static UNPARAMETERIZED_DIRECTIVES_DATASET: [(InternedIdUTF8, DirectiveUnparameterized);
     compiler_consts::DIRECTIVE_IGNORE_IDENT_IDX + 1] = [
     (
         intern::INTERNED_WARN.into_tagged::<UTF8Tag>(),

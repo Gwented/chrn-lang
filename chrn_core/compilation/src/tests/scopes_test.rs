@@ -67,7 +67,7 @@ fn builtin_type_entry(
     (
         base.name_id.inner().id,
         builtin_ty.clone(),
-        ty.ns.as_ref().map(|ns| ns.ns).unwrap_or(&[]),
+        base.ns.as_ref().map(|ns| ns.ns).unwrap_or(&[]),
     )
 }
 

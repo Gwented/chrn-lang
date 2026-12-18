@@ -15,7 +15,7 @@ use crate::{
         helpers::instantiation_symbols::{
             InstantiationNamespace, InstantiationSymbolBase, InstantiationSymbolKind,
             InstantiationSymbolOrigin, InstantiationType, InstantiationTypeKind,
-            InstantiationValueKind, InstantiationVariable,
+            InstantiationValueKind, InstantiationVar,
         },
     },
     semantic::hir::hir_symbols::BuiltinFuncKind,
@@ -36,19 +36,25 @@ const fn new_core_namespace(
         name_id.into_tagged::<UTF8Tag>(),
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
+        Some(InstantiationNamespace::new(syms)),
         CORE_IS_PRIV,
-        InstantiationSymbolKind::Namespace(InstantiationNamespace::new(syms)),
+        InstantiationSymbolKind::Namespace,
     )
 }
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
-const fn new_core_type(name_id: InternedId, ty: InstantiationType) -> InstantiationSymbolBase {
+const fn new_core_type(
+    name_id: InternedId,
+    kind: InstantiationTypeKind,
+    ns: Option<InstantiationNamespace>,
+) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
         name_id.into_tagged::<UTF8Tag>(),
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
+        ns,
         CORE_IS_PRIV,
-        InstantiationSymbolKind::Type(ty),
+        InstantiationSymbolKind::Type(InstantiationType::new(kind)),
     )
 }
 
@@ -73,159 +79,118 @@ pub const BOUNDARIES_RANGE: Range<usize> = CORE_UNKNOWN as usize..CORE_UNKNOWN a
 pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
     new_core_type(
         intern::INTERNED_I8,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I8),
-            Some(InstantiationNamespace::new(&NAMESPACE_I8)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::I8),
+        Some(InstantiationNamespace::new(&NAMESPACE_I8)),
     ),
     new_core_type(
         intern::INTERNED_U8,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::U8),
-            Some(InstantiationNamespace::new(&NAMESPACE_U8)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::U8),
+        Some(InstantiationNamespace::new(&NAMESPACE_U8)),
     ),
     new_core_type(
         intern::INTERNED_I16,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I16),
-            Some(InstantiationNamespace::new(&NAMESPACE_I16)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::I16),
+        Some(InstantiationNamespace::new(&NAMESPACE_I16)),
     ),
     new_core_type(
         intern::INTERNED_U16,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::U16),
-            Some(InstantiationNamespace::new(&NAMESPACE_U16)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::U16),
+        Some(InstantiationNamespace::new(&NAMESPACE_U16)),
     ),
     new_core_type(
         intern::INTERNED_F16,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::F16),
-            Some(InstantiationNamespace::new(&NAMESPACE_F16)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::F16),
+        Some(InstantiationNamespace::new(&NAMESPACE_F16)),
     ),
     new_core_type(
         intern::INTERNED_I32,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I32),
-            Some(InstantiationNamespace::new(&NAMESPACE_I32)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::I32),
+        Some(InstantiationNamespace::new(&NAMESPACE_I32)),
     ),
     new_core_type(
         intern::INTERNED_U32,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::U32),
-            Some(InstantiationNamespace::new(&NAMESPACE_U32)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::U32),
+        Some(InstantiationNamespace::new(&NAMESPACE_U32)),
     ),
     new_core_type(
         intern::INTERNED_F32,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::F32),
-            Some(InstantiationNamespace::new(&NAMESPACE_F32)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::F32),
+        Some(InstantiationNamespace::new(&NAMESPACE_F32)),
     ),
     new_core_type(
         intern::INTERNED_I64,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I64),
-            Some(InstantiationNamespace::new(&NAMESPACE_I64)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::I64),
+        Some(InstantiationNamespace::new(&NAMESPACE_I64)),
     ),
     // -- Eveneutally faojjkaj --
     new_core_type(
         intern::INTERNED_U64,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::U64),
-            Some(InstantiationNamespace::new(&NAMESPACE_U64)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::U64),
+        Some(InstantiationNamespace::new(&NAMESPACE_U64)),
     ),
     // -- Eveneutally faojjkaj --
     new_core_type(
         intern::INTERNED_F64,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::F64),
-            Some(InstantiationNamespace::new(&NAMESPACE_F64)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::F64),
+        Some(InstantiationNamespace::new(&NAMESPACE_F64)),
     ),
     // -- Eveneutally faojjkaj --
     new_core_type(
         intern::INTERNED_I128,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I128),
-            Some(InstantiationNamespace::new(&NAMESPACE_I128)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::I128),
+        Some(InstantiationNamespace::new(&NAMESPACE_I128)),
     ),
     new_core_type(
         intern::INTERNED_U128,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::U128),
-            Some(InstantiationNamespace::new(&NAMESPACE_U128)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::U128),
+        Some(InstantiationNamespace::new(&NAMESPACE_U128)),
     ),
     new_core_type(
         intern::INTERNED_F128,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::F128),
-            Some(InstantiationNamespace::new(&NAMESPACE_F128)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::F128),
+        Some(InstantiationNamespace::new(&NAMESPACE_F128)),
     ),
     new_core_type(
         intern::INTERNED_IPTR,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::IPtr),
-            Some(InstantiationNamespace::new(&NAMESPACE_IPTR)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::IPtr),
+        Some(InstantiationNamespace::new(&NAMESPACE_IPTR)),
     ),
     new_core_type(
         intern::INTERNED_UPTR,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::UPtr),
-            Some(InstantiationNamespace::new(&NAMESPACE_UPTR)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::UPtr),
+        Some(InstantiationNamespace::new(&NAMESPACE_UPTR)),
     ),
     // -- Eveneutally faojjkaj --
     // Unrelated but this should have .len() later
     new_core_type(
         intern::INTERNED_STR,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Str),
-            Some(InstantiationNamespace::new(&NAMESPACE_STR)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::Str),
+        Some(InstantiationNamespace::new(&NAMESPACE_STR)),
     ),
     new_core_type(
         intern::INTERNED_CHAR,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Char),
-            Some(InstantiationNamespace::new(&NAMESPACE_CHAR)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::Char),
+        Some(InstantiationNamespace::new(&NAMESPACE_CHAR)),
     ),
     new_core_type(
         intern::INTERNED_NIL,
-        InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Nil), None),
+        InstantiationTypeKind::BuiltinType(BuiltinType::Nil),
+        None,
     ),
     new_core_type(
         intern::INTERNED_BOOL,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Bool),
-            Some(InstantiationNamespace::new(&NAMESPACE_BOOL)),
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::Bool),
+        Some(InstantiationNamespace::new(&NAMESPACE_BOOL)),
     ),
     new_core_type(
         intern::INTERNED_BIGINT,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::BigInt),
-            None,
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::BigInt),
+        None,
     ),
     new_core_type(
         intern::INTERNED_BIGFLOAT,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::BigFloat),
-            None,
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::BigFloat),
+        None,
     ),
     //TODO: How are we adding these
     // Will be enums for now
@@ -235,87 +200,63 @@ pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
     // (intern::INTERNED_TUPLE, BuiltinType::Tuple, &[]),
     new_core_type(
         intern::INTERNED_RUNTIME,
-        InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Runtime),
-            None,
-        ),
+        InstantiationTypeKind::BuiltinType(BuiltinType::Runtime),
+        None,
     ),
     new_core_type(
         intern::INTERNED_RANGED,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::RANGED),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::RANGED),
+        None,
     ),
     new_core_type(
         intern::INTERNED_CHARACTER_MAPPABLE,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::CHARACTER_MAPPABLE),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::CHARACTER_MAPPABLE),
+        None,
     ),
     new_core_type(
         intern::INTERNED_COLLECTION,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::COLLECTION),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::COLLECTION),
+        None,
     ),
     new_core_type(
         intern::INTERNED_HAS_LEN,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::HAS_LEN),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::HAS_LEN),
+        None,
     ),
     new_core_type(
         intern::INTERNED_INTEGER,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::INTEGER),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::INTEGER),
+        None,
     ),
     new_core_type(
         intern::INTERNED_NUMERIC,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::NUMERIC),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::NUMERIC),
+        None,
     ),
     new_core_type(
         intern::INTERNED_SIGNED_INTEGER,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::SIGNED_INTEGER),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::SIGNED_INTEGER),
+        None,
     ),
     new_core_type(
         intern::INTERNED_UNSIGNED_INTEGER,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::UNSIGNED_INTEGER),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::UNSIGNED_INTEGER),
+        None,
     ),
     new_core_type(
         intern::INTERNED_FLOAT,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::FLOAT),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::FLOAT),
+        None,
     ),
     new_core_type(
         intern::INTERNED_ORDERED,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::ORDERED),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::ORDERED),
+        None,
     ),
     new_core_type(
         intern::INTERNED_COMPARABLE,
-        InstantiationType::new(
-            InstantiationTypeKind::Boundary(TypeBoundaryFlags::COMPARABLE),
-            None,
-        ),
+        InstantiationTypeKind::Boundary(TypeBoundaryFlags::COMPARABLE),
+        None,
     ),
 ];
 
@@ -327,11 +268,11 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 0] = [];
 //BUGS ARE SOLVED
 
 static NAMESPACE_I8: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i8::MAX as i64),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i8::MIN as i64),
     )),
@@ -340,7 +281,7 @@ static NAMESPACE_I8: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_U8: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(u8::MAX as i64),
     )),
@@ -350,11 +291,11 @@ static NAMESPACE_U8: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_I16: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i16::MAX as i64),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i16::MIN as i64),
     )),
@@ -363,7 +304,7 @@ static NAMESPACE_I16: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_U16: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(u16::MAX as i64),
     )),
@@ -374,11 +315,11 @@ static NAMESPACE_U16: [InstantiationSymbolBase; 4] = [
 
 //NOTE: Rust has no stable `f16`, so the IEEE-754 binary16 bounds are spelled out. The math constants below are the `f64` values rounded to binary16.
 static NAMESPACE_F16: [InstantiationSymbolBase; 42] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::F64),
         InstantiationValueKind::F64(65504.0),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::F64),
         InstantiationValueKind::F64(-65504.0),
     )),
@@ -389,189 +330,189 @@ static NAMESPACE_F16: [InstantiationSymbolBase; 42] = [
     new_mantissa_digits(11),
     new_const(
         intern::INTERNED_EPSILON,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.0009765625),
         ),
     ),
     new_const(
         intern::INTERNED_INF,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::INFINITY),
         ),
     ),
     new_const(
         intern::INTERNED_NEG_INF,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::NEG_INFINITY),
         ),
     ),
     new_const(
         intern::INTERNED_NAN,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::NAN),
         ),
     ),
     new_const(
         intern::INTERNED_MIN_POSITIVE,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.00006103515625),
         ),
     ),
     new_const(
         intern::INTERNED_PI_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(3.140625),
         ),
     ),
     new_const(
         intern::INTERNED_E_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(2.71875),
         ),
     ),
     new_const(
         intern::INTERNED_TAU,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(6.28125),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_1_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.318359375),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_1_SQRT_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.70703125),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_2_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.63671875),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_2_SQRT_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.1279296875),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.5703125),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_3,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.046875),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_4,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.78515625),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_6,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.5234375),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_8,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.392578125),
         ),
     ),
     new_const(
         intern::INTERNED_LN_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.693359375),
         ),
     ),
     new_const(
         intern::INTERNED_LN_10,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(2.302734375),
         ),
     ),
     new_const(
         intern::INTERNED_LOG2_10,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(3.322265625),
         ),
     ),
     new_const(
         intern::INTERNED_LOG2_E,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.4423828125),
         ),
     ),
     new_const(
         intern::INTERNED_LOG10_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.301025390625),
         ),
     ),
     new_const(
         intern::INTERNED_LOG10_E,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.434326171875),
         ),
     ),
     new_const(
         intern::INTERNED_SQRT_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.4140625),
         ),
     ),
     new_const(
         intern::INTERNED_SQRT_3,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.732421875),
         ),
     ),
     new_const(
         intern::INTERNED_GOLDEN_RATIO,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.6181640625),
         ),
     ),
     new_const(
         intern::INTERNED_EULER_GAMMA,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(0.5771484375),
         ),
@@ -587,11 +528,11 @@ static NAMESPACE_F16: [InstantiationSymbolBase; 42] = [
 ];
 
 static NAMESPACE_I32: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i32::MAX as i64),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i32::MIN as i64),
     )),
@@ -600,7 +541,7 @@ static NAMESPACE_I32: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_U32: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(u32::MAX as i64),
     )),
@@ -610,11 +551,11 @@ static NAMESPACE_U32: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_F32: [InstantiationSymbolBase; 42] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::F64),
         InstantiationValueKind::F64(f32::MAX as f64),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::F64),
         InstantiationValueKind::F64(f32::MIN as f64),
     )),
@@ -625,189 +566,189 @@ static NAMESPACE_F32: [InstantiationSymbolBase; 42] = [
     new_mantissa_digits(f32::MANTISSA_DIGITS as u64),
     new_const(
         intern::INTERNED_EPSILON,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f32::EPSILON as f64),
         ),
     ),
     new_const(
         intern::INTERNED_INF,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f32::INFINITY as f64),
         ),
     ),
     new_const(
         intern::INTERNED_NEG_INF,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f32::NEG_INFINITY as f64),
         ),
     ),
     new_const(
         intern::INTERNED_NAN,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f32::NAN as f64),
         ),
     ),
     new_const(
         intern::INTERNED_MIN_POSITIVE,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f32::MIN_POSITIVE as f64),
         ),
     ),
     new_const(
         intern::INTERNED_PI_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::PI as f64),
         ),
     ),
     new_const(
         intern::INTERNED_E_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::E as f64),
         ),
     ),
     new_const(
         intern::INTERNED_TAU,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::TAU as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_1_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_1_PI as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_1_SQRT_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_1_SQRT_2 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_2_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_2_PI as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_2_SQRT_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_2_SQRT_PI as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_PI_2 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_3,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_PI_3 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_4,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_PI_4 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_6,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_PI_6 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_8,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::FRAC_PI_8 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_LN_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::LN_2 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_LN_10,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::LN_10 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_LOG2_10,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::LOG2_10 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_LOG2_E,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::LOG2_E as f64),
         ),
     ),
     new_const(
         intern::INTERNED_LOG10_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::LOG10_2 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_LOG10_E,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::LOG10_E as f64),
         ),
     ),
     new_const(
         intern::INTERNED_SQRT_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::SQRT_2 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_SQRT_3,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.732050807568877293527446341505872366_f32 as f64),
         ),
     ),
     new_const(
         intern::INTERNED_GOLDEN_RATIO,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::GOLDEN_RATIO as f64),
         ),
     ),
     new_const(
         intern::INTERNED_EULER_GAMMA,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f32::consts::EULER_GAMMA as f64),
         ),
@@ -823,11 +764,11 @@ static NAMESPACE_F32: [InstantiationSymbolBase; 42] = [
 ];
 
 static NAMESPACE_I64: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i64::MAX),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::I64),
         InstantiationValueKind::I64(i64::MIN),
     )),
@@ -836,7 +777,7 @@ static NAMESPACE_I64: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_U64: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::U64),
         InstantiationValueKind::U64(u64::MAX),
     )),
@@ -846,11 +787,11 @@ static NAMESPACE_U64: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_F64: [InstantiationSymbolBase; 42] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::F64),
         InstantiationValueKind::F64(f64::MAX),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::F64),
         InstantiationValueKind::F64(f64::MIN),
     )),
@@ -861,189 +802,189 @@ static NAMESPACE_F64: [InstantiationSymbolBase; 42] = [
     new_mantissa_digits(f64::MANTISSA_DIGITS as u64),
     new_const(
         intern::INTERNED_EPSILON,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::EPSILON),
         ),
     ),
     new_const(
         intern::INTERNED_INF,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::INFINITY),
         ),
     ),
     new_const(
         intern::INTERNED_NEG_INF,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::NEG_INFINITY),
         ),
     ),
     new_const(
         intern::INTERNED_NAN,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::NAN),
         ),
     ),
     new_const(
         intern::INTERNED_MIN_POSITIVE,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(f64::MIN_POSITIVE),
         ),
     ),
     new_const(
         intern::INTERNED_PI_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::PI),
         ),
     ),
     new_const(
         intern::INTERNED_E_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::E),
         ),
     ),
     new_const(
         intern::INTERNED_TAU,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::TAU),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_1_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_1_PI),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_1_SQRT_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_1_SQRT_2),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_2_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_2_PI),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_2_SQRT_PI,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_2_SQRT_PI),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_PI_2),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_3,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_PI_3),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_4,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_PI_4),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_6,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_PI_6),
         ),
     ),
     new_const(
         intern::INTERNED_FRAC_PI_8,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::FRAC_PI_8),
         ),
     ),
     new_const(
         intern::INTERNED_LN_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::LN_2),
         ),
     ),
     new_const(
         intern::INTERNED_LN_10,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::LN_10),
         ),
     ),
     new_const(
         intern::INTERNED_LOG2_10,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::LOG2_10),
         ),
     ),
     new_const(
         intern::INTERNED_LOG2_E,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::LOG2_E),
         ),
     ),
     new_const(
         intern::INTERNED_LOG10_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::LOG10_2),
         ),
     ),
     new_const(
         intern::INTERNED_LOG10_E,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::LOG10_E),
         ),
     ),
     new_const(
         intern::INTERNED_SQRT_2,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::SQRT_2),
         ),
     ),
     new_const(
         intern::INTERNED_SQRT_3,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(1.732050807568877293527446341505872366_f64),
         ),
     ),
     new_const(
         intern::INTERNED_GOLDEN_RATIO,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::GOLDEN_RATIO),
         ),
     ),
     new_const(
         intern::INTERNED_EULER_GAMMA,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::F64),
             InstantiationValueKind::F64(std::f64::consts::EULER_GAMMA),
         ),
@@ -1063,14 +1004,14 @@ static NAMESPACE_F64: [InstantiationSymbolBase; 42] = [
 //The 128-bit float stays empty until float values cover 128-bit IEEE floats.
 
 static NAMESPACE_I128: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::BigInt),
         InstantiationValueKind::BigInt(IBig::from_parts_const(
             dashu_int::Sign::Positive,
             i128::MAX as u128,
         )),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::BigInt),
         InstantiationValueKind::BigInt(IBig::from_parts_const(
             dashu_int::Sign::Negative,
@@ -1082,7 +1023,7 @@ static NAMESPACE_I128: [InstantiationSymbolBase; 4] = [
 ];
 
 static NAMESPACE_U128: [InstantiationSymbolBase; 4] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::BigInt),
         InstantiationValueKind::BigInt(IBig::from_parts_const(
             dashu_int::Sign::Positive,
@@ -1121,11 +1062,11 @@ static NAMESPACE_UPTR: [InstantiationSymbolBase; 3] =
 static NAMESPACE_BOOL: [InstantiationSymbolBase; 2] = [new_bits(1), new_bytes(1)];
 
 static NAMESPACE_CHAR: [InstantiationSymbolBase; 22] = [
-    new_max(InstantiationVariable::new(
+    new_max(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::Char),
         InstantiationValueKind::Char(char::MAX),
     )),
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::Char),
         InstantiationValueKind::Char(char::MIN),
     )),
@@ -1195,19 +1136,18 @@ pub fn count_instantiation_bases(bases: &[InstantiationSymbolBase]) -> Instantia
 
     for base in bases {
         counts.symbols += 1;
-        match &base.kind {
-            InstantiationSymbolKind::Namespace(inner) => {
-                counts.scopes += 1;
-                counts.merge(count_instantiation_bases(inner.ns));
+        let ns = match &base.kind {
+            InstantiationSymbolKind::Namespace => Some(base.ns.as_ref().expect("namespace symbol")),
+            InstantiationSymbolKind::Type(_) => base.ns.as_ref().filter(|ns| !ns.ns.is_empty()),
+            InstantiationSymbolKind::Variable(_) => {
+                counts.variables += 1;
+                None
             }
-            InstantiationSymbolKind::Variable(_) => counts.variables += 1,
-            InstantiationSymbolKind::Type(ty) => {
-                if let Some(ns) = ty.ns.as_ref().filter(|ns| !ns.ns.is_empty()) {
-                    counts.scopes += 1;
-                    counts.merge(count_instantiation_bases(ns.ns));
-                }
-            }
-            InstantiationSymbolKind::ExternType(_) => (),
+            InstantiationSymbolKind::ExternType(_) => None,
+        };
+        if let Some(ns) = ns {
+            counts.scopes += 1;
+            counts.merge(count_instantiation_bases(ns.ns));
         }
     }
 
@@ -1224,10 +1164,10 @@ pub fn core_instantiation_reservations() -> InstantiationReservations {
     };
 
     for base in &TYPES_NAMESPACE {
-        let InstantiationSymbolKind::Type(ty) = &base.kind else {
+        let InstantiationSymbolKind::Type(_) = &base.kind else {
             unreachable!();
         };
-        let ns = ty.ns.as_ref().map(|ns| ns.ns).unwrap_or(&[]);
+        let ns = base.ns.as_ref().map(|ns| ns.ns).unwrap_or(&[]);
         if ns.is_empty() {
             continue;
         }
@@ -1243,7 +1183,7 @@ pub fn core_instantiation_reservations() -> InstantiationReservations {
 /// while loading.
 pub struct CoreFunc {
     /// Interned index of the function's name
-    pub name: InternedId,
+    pub name_id: InternedId,
     pub kind: BuiltinFuncKind,
     pub type_constraints: TypeBoundaryFlags,
     pub arg_constraints: &'static [FuncArgConstraint],
@@ -1254,7 +1194,7 @@ pub struct CoreFunc {
 
 impl CoreFunc {
     const fn new(
-        name: InternedId,
+        name_id: InternedId,
         kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
         arg_constraints: &'static [FuncArgConstraint],
@@ -1262,7 +1202,7 @@ impl CoreFunc {
         ret_type: u32,
     ) -> CoreFunc {
         CoreFunc {
-            name,
+            name_id,
             kind,
             type_constraints,
             arg_constraints,
@@ -1354,24 +1294,25 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
     ),
 ];
 
-const fn new_const(id: InternedId, var: InstantiationVariable) -> InstantiationSymbolBase {
+const fn new_const(id: InternedId, var: InstantiationVar) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
         id.into_tagged::<UTF8Tag>(),
         // More like core_sym_origin
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
+        None,
         CORE_IS_PRIV,
         InstantiationSymbolKind::Variable(var),
     )
 }
-const fn new_max(var: InstantiationVariable) -> InstantiationSymbolBase {
+const fn new_max(var: InstantiationVar) -> InstantiationSymbolBase {
     new_const(intern::INTERNED_MAX_UPPER, var)
 }
-const fn new_min(var: InstantiationVariable) -> InstantiationSymbolBase {
+const fn new_min(var: InstantiationVar) -> InstantiationSymbolBase {
     new_const(intern::INTERNED_MIN_UPPER, var)
 }
 const fn new_min_unsigned() -> InstantiationSymbolBase {
-    new_min(InstantiationVariable::new(
+    new_min(InstantiationVar::new(
         InstantiationTypeKind::BuiltinType(BuiltinType::U64),
         InstantiationValueKind::U64(0),
     ))
@@ -1379,7 +1320,7 @@ const fn new_min_unsigned() -> InstantiationSymbolBase {
 const fn new_bits(bits: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_BITS_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::U64),
             InstantiationValueKind::U64(bits),
         ),
@@ -1388,7 +1329,7 @@ const fn new_bits(bits: u64) -> InstantiationSymbolBase {
 const fn new_bytes(bytes: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_BYTES_UPPER,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::U64),
             InstantiationValueKind::U64(bytes),
         ),
@@ -1403,7 +1344,7 @@ const fn new_bytes_sized() -> InstantiationSymbolBase {
 const fn new_radix(radix: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_RADIX,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::U64),
             InstantiationValueKind::U64(radix),
         ),
@@ -1412,7 +1353,7 @@ const fn new_radix(radix: u64) -> InstantiationSymbolBase {
 const fn new_digits(digits: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_DIGITS,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::U64),
             InstantiationValueKind::U64(digits),
         ),
@@ -1421,7 +1362,7 @@ const fn new_digits(digits: u64) -> InstantiationSymbolBase {
 const fn new_mantissa_digits(mantissa_digits: u64) -> InstantiationSymbolBase {
     new_const(
         intern::INTERNED_MANTISSA_DIGITS,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::U64),
             InstantiationValueKind::U64(mantissa_digits),
         ),
@@ -1431,7 +1372,7 @@ const fn new_mantissa_digits(mantissa_digits: u64) -> InstantiationSymbolBase {
 const fn new_char_const(name: InternedId, value: char) -> InstantiationSymbolBase {
     new_const(
         name,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::Char),
             InstantiationValueKind::Char(value),
         ),
@@ -1440,7 +1381,7 @@ const fn new_char_const(name: InternedId, value: char) -> InstantiationSymbolBas
 const fn new_str_const(name: InternedId, value: InternedId) -> InstantiationSymbolBase {
     new_const(
         name,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::Str),
             InstantiationValueKind::Str(value.into_tagged::<UTF8Tag>()),
         ),
@@ -1449,7 +1390,7 @@ const fn new_str_const(name: InternedId, value: InternedId) -> InstantiationSymb
 const fn new_i64_metadata(name: InternedId, value: i64) -> InstantiationSymbolBase {
     new_const(
         name,
-        InstantiationVariable::new(
+        InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::I64),
             InstantiationValueKind::I64(value),
         ),

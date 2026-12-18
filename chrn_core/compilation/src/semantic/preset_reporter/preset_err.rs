@@ -142,9 +142,15 @@ pub enum NumericLimitSpans {
 
 #[derive(Debug)]
 pub enum IndexError {
+    /// The base would be the `thing` in `thing[0]`.
+    /// An invalid one is something like `char` or `ArbitaryFloat` attempting to be indexed.
     InvalidBase(SpannedContainer<TypeId>),
+    /// The type used for the index operation is not an integer
     NonInteger(SpannedContainer<TypeId>),
-    InvalidPosition(SpannedContainer<ValueId>),
+    /// The type used to index is an integer but is not compatible due to either being above
+    /// `usize::MAX` or being less than 0.
+    InvalidIndex(SpannedContainer<ValueId>),
+    /// Index is positive and outside of the indexed structure's `len`
     OutOfBounds {
         sp_idx_val_id: SpannedContainer<ValueId>,
         base_span: SourceSpan,
@@ -160,6 +166,7 @@ impl From<IndexError> for PresetErr {
 
 #[derive(Debug)]
 pub enum MathError {
+    /// Incompatible binary operation, e.g., `2 + "hi"`
     BinaryOpMismatch {
         sp_lhs: SpannedContainer<ValueKind>,
         lhs_type_id: TypeId,
@@ -167,12 +174,13 @@ pub enum MathError {
         rhs_type_id: TypeId,
         op: BinaryOp,
     },
+    /// Incompatible unary operation, e.g., `-"hi"`
     UnaryOpMismatch {
         sp_operand: SpannedContainer<ValueKind>,
         operand_type_id: TypeId,
         op: UnaryOp,
     },
-    /// lhs span, rhs span
+    /// lhs / rhs where rhs = 0
     DivideByZero {
         lhs_span: SourceSpan,
         rhs_span: SourceSpan,

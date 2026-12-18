@@ -342,8 +342,8 @@ impl ChrnClassifiable for BinaryOp {
         match self {
             BinaryOp::Add => ChrnClassified::Plus,
             BinaryOp::Sub => ChrnClassified::Hyphen,
-            BinaryOp::Mult => ChrnClassified::OpMult,
-            BinaryOp::Div => ChrnClassified::OpDivide,
+            BinaryOp::Mult => ChrnClassified::Ampersand,
+            BinaryOp::Div => ChrnClassified::Slash,
             BinaryOp::Greater => ChrnClassified::OpGreater,
             BinaryOp::Less => ChrnClassified::OpLess,
             BinaryOp::GreaterOrEq => ChrnClassified::OpGreaterOrEq,

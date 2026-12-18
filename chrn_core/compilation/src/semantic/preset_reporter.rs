@@ -250,10 +250,15 @@ pub(crate) fn create_diag_builder_preset(
         }
         PresetErr::Index(index_err) => match index_err {
             IndexError::InvalidBase(found) => {
-                let ty = Type::canonical_repre(compiler, interner, found.inner);
-                let core_msg = format!("only types `List` and `str` can be indexed, found `{ty}`");
+                let ty_repre = Type::canonical_repre(compiler, interner, found.inner);
+                let core_msg = format!("type `{ty_repre}` cannot be indexed");
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
-                    .add_annotation(found.span, AnnotationKind::Primary, None)
+                    .add_annotation(
+                        found.span,
+                        AnnotationKind::Primary,
+                        format!("is type `{ty_repre}`").into(),
+                    )
+                    .add_help("only types `List` and `str` can be indexed")
             }
             IndexError::NonInteger(found) => {
                 let ty = Type::canonical_repre(compiler, interner, found.inner);
@@ -261,7 +266,7 @@ pub(crate) fn create_diag_builder_preset(
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(found.span, AnnotationKind::Primary, None)
             }
-            IndexError::InvalidPosition(sp_idx) => {
+            IndexError::InvalidIndex(sp_idx) => {
                 //TODO: Maybe a note like if it's a negative one
                 let val = compiler.vals[sp_idx.inner].to_string(compiler, interner);
                 let core_msg = format!(

@@ -1,3 +1,7 @@
+//! Instantiations in this context represent compile-time constructable types that are based off of
+//! the `Symbol` type.
+//!
+//! These mainly exist to allow for `script_compiler.rs` to procedurally instantiate types.
 use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId};
 use dashu_float::DBig;
 use dashu_int::IBig;
@@ -14,20 +18,24 @@ use crate::{
     },
 };
 
-/// Allows for dynamic module ID determiniation based off environments
+/// Compile-time schema for `SymbolOrigin`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstantiationSymbolOrigin {
     /// Has no ID associated
     Compiler,
-    /// Will be set to whatever `ModuleId` `core` lands on
+    // I used the word land unprompted. Welcome back Clause.
+    /// Should be set to what `ModuleId` `core` lands on
     Core,
 }
 
-/// Abstraction to allow for `Symbol` to be made procedurally in a composed manner
+// Holds only const applicable data so that procedural generation can be done
+/// Compile-time schema for `Symbol`
 #[derive(Debug)]
 pub struct InstantiationSymbolBase {
     pub name_id: InternedIdUTF8,
     pub sym_origin: InstantiationSymbolOrigin,
+    /// Namespace symbols require a scope. Types with empty or absent namespaces have no scope.
+    pub ns: Option<InstantiationNamespace>,
     pub scope_origin: ScopeType,
     pub is_priv: bool,
     pub kind: InstantiationSymbolKind,
@@ -38,24 +46,31 @@ impl InstantiationSymbolBase {
         name_id: InternedIdUTF8,
         sym_origin: InstantiationSymbolOrigin,
         scope_origin: ScopeType,
+        ns: Option<InstantiationNamespace>,
         is_priv: bool,
         kind: InstantiationSymbolKind,
     ) -> Self {
         Self {
             name_id,
             sym_origin,
+            ns,
             scope_origin,
             is_priv,
             kind,
         }
     }
 
-    /// Helper to convert to symbol using the already present metadata
+    /// Converts to `Symbol` using the already present metadata
+    ///
+    /// This still expects `SymbolOrigin` to be given even though `InstantiationSymbolOrigin`
+    /// is present due to the instantiation variants sometimes expecting external actions be taken
+    /// on the instantion version to GET `SymbolOrigin`.
     pub fn to_sym(
         &self,
         sym_id: SymbolId,
         ast_id: Option<AstId>,
         associated_scope: Option<AssociatedScopeKind>,
+        // Still expects `SymbolOrigin` to be given even though
         sym_origin: SymbolOrigin,
         kind: SymbolKind,
     ) -> Symbol {
@@ -72,16 +87,18 @@ impl InstantiationSymbolBase {
     }
 }
 
-/// Abstraction to allow for `SymbolKind` to be made procedurally in a composed manner
+/// Compile-time schema for `SymbolKind`
 #[derive(Debug)]
 pub enum InstantiationSymbolKind {
-    Namespace(InstantiationNamespace),
-    Variable(InstantiationVariable),
+    Namespace,
+    Variable(InstantiationVar),
     Type(InstantiationType),
     ExternType(ExternPlatformType),
 }
 
-/// Compile-time schema for namespaces
+// Exists with only one field just so that there is an explicit type. Is still just used as a
+// static array.
+/// Compile-time contents of a symbol's associated scope
 #[derive(Debug)]
 pub struct InstantiationNamespace {
     pub ns: &'static [InstantiationSymbolBase],
@@ -93,44 +110,48 @@ impl InstantiationNamespace {
     }
 }
 
-/// Compile-time schema for variables
+/// Compile-time schema for `VarDef`
 #[derive(Debug)]
-pub struct InstantiationVariable {
-    // It needs a symbol to exist so I'd presume this is ok since the symbol would have the
+pub struct InstantiationVar {
+    // It needs a symbol to exist so this is ok since the symbol would have the
     // identifier already
+    // Would need a symbol to exist to use `InstantiationVariable` so we can expect
     // pub name_id: InternedIdUTF8,
     pub ty: InstantiationTypeKind,
     pub val: InstantiationValueKind,
 }
 
-impl InstantiationVariable {
+impl InstantiationVar {
     pub const fn new(ty: InstantiationTypeKind, val: InstantiationValueKind) -> Self {
         Self { ty, val }
     }
 }
 
-/// Compile-time schema for types
+/// Compile-time schema for `Type`
 #[derive(Debug)]
 pub struct InstantiationType {
     pub kind: InstantiationTypeKind,
-    /// `None` and an empty namespace both register a type without an associated scope.
-    pub ns: Option<InstantiationNamespace>,
 }
 
 impl InstantiationType {
-    pub const fn new(kind: InstantiationTypeKind, ns: Option<InstantiationNamespace>) -> Self {
-        Self { kind, ns }
+    pub const fn new(kind: InstantiationTypeKind) -> Self {
+        Self { kind }
     }
 }
 
-/// Abstraction to allow for `Type` to be made procedurally in a composed manner
+/// Compile-time schema for `Type`
 #[derive(Debug, Clone)]
 pub enum InstantiationTypeKind {
     BuiltinType(BuiltinType),
+    // Func(InstantiationFunc),
     Boundary(TypeBoundaryFlags),
 }
 
-/// Compile-time schema for values
+/// Compile-time schema for `Type::Func`
+#[derive(Debug, Clone)]
+pub struct InstantiationFunc {}
+
+/// Compile-time schema for `Value`
 #[derive(Debug, Clone)]
 pub enum InstantiationValueKind {
     BigInt(IBig),
@@ -142,19 +163,19 @@ pub enum InstantiationValueKind {
     Char(char),
     // Function!
     // Func(SymbolId),
-    Tuple(Vec<InstantiationValueKind>),
-    Array(Vec<InstantiationValueKind>),
+    // Tuple(Vec<InstantiationValueKind>),
+    // Array(Vec<InstantiationValueKind>),
     Str(InternedIdUTF8),
 }
 
 impl InstantiationValueKind {
-    /// Converts itself to the `Value` type
+    /// Converts `Self` to a `Value` type
     pub fn to_val(&self) -> Value {
         match self {
             InstantiationValueKind::BigInt(val) => {
                 Value::ArbitraryInt(ArbitraryIntKind::BigInt(val.clone()))
             }
-            //NOTE: Not. Not. BitNot.
+            //NOTE: Not. Not. BitNot. <- What did this mean? Oh the copy. Oh. Oh no.
             InstantiationValueKind::BigFloat(val) => {
                 Value::ArbitraryFloat(ArbitraryFloatKind::BigFloat(val.clone()))
             }
@@ -166,7 +187,6 @@ impl InstantiationValueKind {
             InstantiationValueKind::Bool(b) => Value::Bool(*b),
             InstantiationValueKind::Char(c) => Value::Char(*c),
             InstantiationValueKind::Str(id) => Value::InternedStr(*id),
-            InstantiationValueKind::Tuple(_) | InstantiationValueKind::Array(_) => unreachable!(),
         }
     }
 }

@@ -50,7 +50,7 @@ use crate::{
         extern_helpers::{self},
         instantiation_symbols::{
             InstantiationSymbolBase, InstantiationSymbolKind, InstantiationTypeKind,
-            InstantiationVariable,
+            InstantiationVar,
         },
     },
     semantic::{
@@ -168,7 +168,9 @@ impl ScriptCompiler {
             vars: Arena::with_capacity(ns_counts.variables),
             cfgs: Arena::new(),
             scopes: Arena::with_capacity(scope_capacity),
-            directives: Arena::with_capacity(compiler_helpers::DIRECTIVES_DATASET.len()),
+            directives: Arena::with_capacity(
+                compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET.len(),
+            ),
             intrinsic_registry,
             comp_stage: CompilerStage::Namespace,
         };
@@ -1009,11 +1011,11 @@ impl ScriptCompiler {
 
     /// Loads all compiler known directives
     fn load_directives(&mut self) {
-        for (name_id, directive) in compiler_helpers::DIRECTIVES_DATASET {
+        for (name_id, directive) in compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET {
             self.register_directive_const(name_id, directive);
         }
         debug_assert_eq!(
-            compiler_helpers::DIRECTIVES_DATASET.len(),
+            compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET.len(),
             self.directives.len()
         );
     }
@@ -1068,16 +1070,15 @@ impl ScriptCompiler {
         self.directives.push(Directive::Unparameterized(directive));
     }
 
-    /// Creates scope with the constants needed for an `override` section to function then returns
+    /// Creates scope with the constants needed for an `override` context to function then returns
     /// it's `ScopeId`
     ///
     /// The idea behind this is that the `impl` for JAVA, and all other symbols are customized on
     /// the user-end. By default, these symbols are just namespaces that have content inside, like
-    /// "types" and their own specific java::int and so on.
+    /// "types" and it's own specific java::int and so on.
     ///
     /// If the override instrinsic `ScopeId` already exists then this will just return that scope id.
     fn load_complex_symbols(&mut self) -> ScopeId {
-        //NOTE: Just in case this is called without knowledge of if the override scope exists.
         if let Some(inner) = self.intrinsic_registry.complex_scope_id {
             return inner;
         }
@@ -1086,27 +1087,19 @@ impl ScriptCompiler {
         //
         // Saying it's not from core for now because !
         let core_mod_id = self.intrinsic_registry.core_mod_id;
-        let scope_id = self.scopes.make_id();
+        let complex_scope_id = self.scopes.make_id();
 
         // Override intrisic scope's table which holes stuff like "RUST" and "JAVA" namespaces
-        let scope = Scope::new(scope_id, ScopeType::Complex, true, None);
+        let scope = Scope::new(complex_scope_id, ScopeType::Complex, true, None);
         self.scopes.push(ScopeInfo::new(scope, None, core_mod_id));
 
         self.register_all_instantiation_bases(
-            scope_id,
+            complex_scope_id,
             &extern_helpers::ALL_EXTERN_NAMESPACES_DATASET,
         );
 
-        // -- FINAL --
-        // Pushing the intrinsic scope
-        // let override_scope_id = self.scopes.make_id();
-        // let scope = Scope::with_table(override_scope_id, scope_type, None, true, override_table);
-        // self.scopes.push(ScopeInfo::new(scope, None, core_mod_id));
-
-        // ????
-
-        self.intrinsic_registry.complex_scope_id = Some(scope_id);
-        scope_id
+        self.intrinsic_registry.complex_scope_id = Some(complex_scope_id);
+        complex_scope_id
     }
 
     // These look suspiciously close to general functions that should remain in a separate module...
@@ -1138,7 +1131,8 @@ impl ScriptCompiler {
             };
 
             match &base.kind {
-                InstantiationSymbolKind::Namespace(ns) => {
+                InstantiationSymbolKind::Namespace => {
+                    let ns = base.ns.as_ref().expect("namespace symbol");
                     let scope_id =
                         self.register_instantiation_namespace(current_scope_id, sym_origin, base);
 
@@ -1173,7 +1167,7 @@ impl ScriptCompiler {
         sym_origin: SymbolOrigin,
         base: &InstantiationSymbolBase,
     ) -> ScopeId {
-        debug_assert!(matches!(base.kind, InstantiationSymbolKind::Namespace(_)));
+        debug_assert!(matches!(base.kind, InstantiationSymbolKind::Namespace));
         // Creating namespace as a symbol with the identifier associated first.
         let sym_id = self.syms.make_id();
         let scope_id = self.scopes.make_id();
@@ -1229,8 +1223,8 @@ impl ScriptCompiler {
         self.types
             .push(TypeInfo::new(ty_kind, self.intrinsic_registry.core_mod_id));
 
-        let ns = ty.ns.as_ref().filter(|ns| !ns.ns.is_empty());
-        let ns_scope_id = ns.map(|_| self.scopes.make_id());
+        let ns_opt = base.ns.as_ref().filter(|ns| !ns.ns.is_empty());
+        let ns_scope_id = ns_opt.map(|_| self.scopes.make_id());
         let sym = base.to_sym(
             sym_id,
             None,
@@ -1245,7 +1239,7 @@ impl ScriptCompiler {
             .interned_to_sym
             .insert(base.name_id, sym_id);
 
-        if let Some(ns) = ns {
+        if let Some(ns) = ns_opt {
             let scope_id = ns_scope_id.expect("");
             let scope = Scope::new(scope_id, base.scope_origin, false, None);
             //TODO: Maybe this should use origin instead of `ModuleId?`
@@ -1264,7 +1258,7 @@ impl ScriptCompiler {
         current_scope_id: ScopeId,
         sym_origin: SymbolOrigin,
         base: &InstantiationSymbolBase,
-        var: &InstantiationVariable,
+        var: &InstantiationVar,
     ) -> SymbolId {
         let sym_id = self.syms.make_id();
         let var_id = self.vars.make_id();
@@ -1315,10 +1309,9 @@ impl ScriptCompiler {
             intern::INTERNED_FUNCS.into_tagged::<UTF8Tag>(),
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
+            Some(InstantiationNamespace::new(&core_helpers::FUNCS_NAMESPACE)),
             false,
-            InstantiationSymbolKind::Namespace(InstantiationNamespace::new(
-                &core_helpers::FUNCS_NAMESPACE,
-            )),
+            InstantiationSymbolKind::Namespace,
         );
         let funcs_scope_id = self.register_instantiation_namespace(
             core_scope_id,
@@ -1328,7 +1321,7 @@ impl ScriptCompiler {
 
         //TODO: Add `InstantiationFunc`
         for core_func in &core_helpers::CORE_FUNCS_DATASET {
-            let name_id = core_func.name.into_tagged::<UTF8Tag>();
+            let name_id = core_func.name_id.into_tagged::<UTF8Tag>();
             let sym_id = self.register_core_func(core_func, funcs_scope_id, core_mod_id);
             self.intrinsic_registry
                 .glob_implicit_idents
@@ -1345,7 +1338,7 @@ impl ScriptCompiler {
     ) -> SymbolId {
         let type_id = self.types.make_id();
         let sym_id = self.syms.make_id();
-        let name_id = core_func.name.into_tagged::<UTF8Tag>();
+        let name_id = core_func.name_id.into_tagged::<UTF8Tag>();
 
         let func_def = FuncDef::new(
             sym_id.into_tagged::<FuncTag>(),
@@ -1387,10 +1380,9 @@ impl ScriptCompiler {
             intern::INTERNED_TYPES_LOWER.into_tagged::<UTF8Tag>(),
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
+            Some(InstantiationNamespace::new(&core_helpers::TYPES_NAMESPACE)),
             false,
-            InstantiationSymbolKind::Namespace(InstantiationNamespace::new(
-                &core_helpers::TYPES_NAMESPACE,
-            )),
+            InstantiationSymbolKind::Namespace,
         );
         let types_scope_id = self.register_instantiation_namespace(
             core_scope_id,
@@ -1416,12 +1408,6 @@ impl ScriptCompiler {
             self.intrinsic_registry
                 .glob_implicit_idents
                 .insert(base.name_id, sym_id);
-            //TODO: See how we can best do "core::types/funcs" for intrinsic finding
-            // self.scopes[core_scope_id]
-            //     .scope
-            //     .table
-            //     .interned_to_sym
-            //     .insert(base.name_id, sym_id);
             builder.add(builtin_ty.kind(), sym_id);
         }
 

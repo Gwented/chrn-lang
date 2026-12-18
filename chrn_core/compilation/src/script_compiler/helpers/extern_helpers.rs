@@ -1,4 +1,4 @@
-//! Holds external type instantiation helpers
+//! Holds `ExternType` instantiation helpers
 use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
 pub mod java_helpers;
 pub mod rust_helpers;
@@ -12,8 +12,8 @@ use crate::{
     },
 };
 
-//NOTE: The "entry" naming is because the recursive loop goes off of only scope id and extern kinds,
-//which loops just find for all representations, but the entry itself must also follow this ruling.
+//NOTE: The "entry" naming is so that `register_all_instantiation_bases(...)` can conveniently
+//iterate over a dataset that has different initial namespaces.
 
 /// All known namespaces for external types like for "c::unsinged_long_long_int" and "java::int"
 pub static ALL_EXTERN_NAMESPACES_DATASET: [&[InstantiationSymbolBase]; 2] = [
@@ -21,12 +21,12 @@ pub static ALL_EXTERN_NAMESPACES_DATASET: [&[InstantiationSymbolBase]; 2] = [
     &rust_helpers::RUST_NAMESPACE_ENTRY,
 ];
 
-// Expected default for extern types
+// Expected defaults for extern types
 const EXTERN_SYM_ORIGIN: InstantiationSymbolOrigin = InstantiationSymbolOrigin::Compiler;
 const EXTERN_SCOPE_TYPE: ScopeType = ScopeType::Compiler;
 const EXTERN_IS_PRIV: bool = true;
 
-/// Domain-specific constructor helper for `InstantiationSymbolBase`
+/// Constructor helper for `InstantiationSymbolBase` namespaces in an extern type context
 const fn new_extern_namespace(
     name_id: InternedId,
     syms: &'static [InstantiationSymbolBase],
@@ -35,12 +35,13 @@ const fn new_extern_namespace(
         name_id.into_tagged::<UTF8Tag>(),
         EXTERN_SYM_ORIGIN,
         EXTERN_SCOPE_TYPE,
+        Some(InstantiationNamespace::new(syms)),
         EXTERN_IS_PRIV,
-        InstantiationSymbolKind::Namespace(InstantiationNamespace::new(syms)),
+        InstantiationSymbolKind::Namespace,
     )
 }
 
-/// Domain-specific constructor helper for `InstantiationSymbolBase`
+/// Constructor helper for `InstantiationSymbolBase` extern types
 const fn new_extern_sym(
     name_id: InternedId,
     extern_ty: ExternPlatformType,
@@ -49,6 +50,7 @@ const fn new_extern_sym(
         name_id.into_tagged::<UTF8Tag>(),
         EXTERN_SYM_ORIGIN,
         EXTERN_SCOPE_TYPE,
+        None,
         EXTERN_IS_PRIV,
         InstantiationSymbolKind::ExternType(extern_ty),
     )

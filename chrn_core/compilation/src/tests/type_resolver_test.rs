@@ -694,19 +694,19 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
     for (src, msg, operand, base_opt) in [
         (
             "let BAD = true[0]",
-            "only types `List` and `str` can be indexed, found `bool`",
+            "type `bool` cannot be indexed",
             "true",
             None,
         ),
         (
             "let BAD = \"chrn\" [ 2 ][0]",
-            "only types `List` and `str` can be indexed, found `char`",
+            "type `char` cannot be indexed",
             "[ 2 ]",
             None,
         ),
         (
             "let BAD = WORD[2][0]\nlet WORD = \"chrn\"",
-            "only types `List` and `str` can be indexed, found `char`",
+            "type `char` cannot be indexed",
             "[2]",
             None,
         ),
@@ -743,7 +743,7 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
         ),
         (
             "let BAD = BASE[OFFSET]\nlet BASE = true\nlet OFFSET = 0",
-            "only types `List` and `str` can be indexed, found `bool`",
+            "type `bool` cannot be indexed",
             "BASE",
             None,
         ),
@@ -760,6 +760,13 @@ fn type_resolver_reports_index_errors_on_the_responsible_operand() {
         let diag = &resolution.ty.diags[0];
         assert_eq!(diag.level, DiagnosticLevel::Error, "{src}");
         assert_eq!(diag.core_msg, msg, "{src}");
+        if msg.ends_with("cannot be indexed") {
+            assert_eq!(
+                diag.help,
+                ["only types `List` and `str` can be indexed"],
+                "{src}"
+            );
+        }
         let primary: Vec<_> = diag
             .annotations
             .iter()

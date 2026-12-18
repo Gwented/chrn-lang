@@ -21,7 +21,7 @@ use crate::{
         ScriptCompiler,
         compiler_consts::{CORE_UNKNOWN, builtin_ty_to_id},
         helpers::{
-            compiler_helpers::DIRECTIVES_DATASET,
+            compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET,
             core_helpers::core_helpers_dataset::{
                 BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, CORE_FUNCS_DATASET, TYPES_NAMESPACE,
                 core_instantiation_reservations, count_instantiation_bases,
@@ -29,7 +29,7 @@ use crate::{
             instantiation_symbols::{
                 InstantiationNamespace, InstantiationSymbolBase, InstantiationSymbolKind,
                 InstantiationSymbolOrigin, InstantiationType, InstantiationTypeKind,
-                InstantiationValueKind, InstantiationVariable,
+                InstantiationValueKind, InstantiationVar,
             },
         },
     },
@@ -86,7 +86,7 @@ fn builtin_type_entry(
     (
         base.name_id.inner().id,
         builtin_ty.clone(),
-        ty.ns.as_ref().map(|ns| ns.ns).unwrap_or(&[]),
+        base.ns.as_ref().map(|ns| ns.ns).unwrap_or(&[]),
     )
 }
 
@@ -372,7 +372,7 @@ fn core_funcs_follow_boundaries() {
         assert_eq!(func_def.kind, core_func.kind, "kind at {type_id:?}");
         assert_eq!(
             func_def.name_id,
-            core_func.name.into_tagged::<UTF8Tag>(),
+            core_func.name_id.into_tagged::<UTF8Tag>(),
             "name at {type_id:?}"
         );
         assert_eq!(
@@ -425,7 +425,7 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
 
     for (idx, core_func) in CORE_FUNCS_DATASET.iter().enumerate() {
         let type_id = TypeId::new(first + idx as u32);
-        let name_id = core_func.name.into_tagged::<UTF8Tag>();
+        let name_id = core_func.name_id.into_tagged::<UTF8Tag>();
 
         let sym_id = *table
             .interned_to_sym
@@ -513,8 +513,14 @@ fn startup_reservations_match_loaded_data() {
     assert_eq!(compiler.syms.len(), expected_symbol_count);
     assert_eq!(compiler.syms.capacity(), expected_symbol_count);
 
-    assert_eq!(compiler.directives.len(), DIRECTIVES_DATASET.len());
-    assert_eq!(compiler.directives.capacity(), DIRECTIVES_DATASET.len());
+    assert_eq!(
+        compiler.directives.len(),
+        UNPARAMETERIZED_DIRECTIVES_DATASET.len()
+    );
+    assert_eq!(
+        compiler.directives.capacity(),
+        UNPARAMETERIZED_DIRECTIVES_DATASET.len()
+    );
 
     // `load_core` creates the core, types, and funcs scopes plus built-in intrinsic namespaces;
     // module-symbol registration creates one compiler scope per module, including core.
@@ -795,10 +801,7 @@ fn core_float_namespace_ieee_metadata_is_append_only() {
             .map(builtin_type_entry)
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == kind)
             .expect(IEEE_FLOAT_EXPECTED);
-        let names: Vec<InternedId> = namespace
-            .iter()
-            .map(|base| base.name_id.inner())
-            .collect();
+        let names: Vec<InternedId> = namespace.iter().map(|base| base.name_id.inner()).collect();
 
         assert!(
             names.starts_with(&legacy_prefix),
@@ -877,9 +880,7 @@ fn representative_core_namespace_values_are_registered() {
             BuiltinTypeKind::Str,
             intern::INTERNED_NEWLINE_UPPER,
             BuiltinTypeKind::Str,
-            Value::InternedStr(
-                intern::INTERNED_NEWLINE_VALUE.into_tagged::<UTF8Tag>(),
-            ),
+            Value::InternedStr(intern::INTERNED_NEWLINE_VALUE.into_tagged::<UTF8Tag>()),
         ),
     ];
 
@@ -895,16 +896,9 @@ fn representative_core_namespace_values_are_registered() {
             namespace,
         )
         .unwrap();
-        let found = registered_constant(
-            &compiler,
-            scope_id,
-            name.into_tagged::<UTF8Tag>(),
-        );
+        let found = registered_constant(&compiler, scope_id, name.into_tagged::<UTF8Tag>());
 
-        assert_eq!(
-            found.sym.name_id,
-            name.into_tagged::<UTF8Tag>()
-        );
+        assert_eq!(found.sym.name_id, name.into_tagged::<UTF8Tag>());
         assert!(
             matches!(found.sym.sym_origin, SymbolOrigin::Module(id) if id == compiler.intrinsic_registry.core_mod_id)
         );
@@ -995,8 +989,9 @@ static COUNT_LEAF_DATASET: [InstantiationSymbolBase; 2] = [
         intern::INTERNED_MAX_UPPER.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Compiler,
+        None,
         false,
-        InstantiationSymbolKind::Variable(InstantiationVariable::new(
+        InstantiationSymbolKind::Variable(InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::I8),
             InstantiationValueKind::I64(1),
         )),
@@ -1005,6 +1000,7 @@ static COUNT_LEAF_DATASET: [InstantiationSymbolBase; 2] = [
         intern::INTERNED_INT.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Compiler,
+        None,
         false,
         InstantiationSymbolKind::ExternType(ExternPlatformType::Java(JavaTypeKind::Int)),
     ),
@@ -1015,15 +1011,17 @@ static COUNT_ROOT_DATASET: [InstantiationSymbolBase; 5] = [
         intern::INTERNED_TYPES_LOWER.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Compiler,
+        Some(InstantiationNamespace::new(&COUNT_LEAF_DATASET)),
         false,
-        InstantiationSymbolKind::Namespace(InstantiationNamespace::new(&COUNT_LEAF_DATASET)),
+        InstantiationSymbolKind::Namespace,
     ),
     InstantiationSymbolBase::new(
         intern::INTERNED_MIN_UPPER.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Compiler,
+        None,
         false,
-        InstantiationSymbolKind::Variable(InstantiationVariable::new(
+        InstantiationSymbolKind::Variable(InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::I8),
             InstantiationValueKind::I64(0),
         )),
@@ -1032,30 +1030,30 @@ static COUNT_ROOT_DATASET: [InstantiationSymbolBase; 5] = [
         intern::INTERNED_I8.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Core,
+        Some(InstantiationNamespace::new(&COUNT_LEAF_DATASET)),
         false,
         InstantiationSymbolKind::Type(InstantiationType::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::I8),
-            Some(InstantiationNamespace::new(&COUNT_LEAF_DATASET)),
         )),
     ),
     InstantiationSymbolBase::new(
         intern::INTERNED_NIL.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Core,
+        None,
         false,
         InstantiationSymbolKind::Type(InstantiationType::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::Nil),
-            None,
         )),
     ),
     InstantiationSymbolBase::new(
         intern::INTERNED_RUNTIME.into_tagged::<UTF8Tag>(),
         InstantiationSymbolOrigin::Compiler,
         ScopeType::Core,
+        Some(InstantiationNamespace::new(&[])),
         false,
         InstantiationSymbolKind::Type(InstantiationType::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::Runtime),
-            Some(InstantiationNamespace::new(&[])),
         )),
     ),
 ];
@@ -1111,11 +1109,7 @@ fn representative_float_math_constants_are_loaded() {
     .unwrap();
 
     for (name_id, expected_val) in expected_f16 {
-        let rc = registered_constant(
-            &compiler,
-            f16_scope,
-            name_id.into_tagged::<UTF8Tag>(),
-        );
+        let rc = registered_constant(&compiler, f16_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(
             rc.val.type_id,
             TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64))
@@ -1139,11 +1133,7 @@ fn representative_float_math_constants_are_loaded() {
     .unwrap();
 
     for (name_id, expected_val) in expected_f32 {
-        let rc = registered_constant(
-            &compiler,
-            f32_scope,
-            name_id.into_tagged::<UTF8Tag>(),
-        );
+        let rc = registered_constant(&compiler, f32_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(
             rc.val.type_id,
             TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64))
@@ -1167,11 +1157,7 @@ fn representative_float_math_constants_are_loaded() {
     .unwrap();
 
     for (name_id, expected_val) in expected_f64 {
-        let rc = registered_constant(
-            &compiler,
-            f64_scope,
-            name_id.into_tagged::<UTF8Tag>(),
-        );
+        let rc = registered_constant(&compiler, f64_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(
             rc.val.type_id,
             TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64))
@@ -1287,11 +1273,7 @@ fn representative_char_and_str_constants_are_loaded() {
     };
 
     let check_i64 = |scope_id, name_id: InternedId, expected: i64| {
-        let rc = registered_constant(
-            &compiler,
-            scope_id,
-            name_id.into_tagged::<UTF8Tag>(),
-        );
+        let rc = registered_constant(&compiler, scope_id, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(rc.val.type_id, i64_type_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
@@ -1313,11 +1295,7 @@ fn representative_char_and_str_constants_are_loaded() {
             char::REPLACEMENT_CHARACTER,
         ),
     ] {
-        let rc = registered_constant(
-            &compiler,
-            char_scope,
-            name_id.into_tagged::<UTF8Tag>(),
-        );
+        let rc = registered_constant(&compiler, char_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(rc.val.type_id, char_type_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
