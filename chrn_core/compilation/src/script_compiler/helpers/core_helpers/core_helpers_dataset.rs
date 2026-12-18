@@ -11,11 +11,11 @@ use crate::{
     constraints::FuncArgConstraint,
     lookup::scopes::scopes_concepts::ScopeType,
     script_compiler::{
-        compiler_consts::{CORE_BOOL, CORE_UNKNOWN},
+        compiler_consts::CORE_UNKNOWN,
         helpers::instantiation_symbols::{
-            InstantiationNamespace, InstantiationSymbolBase, InstantiationSymbolKind,
-            InstantiationSymbolOrigin, InstantiationType, InstantiationTypeKind,
-            InstantiationValueKind, InstantiationVar,
+            InstantiationFunc, InstantiationNamespace, InstantiationSymbolBase,
+            InstantiationSymbolKind, InstantiationSymbolOrigin, InstantiationType,
+            InstantiationTypeKind, InstantiationValueKind, InstantiationVar,
         },
     },
     semantic::hir::hir_symbols::BuiltinFuncKind,
@@ -259,8 +259,6 @@ pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
         None,
     ),
 ];
-
-pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 0] = [];
 
 //NOTE: BuiltinTypes assigned must align with possible arbitrary values, rather than the actual
 //value present. There is also no consistency in regards to something being i64 or u64 by default,
@@ -1179,51 +1177,29 @@ pub fn core_instantiation_reservations() -> InstantiationReservations {
     counts
 }
 
-/// A single core function or predicate. Mirrors `FuncDef`, minus the ids the compiler assigns
-/// while loading.
-pub struct CoreFunc {
-    /// Interned index of the function's name
-    pub name_id: InternedId,
-    pub kind: BuiltinFuncKind,
-    pub type_constraints: TypeBoundaryFlags,
-    pub arg_constraints: &'static [FuncArgConstraint],
-    pub affects_type_constraint: bool,
-    /// `TypeId` of the return type, which must already be loaded as a core type
-    pub ret_type: u32,
+const fn new_core_func(
+    name_id: InternedId,
+    kind: BuiltinFuncKind,
+    type_constraints: TypeBoundaryFlags,
+    arg_constraints: &'static [FuncArgConstraint],
+    ret_type: &'static InstantiationType,
+) -> InstantiationSymbolBase {
+    let func = InstantiationFunc::new(kind, type_constraints, true, arg_constraints, ret_type);
+    new_core_type(name_id, InstantiationTypeKind::Func(func), None)
 }
+//TODO: After functions are changed. After. After. After. Afton.
+pub static MATH_NAMESPACE: [InstantiationSymbolBase; 0] = [];
 
-impl CoreFunc {
-    const fn new(
-        name_id: InternedId,
-        kind: BuiltinFuncKind,
-        type_constraints: TypeBoundaryFlags,
-        arg_constraints: &'static [FuncArgConstraint],
-        affects_type_constraint: bool,
-        ret_type: u32,
-    ) -> CoreFunc {
-        CoreFunc {
-            name_id,
-            kind,
-            type_constraints,
-            arg_constraints,
-            affects_type_constraint,
-            ret_type,
-        }
-    }
-}
-
-/// Every core function and predicate. `load_core_funcs` loads them sequentially, after
-/// the built-in types, the unknown type, and the boundary types.
-pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
-    CoreFunc::new(
+/// Loaded by `load_core_funcs`. Must be done after compile-time types are loaded.
+pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 7] = [
+    new_core_func(
         intern::INTERNED_IS_EMPTY,
         BuiltinFuncKind::IsEmpty,
         TypeBoundaryFlags::COLLECTION,
         &[FuncArgConstraint::ArgCount(0)],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
-    CoreFunc::new(
+    new_core_func(
         intern::INTERNED_IS_WHITESPACE,
         BuiltinFuncKind::IsWhitespace,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
@@ -1231,10 +1207,9 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
             FuncArgConstraint::ArgCount(0),
             FuncArgConstraint::CharacterMappable,
         ],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
-    CoreFunc::new(
+    new_core_func(
         intern::INTERNED_CONTAINS,
         BuiltinFuncKind::Contains,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
@@ -1242,10 +1217,9 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
             FuncArgConstraint::ArgCount(1),
             FuncArgConstraint::CharacterMappable,
         ],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
-    CoreFunc::new(
+    new_core_func(
         intern::INTERNED_STARTSW,
         BuiltinFuncKind::StartsW,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
@@ -1253,10 +1227,9 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
             FuncArgConstraint::ArgCount(1),
             FuncArgConstraint::CharacterMappable,
         ],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
-    CoreFunc::new(
+    new_core_func(
         intern::INTERNED_ENDSW,
         BuiltinFuncKind::EndsW,
         TypeBoundaryFlags::CHARACTER_MAPPABLE,
@@ -1264,10 +1237,9 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
             FuncArgConstraint::ArgCount(1),
             FuncArgConstraint::CharacterMappable,
         ],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
-    CoreFunc::new(
+    new_core_func(
         intern::INTERNED_RANGE,
         BuiltinFuncKind::Range,
         TypeBoundaryFlags::RANGED,
@@ -1277,10 +1249,9 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
             FuncArgConstraint::MatchingArgumentTypes,
             FuncArgConstraint::SameTypeAsSelf,
         ],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
-    CoreFunc::new(
+    new_core_func(
         intern::INTERNED_EQUALS,
         BuiltinFuncKind::Equals,
         TypeBoundaryFlags::COMPARABLE,
@@ -1289,8 +1260,7 @@ pub static CORE_FUNCS_DATASET: [CoreFunc; 7] = [
             FuncArgConstraint::Comparable,
             FuncArgConstraint::SameTypeAsSelf,
         ],
-        true,
-        CORE_BOOL,
+        const { &InstantiationType::new(InstantiationTypeKind::BuiltinType(BuiltinType::Bool)) },
     ),
 ];
 

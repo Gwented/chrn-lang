@@ -46,7 +46,7 @@ use crate::{
     resolvers::resolver_state::CompilerStage,
     script_compiler::helpers::{
         compiler_helpers,
-        core_helpers::core_helpers_dataset::{self as core_helpers, CoreFunc},
+        core_helpers::core_helpers_dataset as core_helpers,
         extern_helpers::{self},
         instantiation_symbols::{
             InstantiationSymbolBase, InstantiationSymbolKind, InstantiationTypeKind,
@@ -151,14 +151,14 @@ impl ScriptCompiler {
             mods,
             // + 1 for `Type::Unknown`, which has no declaration.
             types: Arena::with_capacity(
-                core_helpers::TYPES_NAMESPACE.len() + core_helpers::CORE_FUNCS_DATASET.len() + 1,
+                core_helpers::TYPES_NAMESPACE.len() + core_helpers::FUNCS_NAMESPACE.len() + 1,
             ),
             val_infos: Arena::with_capacity(ns_counts.variables),
             vals: Arena::with_capacity(ns_counts.variables),
             exprs: Arena::with_capacity(ns_counts.variables),
             syms: Arena::with_capacity(
                 core_helpers::TYPES_NAMESPACE.len()
-                    + core_helpers::CORE_FUNCS_DATASET.len()
+                    + core_helpers::FUNCS_NAMESPACE.len()
                     + mod_addition
                     + ns_counts.symbols,
             ),
@@ -958,8 +958,8 @@ impl ScriptCompiler {
             false,
             Table::with_capacities(
                 0,
-                // The types namespace adds one binding; Unknown has no identifier.
-                core_helpers::TYPES_NAMESPACE.len() + core_helpers::CORE_FUNCS_DATASET.len() + 1,
+                // The types namespace adds one binding so + 1
+                core_helpers::TYPES_NAMESPACE.len() + core_helpers::FUNCS_NAMESPACE.len() + 1,
             ),
         );
 
@@ -1218,6 +1218,16 @@ impl ScriptCompiler {
                 Type::BuiltinTypeInfo(BuiltinTypeInfo::new(builtin_ty.clone()))
             }
             InstantiationTypeKind::Boundary(flags) => Type::Boundaries(*flags),
+            InstantiationTypeKind::Func(func) => {
+                // TODO: Registration ordering issssueee
+                let InstantiationTypeKind::BuiltinType(ret_type) = &func.ret_type.kind else {
+                    unreachable!("Must be built-in for now")
+                };
+                let ret_type_id = TypeId::new(compiler_consts::builtin_ty_to_id(ret_type.kind()));
+                let func_def =
+                    func.to_func_def(sym_id.into_tagged::<FuncTag>(), base.name_id, ret_type_id);
+                Type::Func(func_def)
+            }
         };
         //WARN:
         self.types
@@ -1240,7 +1250,7 @@ impl ScriptCompiler {
             .insert(base.name_id, sym_id);
 
         if let Some(ns) = ns_opt {
-            let scope_id = ns_scope_id.expect("");
+            let scope_id = ns_scope_id.expect("Confirmed above");
             let scope = Scope::new(scope_id, base.scope_origin, false, None);
             //TODO: Maybe this should use origin instead of `ModuleId?`
             let scope_info =
@@ -1319,55 +1329,20 @@ impl ScriptCompiler {
             &funcs_ns_base,
         );
 
-        //TODO: Add `InstantiationFunc`
-        for core_func in &core_helpers::CORE_FUNCS_DATASET {
-            let name_id = core_func.name_id.into_tagged::<UTF8Tag>();
-            let sym_id = self.register_core_func(core_func, funcs_scope_id, core_mod_id);
+        for base in &core_helpers::FUNCS_NAMESPACE {
+            let InstantiationSymbolKind::Type(ty) = &base.kind else {
+                unreachable!()
+            };
+            let (sym_id, _) = self.register_instantiation_type(
+                funcs_scope_id,
+                SymbolOrigin::Module(core_mod_id),
+                base,
+                ty,
+            );
             self.intrinsic_registry
                 .glob_implicit_idents
-                .insert(name_id, sym_id);
+                .insert(base.name_id, sym_id);
         }
-    }
-
-    /// Registers a single core function and pushes it
-    fn register_core_func(
-        &mut self,
-        core_func: &CoreFunc,
-        scope_id: ScopeId,
-        core_mod_id: ModuleId,
-    ) -> SymbolId {
-        let type_id = self.types.make_id();
-        let sym_id = self.syms.make_id();
-        let name_id = core_func.name_id.into_tagged::<UTF8Tag>();
-
-        let func_def = FuncDef::new(
-            sym_id.into_tagged::<FuncTag>(),
-            name_id,
-            core_func.kind,
-            core_func.type_constraints,
-            core_func.arg_constraints.to_vec(),
-            core_func.affects_type_constraint,
-            TypeId::new(core_func.ret_type),
-        );
-
-        self.types
-            .push(TypeInfo::new(Type::Func(func_def), core_mod_id));
-
-        let sym = Symbol::new(
-            name_id,
-            sym_id,
-            None,
-            SymbolOrigin::Module(core_mod_id),
-            false,
-            None,
-            ScopeType::Core,
-            SymbolKind::Type(type_id),
-        );
-
-        self.syms.push(sym);
-        let table = &mut self.scopes[scope_id].scope.table;
-        table.interned_to_sym.insert(name_id, sym_id);
-        sym_id
     }
 
     /// Helper to load all of core's types

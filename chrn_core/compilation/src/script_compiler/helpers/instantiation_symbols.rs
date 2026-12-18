@@ -2,18 +2,22 @@
 //! the `Symbol` type.
 //!
 //! These mainly exist to allow for `script_compiler.rs` to procedurally instantiate types.
-use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId};
+use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, TypeId, id_tags::TaggedId};
 use dashu_float::DBig;
 use dashu_int::IBig;
 use lang::types::{
-    boundaries::TypeBoundaryFlags, builtins::BuiltinType, externs::ExternPlatformType,
+    boundaries::TypeBoundaryFlags,
+    builtins::BuiltinType,
+    externs::ExternPlatformType,
 };
 
 use crate::{
+    constraints::FuncArgConstraint,
+    id_tag_decls::FuncTag,
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
-        hir::hir_symbols::{Symbol, SymbolKind, SymbolOrigin},
+        hir::hir_symbols::{BuiltinFuncKind, FuncDef, Symbol, SymbolKind, SymbolOrigin},
         values::Value,
     },
 };
@@ -128,7 +132,7 @@ impl InstantiationVar {
 }
 
 /// Compile-time schema for `Type`
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct InstantiationType {
     pub kind: InstantiationTypeKind,
 }
@@ -143,13 +147,55 @@ impl InstantiationType {
 #[derive(Debug, Clone)]
 pub enum InstantiationTypeKind {
     BuiltinType(BuiltinType),
-    // Func(InstantiationFunc),
+    Func(InstantiationFunc),
     Boundary(TypeBoundaryFlags),
 }
 
-/// Compile-time schema for `Type::Func`
+/// Compile-time schema for `FuncDef`
 #[derive(Debug, Clone)]
-pub struct InstantiationFunc {}
+pub struct InstantiationFunc {
+    pub kind: BuiltinFuncKind,
+    pub type_constraints: TypeBoundaryFlags,
+    pub affects_type_constraint: bool,
+    pub arg_constraints: &'static [FuncArgConstraint],
+    /// The type returned by this function.
+    pub ret_type: &'static InstantiationType,
+}
+
+impl InstantiationFunc {
+    pub const fn new(
+        kind: BuiltinFuncKind,
+        type_constraints: TypeBoundaryFlags,
+        affects_type_constraint: bool,
+        arg_constraints: &'static [FuncArgConstraint],
+        ret_type: &'static InstantiationType,
+    ) -> Self {
+        Self {
+            kind,
+            type_constraints,
+            affects_type_constraint,
+            arg_constraints,
+            ret_type,
+        }
+    }
+
+    pub fn to_func_def(
+        &self,
+        sym_id: TaggedId<SymbolId, FuncTag>,
+        name_id: InternedIdUTF8,
+        ret_type_id: TypeId,
+    ) -> FuncDef {
+        FuncDef::new(
+            sym_id,
+            name_id,
+            self.kind,
+            self.type_constraints,
+            self.arg_constraints.to_vec(),
+            self.affects_type_constraint,
+            ret_type_id,
+        )
+    }
+}
 
 /// Compile-time schema for `Value`
 #[derive(Debug, Clone)]

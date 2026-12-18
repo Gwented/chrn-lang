@@ -19,17 +19,17 @@ use crate::{
     },
     script_compiler::{
         ScriptCompiler,
-        compiler_consts::{CORE_UNKNOWN, builtin_ty_to_id},
+        compiler_consts::{CORE_BOOL, CORE_UNKNOWN, builtin_ty_to_id},
         helpers::{
             compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET,
             core_helpers::core_helpers_dataset::{
-                BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, CORE_FUNCS_DATASET, TYPES_NAMESPACE,
+                BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, FUNCS_NAMESPACE, TYPES_NAMESPACE,
                 core_instantiation_reservations, count_instantiation_bases,
             },
             instantiation_symbols::{
-                InstantiationNamespace, InstantiationSymbolBase, InstantiationSymbolKind,
-                InstantiationSymbolOrigin, InstantiationType, InstantiationTypeKind,
-                InstantiationValueKind, InstantiationVar,
+                InstantiationFunc, InstantiationNamespace, InstantiationSymbolBase,
+                InstantiationSymbolKind, InstantiationSymbolOrigin, InstantiationType,
+                InstantiationTypeKind, InstantiationValueKind, InstantiationVar,
             },
         },
     },
@@ -356,12 +356,23 @@ fn first_core_func_type_id() -> u32 {
     CORE_UNKNOWN + 1 + BOUNDARIES_RANGE.len() as u32
 }
 
+fn expect_core_func(base: &InstantiationSymbolBase) -> &InstantiationFunc {
+    let InstantiationSymbolKind::Type(InstantiationType {
+        kind: InstantiationTypeKind::Func(func),
+    }) = &base.kind
+    else {
+        panic!("expected core function, got {:?}", base.kind);
+    };
+    func
+}
+
 #[test]
 fn core_funcs_follow_boundaries() {
     let compiler = core_only_compiler();
     let first = first_core_func_type_id();
 
-    for (idx, core_func) in CORE_FUNCS_DATASET.iter().enumerate() {
+    for (idx, base) in FUNCS_NAMESPACE.iter().enumerate() {
+        let core_func = expect_core_func(base);
         let type_id = TypeId::new(first + idx as u32);
         let type_info = &compiler.types[type_id];
 
@@ -370,11 +381,7 @@ fn core_funcs_follow_boundaries() {
         };
 
         assert_eq!(func_def.kind, core_func.kind, "kind at {type_id:?}");
-        assert_eq!(
-            func_def.name_id,
-            core_func.name_id.into_tagged::<UTF8Tag>(),
-            "name at {type_id:?}"
-        );
+        assert_eq!(func_def.name_id, base.name_id, "name at {type_id:?}");
         assert_eq!(
             func_def.kind.form().is_callable(),
             core_func.kind.form().is_callable(),
@@ -392,9 +399,12 @@ fn core_funcs_follow_boundaries() {
             func_def.arg_constraints, core_func.arg_constraints,
             "arg_constraints at {type_id:?}"
         );
+        let InstantiationTypeKind::BuiltinType(ret_type) = &core_func.ret_type.kind else {
+            panic!("expected a built-in return type for {:?}", core_func.kind);
+        };
         assert_eq!(
             func_def.ret_type,
-            TypeId::new(core_func.ret_type),
+            TypeId::new(builtin_ty_to_id(ret_type.kind())),
             "ret_type at {type_id:?}"
         );
     }
@@ -421,11 +431,12 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
     assert_eq!(funcs_scope.mod_owner, core_mod_id);
     assert_eq!(funcs_scope.scope.scope_type, ScopeType::Core);
     let table = &funcs_scope.scope.table;
-    assert_eq!(table.interned_to_sym.len(), CORE_FUNCS_DATASET.len());
+    assert_eq!(table.interned_to_sym.len(), FUNCS_NAMESPACE.len());
 
-    for (idx, core_func) in CORE_FUNCS_DATASET.iter().enumerate() {
+    for (idx, base) in FUNCS_NAMESPACE.iter().enumerate() {
+        let core_func = expect_core_func(base);
         let type_id = TypeId::new(first + idx as u32);
-        let name_id = core_func.name_id.into_tagged::<UTF8Tag>();
+        let name_id = base.name_id;
 
         let sym_id = *table
             .interned_to_sym
@@ -434,6 +445,11 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
 
         let sym = &compiler.syms[sym_id];
 
+        assert_eq!(
+            compiler.intrinsic_registry.glob_implicit_idents[&name_id], sym_id,
+            "implicit symbol for {:?}",
+            core_func.kind
+        );
         assert_eq!(sym.name_id, name_id, "symbol name for {:?}", core_func.kind);
         assert!(
             matches!(sym.kind, SymbolKind::Type(id) if id == type_id),
@@ -459,17 +475,24 @@ fn core_func_return_types_are_loaded() {
     let compiler = core_only_compiler();
 
     // Return types are indexes into types loaded before the funcs themselves
-    for core_func in &CORE_FUNCS_DATASET {
+    for base in &FUNCS_NAMESPACE {
+        let core_func = expect_core_func(base);
+        let InstantiationTypeKind::BuiltinType(ret_type) = &core_func.ret_type.kind else {
+            panic!("expected a built-in return type for {:?}", core_func.kind);
+        };
+        let ret_kind = ret_type.kind();
+        let ret_type_id = builtin_ty_to_id(ret_kind);
         assert!(
-            core_func.ret_type < first_core_func_type_id(),
+            ret_type_id < first_core_func_type_id(),
             "return type of {:?} is not loaded before the funcs",
             core_func.kind
         );
 
-        let type_info = &compiler.types[TypeId::new(core_func.ret_type)];
+        let type_info = &compiler.types[TypeId::new(ret_type_id)];
         assert!(
-            matches!(type_info.ty, Type::BuiltinTypeInfo(_)),
-            "return type of {:?} is not a builtin, got {:?}",
+            matches!(&type_info.ty, Type::BuiltinTypeInfo(info) if info.ty.kind() == ret_kind),
+            "expected {:?} as the return type of {:?}, got {:?}",
+            ret_kind,
             core_func.kind,
             type_info.ty
         );
@@ -481,7 +504,7 @@ fn startup_reservations_match_loaded_data() {
     let compiler = core_only_compiler();
     let ns_counts = core_instantiation_reservations();
 
-    let expected_type_count = TYPES_NAMESPACE.len() + CORE_FUNCS_DATASET.len() + 1;
+    let expected_type_count = TYPES_NAMESPACE.len() + FUNCS_NAMESPACE.len() + 1;
     assert_eq!(compiler.types.len(), expected_type_count);
     assert_eq!(compiler.types.capacity(), expected_type_count);
 
@@ -507,7 +530,7 @@ fn startup_reservations_match_loaded_data() {
         })
         .sum();
     let expected_symbol_count = TYPES_NAMESPACE.len()
-        + CORE_FUNCS_DATASET.len()
+        + FUNCS_NAMESPACE.len()
         + expected_module_symbol_count
         + ns_counts.symbols;
     assert_eq!(compiler.syms.len(), expected_symbol_count);
@@ -578,7 +601,7 @@ fn startup_reservations_include_user_module_symbols() {
         })
         .sum();
     let expected_symbol_count = TYPES_NAMESPACE.len()
-        + CORE_FUNCS_DATASET.len()
+        + FUNCS_NAMESPACE.len()
         + expected_module_symbol_count
         + ns_counts.symbols;
 
@@ -1032,9 +1055,9 @@ static COUNT_ROOT_DATASET: [InstantiationSymbolBase; 5] = [
         ScopeType::Core,
         Some(InstantiationNamespace::new(&COUNT_LEAF_DATASET)),
         false,
-        InstantiationSymbolKind::Type(InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::I8),
-        )),
+        InstantiationSymbolKind::Type(InstantiationType::new(InstantiationTypeKind::BuiltinType(
+            BuiltinType::I8,
+        ))),
     ),
     InstantiationSymbolBase::new(
         intern::INTERNED_NIL.into_tagged::<UTF8Tag>(),
@@ -1042,9 +1065,9 @@ static COUNT_ROOT_DATASET: [InstantiationSymbolBase; 5] = [
         ScopeType::Core,
         None,
         false,
-        InstantiationSymbolKind::Type(InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Nil),
-        )),
+        InstantiationSymbolKind::Type(InstantiationType::new(InstantiationTypeKind::BuiltinType(
+            BuiltinType::Nil,
+        ))),
     ),
     InstantiationSymbolBase::new(
         intern::INTERNED_RUNTIME.into_tagged::<UTF8Tag>(),
@@ -1052,9 +1075,9 @@ static COUNT_ROOT_DATASET: [InstantiationSymbolBase; 5] = [
         ScopeType::Core,
         Some(InstantiationNamespace::new(&[])),
         false,
-        InstantiationSymbolKind::Type(InstantiationType::new(
-            InstantiationTypeKind::BuiltinType(BuiltinType::Runtime),
-        )),
+        InstantiationSymbolKind::Type(InstantiationType::new(InstantiationTypeKind::BuiltinType(
+            BuiltinType::Runtime,
+        ))),
     ),
 ];
 
