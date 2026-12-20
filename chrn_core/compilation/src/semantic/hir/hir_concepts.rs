@@ -11,7 +11,7 @@ use chrn_utils::{
     loop_abort,
 };
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::{
         boundaries::TypeBoundaryFlags,
         builtins::{self, BuiltinType, BuiltinTypeKind},

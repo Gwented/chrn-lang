@@ -6,7 +6,7 @@ use chrn_utils::{
 };
 
 use crate::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
 };
 

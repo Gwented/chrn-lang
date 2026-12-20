@@ -6,7 +6,7 @@ use chrn_utils::{
     intern::{self, Intern, UTF8Tag},
 };
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
 };
 

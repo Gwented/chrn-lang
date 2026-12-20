@@ -1,4 +1,4 @@
-pub mod chrn_classifier;
+pub mod chrn_classified;
 pub mod directive_consts;
 pub mod keywords;
 pub mod lang_config;

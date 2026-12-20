@@ -43,7 +43,7 @@ use chrn_utils::source_utils::source_diagnostic::SourceDiagnosticSummary;
 use chrn_utils::source_utils::source_region::SourceRegion;
 use chrn_utils::source_utils::source_span::SourceSpan;
 use chrn_utils::utils::containers::SpannedContainer;
-use lang::chrn_classifier::{ChrnClassifiable, ChrnClassified};
+use lang::chrn_classified::{ChrnClassifiable, ChrnClassified};
 use lang::keywords::Keyword;
 
 // The CST.

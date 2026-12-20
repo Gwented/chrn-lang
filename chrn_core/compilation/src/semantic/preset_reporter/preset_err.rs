@@ -3,7 +3,7 @@ use chrn_utils::{
     source_utils::{source_diagnostic::SourceDiagnosticBuilder, source_span::SourceSpan},
     utils::containers::SpannedContainer,
 };
-use lang::{chrn_classifier::ChrnClassified, types::boundaries::TypeBoundaryFlags};
+use lang::{chrn_classified::ChrnClassified, types::boundaries::TypeBoundaryFlags};
 
 use crate::{
     lookup::scopes::scopes_concepts::AssociatedScopeKind,

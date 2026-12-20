@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use chrn_utils::id_types::{InternedIdUTF8, ModuleId, ScopeId, SymbolId};
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::builtins::BuiltinTypeKind,
 };
 
@@ -281,7 +281,7 @@ impl AssociatedScopeKind {
 }
 
 impl ChrnClassifiable for AssociatedScopeKind {
-    fn to_classified(&self) -> lang::chrn_classifier::ChrnClassified {
+    fn to_classified(&self) -> lang::chrn_classified::ChrnClassified {
         match self {
             AssociatedScopeKind::Module(_) => ChrnClassified::Module,
             AssociatedScopeKind::Scope(_) => ChrnClassified::Namespace,

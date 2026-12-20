@@ -2,7 +2,7 @@ use std::cmp;
 
 use algoc::{bytes, strings};
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     directive_consts, keywords,
     types::builtins,
 };
@@ -18,7 +18,7 @@ pub enum FuzzyMatch {
 }
 
 impl ChrnClassifiable for FuzzyMatch {
-    fn to_classified(&self) -> lang::chrn_classifier::ChrnClassified {
+    fn to_classified(&self) -> lang::chrn_classified::ChrnClassified {
         match self {
             FuzzyMatch::KW => ChrnClassified::KW,
             FuzzyMatch::Type => ChrnClassified::Type,

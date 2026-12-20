@@ -1,5 +1,5 @@
 use chrn_utils::intern::Intern;
-use lang::chrn_classifier::ChrnClassifiable;
+use lang::chrn_classified::ChrnClassifiable;
 
 use crate::lexer::token::{Token, TokenFloat, TokenIdent, TokenInt, TokenString};
 

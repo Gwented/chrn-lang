@@ -13,7 +13,7 @@ use chrn_utils::{
         source_span::SourceSpan,
     },
 };
-use lang::{chrn_classifier::ChrnClassifiable, keywords::Keyword};
+use lang::{chrn_classified::ChrnClassifiable, keywords::Keyword};
 use macrosc::s_suffix;
 use toolsc::cursors::BasicCursor;
 

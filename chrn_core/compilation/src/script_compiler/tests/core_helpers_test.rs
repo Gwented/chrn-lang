@@ -7,7 +7,9 @@ use chrn_utils::{
 };
 use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
 use dashu_int::IBig;
+use lang::chrn_classified::ChrnClassifiable;
 use lang::types::{
+    boundaries::TypeBoundaryFlags,
     builtins::{BuiltinType, BuiltinTypeKind},
     externs::{ExternPlatformType, java_types::JavaTypeKind, rust_types::RustTypeKind},
 };
@@ -17,6 +19,7 @@ use crate::{
     module::module_concepts::{
         Import, ImportKind, Module, ModuleFlagMetadata, ModuleKind, UserModuleMetadata,
     },
+    resolvers::typechecker::typechecker_concepts::ExpectedKindType,
     script_compiler::{
         ScriptCompiler,
         compiler_consts::{CORE_UNKNOWN, builtin_ty_to_id},
@@ -36,11 +39,13 @@ use crate::{
     },
     semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
     semantic::hir::{
-        hir_concepts::{Type, TypeInfo},
+        hir_concepts::{Type, TypeInfo, TypeKind},
         hir_exprs::{ExprHir, ResolvedExpr, ResolvedExprMetadata},
         hir_impls::FuncSpecificType,
         hir_symbols::{
-            RetTypeBehavior, Symbol, SymbolKind, SymbolOrigin, VarDef, VariableMetadata, VariableState,
+            BuiltinFuncKind, RetTypeBehavior, Symbol, SymbolKind, SymbolOrigin, VarDef,
+            VariableMetadata, VariableState,
+            hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
         },
     },
     semantic::values::{Value, ValueInfo},
@@ -507,7 +512,7 @@ fn core_predicates_have_fixed_bool_return_types() {
 }
 
 #[test]
-fn core_add_starts_without_instances_and_derives_its_return_type() {
+fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
     let compiler = core_only_compiler();
     let core_mod_id = compiler.intrinsic_registry.core_mod_id;
     let core_scope_id = compiler.extract_scope_id(ScopeType::Core, core_mod_id);
@@ -519,21 +524,62 @@ fn core_add_starts_without_instances_and_derives_its_return_type() {
         panic!("core::math must own a scope");
     };
 
-    let add_name_id = intern::INTERNED_ADD.into_tagged::<UTF8Tag>();
-    let sym_id = compiler.scopes[math_scope_id].scope.table.interned_to_sym[&add_name_id];
-    let SymbolKind::Type(type_id) = compiler.syms[sym_id].kind else {
-        panic!("expected core::math::Add to point to a type");
-    };
-    let Type::Func(func_def) = &compiler.types[type_id].ty else {
-        panic!("expected func type at {type_id:?}");
-    };
-    assert!(func_def.instances.is_empty());
-    for param_type in [FuncSpecificType::Integer, FuncSpecificType::Float] {
+    let cases = [
+        (
+            intern::INTERNED_ADD,
+            BuiltinFuncKind::Add,
+            TypeBoundaryFlags::ADD,
+        ),
+        (
+            intern::INTERNED_SUB,
+            BuiltinFuncKind::Sub,
+            TypeBoundaryFlags::SUB,
+        ),
+        (
+            intern::INTERNED_MULT,
+            BuiltinFuncKind::Mult,
+            TypeBoundaryFlags::MULT,
+        ),
+        (
+            intern::INTERNED_DIV,
+            BuiltinFuncKind::Div,
+            TypeBoundaryFlags::DIV,
+        ),
+    ];
+
+    for (name_id, kind, boundary) in cases {
+        let name_id = name_id.into_tagged::<UTF8Tag>();
+        let sym_id = compiler.scopes[math_scope_id].scope.table.interned_to_sym[&name_id];
+        let SymbolKind::Type(type_id) = compiler.syms[sym_id].kind else {
+            panic!("expected {kind:?} to point to a type");
+        };
+        let Type::Func(func_def) = &compiler.types[type_id].ty else {
+            panic!("expected func type at {type_id:?}");
+        };
+
+        assert_eq!(func_def.builtin_kind, kind);
+        assert_eq!(kind.to_classified(), boundary.to_fmt_lowest(), "{kind:?}");
+        assert!(func_def.builtin_kind.form().is_callable(), "{kind:?}");
+        assert!(func_def.instances.is_empty(), "{kind:?}");
+        let layout = &func_def.arg_layout;
+        assert_eq!(layout.args.len(), 2, "{kind:?}");
+        let constraint =
+            FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(boundary)));
+        for arg in &layout.args {
+            assert_eq!(arg.constraints, [constraint], "{kind:?}");
+        }
         assert_eq!(
-            FuncSpecificType::from_builtin_func_kind(func_def.builtin_kind, &[param_type; 2]),
-            param_type,
-            "Add should return the same type as its arguments for {param_type:?}"
+            layout.higher_arg_constraints,
+            [HigherFuncArgConstraint::AllSameInstanceType],
+            "{kind:?}"
         );
+        for param_type in [FuncSpecificType::Integer, FuncSpecificType::Float] {
+            assert_eq!(
+                FuncSpecificType::from_builtin_func_kind(func_def.builtin_kind, &[param_type; 2]),
+                param_type,
+                "{kind:?} should return the same type as its arguments for {param_type:?}"
+            );
+        }
     }
 }
 

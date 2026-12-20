@@ -6,7 +6,7 @@ use chrn_utils::{
     intern::{self, Intern},
     utils::SharedU32,
 };
-use lang::chrn_classifier::{ChrnClassifiable, ChrnClassified};
+use lang::chrn_classified::{ChrnClassifiable, ChrnClassified};
 
 use crate::{
     chrn_config::ChrnConfig,

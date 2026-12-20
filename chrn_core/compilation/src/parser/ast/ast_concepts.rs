@@ -5,7 +5,7 @@ use chrn_utils::{
     utils::containers::SpannedContainer,
 };
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::boundaries::TypeBoundaryFlags,
 };
 
@@ -342,22 +342,22 @@ impl ChrnClassifiable for BinaryOp {
         match self {
             BinaryOp::Add => ChrnClassified::Plus,
             BinaryOp::Sub => ChrnClassified::Hyphen,
-            BinaryOp::Mult => ChrnClassified::Ampersand,
+            BinaryOp::Mult => ChrnClassified::Asterisk,
             BinaryOp::Div => ChrnClassified::Slash,
-            BinaryOp::Greater => ChrnClassified::OpGreater,
-            BinaryOp::Less => ChrnClassified::OpLess,
-            BinaryOp::GreaterOrEq => ChrnClassified::OpGreaterOrEq,
-            BinaryOp::LessOrEq => ChrnClassified::OpLessOrEq,
-            BinaryOp::Mod => ChrnClassified::OpMod,
-            BinaryOp::And => ChrnClassified::OpAnd,
-            BinaryOp::Or => ChrnClassified::OpOr,
-            BinaryOp::EqTo => ChrnClassified::OpEqualTo,
-            BinaryOp::NotEq => ChrnClassified::OpNotEq,
-            BinaryOp::BitOr => ChrnClassified::OpBitOr,
-            BinaryOp::BitAnd => ChrnClassified::OpBitAnd,
-            BinaryOp::BitRightShift => ChrnClassified::OpBitRightShift,
-            BinaryOp::BitLeftShift => ChrnClassified::OpBitLeftShift,
-            BinaryOp::BitXor => ChrnClassified::OpBitXor,
+            BinaryOp::Greater => ChrnClassified::CAngleBracket,
+            BinaryOp::Less => ChrnClassified::OAngleBracket,
+            BinaryOp::GreaterOrEq => ChrnClassified::GreaterOrEq,
+            BinaryOp::LessOrEq => ChrnClassified::LessOrEq,
+            BinaryOp::Mod => ChrnClassified::Percent,
+            BinaryOp::And => ChrnClassified::DoubleAmpersand,
+            BinaryOp::Or => ChrnClassified::DoubleVerticalBar,
+            BinaryOp::EqTo => ChrnClassified::DoubleEquals,
+            BinaryOp::NotEq => ChrnClassified::ExclamationPointEq,
+            BinaryOp::BitOr => ChrnClassified::VerticalBar,
+            BinaryOp::BitAnd => ChrnClassified::Ampersand,
+            BinaryOp::BitRightShift => ChrnClassified::DoubleCAngleBracket,
+            BinaryOp::BitLeftShift => ChrnClassified::DoubleOAngleBracket,
+            BinaryOp::BitXor => ChrnClassified::Caret,
         }
     }
 }
@@ -831,7 +831,7 @@ impl ChrnClassifiable for UnaryOp {
         match self {
             UnaryOp::Not => ChrnClassified::ExclamationPoint,
             UnaryOp::Negate => ChrnClassified::Hyphen,
-            UnaryOp::BitNot => ChrnClassified::OpBitNot,
+            UnaryOp::BitNot => ChrnClassified::Tilde,
         }
     }
 }

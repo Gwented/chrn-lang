@@ -7,7 +7,7 @@ use chrn_utils::{
     utils::containers::SpannedContainer,
 };
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::{boundaries::TypeBoundaryFlags, externs::ExternPlatformType},
 };
 
@@ -679,7 +679,7 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::IsEmpty => ChrnClassified::IsEmpty,
             BuiltinFuncKind::Add => ChrnClassified::Plus,
             BuiltinFuncKind::Sub => ChrnClassified::Hyphen,
-            BuiltinFuncKind::Mult => ChrnClassified::Ampersand,
+            BuiltinFuncKind::Mult => ChrnClassified::Asterisk,
             BuiltinFuncKind::Div => ChrnClassified::Slash,
         }
     }

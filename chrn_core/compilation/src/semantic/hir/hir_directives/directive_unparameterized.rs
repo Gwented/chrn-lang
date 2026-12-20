@@ -1,6 +1,6 @@
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType},
 };
 
@@ -77,7 +77,7 @@ impl DirectiveUnparameterized {
 }
 
 impl ChrnClassifiable for DirectiveUnparameterized {
-    fn to_classified(&self) -> lang::chrn_classifier::ChrnClassified {
+    fn to_classified(&self) -> lang::chrn_classified::ChrnClassified {
         match self {
             DirectiveUnparameterized::Warn => ChrnClassified::DirectiveWarn,
             DirectiveUnparameterized::Ignore => ChrnClassified::DirectiveIgnore,

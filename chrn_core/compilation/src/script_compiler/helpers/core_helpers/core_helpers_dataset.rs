@@ -1200,21 +1200,62 @@ const fn new_core_func(
     );
     new_core_type(name_id, InstantiationTypeKind::Func(func), None)
 }
+const fn new_core_math_func(
+    name_id: InternedId,
+    kind: BuiltinFuncKind,
+    args: &'static [InstantiationFuncArg; 2],
+) -> InstantiationSymbolBase {
+    new_core_func(
+        name_id,
+        kind,
+        TypeBoundaryFlags::all(),
+        false,
+        InstantiationFuncArgLayout::new(args, &[HigherFuncArgConstraint::AllSameInstanceType]),
+    )
+}
+
 //TODO: After functions are changed. After. After. After. Afton.
-pub static MATH_NAMESPACE: [InstantiationSymbolBase; 1] = [new_core_func(
-    intern::INTERNED_ADD,
-    BuiltinFuncKind::Add,
-    TypeBoundaryFlags::all(),
-    false,
-    InstantiationFuncArgLayout::new(
+pub static MATH_NAMESPACE: [InstantiationSymbolBase; 4] = [
+    new_core_math_func(
+        intern::INTERNED_ADD,
+        BuiltinFuncKind::Add,
         &[ADD_ARG, ADD_ARG],
-        &[HigherFuncArgConstraint::AllSameInstanceType],
     ),
-)];
+    new_core_math_func(
+        intern::INTERNED_SUB,
+        BuiltinFuncKind::Sub,
+        &[SUB_ARG, SUB_ARG],
+    ),
+    new_core_math_func(
+        intern::INTERNED_MULT,
+        BuiltinFuncKind::Mult,
+        &[MULT_ARG, MULT_ARG],
+    ),
+    new_core_math_func(
+        intern::INTERNED_DIV,
+        BuiltinFuncKind::Div,
+        &[DIV_ARG, DIV_ARG],
+    ),
+];
 
 const ADD_ARG: InstantiationFuncArg =
     InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
         TypeKind::Boundaries(TypeBoundaryFlags::ADD),
+    ))]);
+
+const SUB_ARG: InstantiationFuncArg =
+    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::SUB),
+    ))]);
+
+const MULT_ARG: InstantiationFuncArg =
+    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::MULT),
+    ))]);
+
+const DIV_ARG: InstantiationFuncArg =
+    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::DIV),
     ))]);
 
 const CHARACTER_MAPPABLE_ARG_LAYOUT: InstantiationFuncArgLayout = InstantiationFuncArgLayout::new(

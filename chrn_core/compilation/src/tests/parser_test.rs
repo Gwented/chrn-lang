@@ -7,6 +7,7 @@ use crate::parser::ast::ast_concepts::{
 use crate::parser::ast::ast_exprs::{AstExpr, PathSegment, TypeExpr};
 use crate::parser::ast::ast_stmts::AstStmt;
 use chrn_utils::id_types::AstId;
+use lang::chrn_classified::ChrnClassifiable;
 
 const FRONT_SECTION_EXPECTED: &str = "expected a front section";
 const NEST_SECTION_EXPECTED: &str = "expected a nest section";
@@ -693,6 +694,47 @@ fn parse_complex_config_nested() {
 // =============================================================================
 
 #[test]
+fn binary_operator_classification_matches_source_spelling() {
+    let cases = [
+        ("+", BinaryOp::Add),
+        ("-", BinaryOp::Sub),
+        ("*", BinaryOp::Mult),
+        ("/", BinaryOp::Div),
+        ("%", BinaryOp::Mod),
+        (">", BinaryOp::Greater),
+        ("<", BinaryOp::Less),
+        (">=", BinaryOp::GreaterOrEq),
+        ("<=", BinaryOp::LessOrEq),
+        ("==", BinaryOp::EqTo),
+        ("!=", BinaryOp::NotEq),
+        ("&&", BinaryOp::And),
+        ("||", BinaryOp::Or),
+        ("&", BinaryOp::BitAnd),
+        ("|", BinaryOp::BitOr),
+        ("^", BinaryOp::BitXor),
+        (">>", BinaryOp::BitRightShift),
+        ("<<", BinaryOp::BitLeftShift),
+    ];
+    let mut src = String::new();
+    for (idx, (operator, _)) in cases.iter().enumerate() {
+        src.push_str(&format!("let x{idx} = a {operator} b\n"));
+    }
+
+    let (ast, diags, _) = parse_text_with_diags(&src);
+    assert!(diags.is_empty(), "{diags:?}");
+    let items = section_items(&ast, SectionKind::Neutral);
+    assert_eq!(items.len(), cases.len());
+    for (&item, (operator, expected_op)) in items.iter().zip(cases) {
+        let var = ast.get_var(item);
+        let AstExpr::BinaryExpr { op, .. } = &var.spanned_expr.inner else {
+            panic!("expected a binary expression for {operator}");
+        };
+        assert_eq!(*op, expected_op, "{operator}");
+        assert_eq!(op.to_classified().to_string(), operator, "{op:?}");
+    }
+}
+
+#[test]
 fn parse_expr_binary_precedence() {
     let text = "let x = 1 + 2 * 3";
     // 1 + 2 * 3 => parsed as 1 + (2 * 3) due to precedence
@@ -883,6 +925,7 @@ fn postfix_expressions_bind_inside_unary_operators() {
             other => panic!("expected Unary({expected_op:?}), got {other:?}"),
         };
         assert_eq!(unary.op, expected_op);
+        assert_eq!(unary.op.to_classified().to_string(), operator.to_string());
         assert_eq!(var.spanned_expr.span.start, 8);
         assert_eq!(var.spanned_expr.span.end, 22);
 

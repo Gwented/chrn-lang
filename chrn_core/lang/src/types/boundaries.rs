@@ -5,7 +5,7 @@ use bitflags::bitflags;
 
 use chrn_utils::intern;
 
-use crate::chrn_classifier::ChrnClassified;
+use crate::chrn_classified::ChrnClassified;
 
 bitflags! {
     /// Constraints that describe what built-in types a value may have.
@@ -28,6 +28,9 @@ bitflags! {
         const ORDERED = 1 << 14;
         const NIL = 1 << 15;
         const ADD = 1 << 16;
+        const SUB = 1 << 17;
+        const MULT = 1 << 18;
+        const DIV = 1 << 19;
     }
 }
 
@@ -54,6 +57,9 @@ bitflags! {
         const ORDERED = 1 << 14;
         const NIL = 1 << 15;
         const ADD = 1 << 16;
+        const SUB = 1 << 17;
+        const MULT = 1 << 18;
+        const DIV = 1 << 19;
     }
 }
 
@@ -108,6 +114,10 @@ impl TypeDomainFlags {
         TypeDomainFlags::NUMERIC_DOMAIN.bits() | TypeDomainFlags::STR.bits(),
     );
 
+    pub const SUB_DOMAIN: TypeDomainFlags = TypeDomainFlags::NUMERIC_DOMAIN;
+    pub const MULT_DOMAIN: TypeDomainFlags = TypeDomainFlags::NUMERIC_DOMAIN;
+    pub const DIV_DOMAIN: TypeDomainFlags = TypeDomainFlags::NUMERIC_DOMAIN;
+
     pub fn to_fmt(self) -> ChrnClassified {
         match self {
             TypeDomainFlags::SIGNED_INTEGER => ChrnClassified::SignedInteger,
@@ -128,6 +138,9 @@ impl TypeDomainFlags {
             TypeDomainFlags::NIL => ChrnClassified::Nil,
             // Should probably be plainly "Add" but we'll see
             TypeDomainFlags::ADD => ChrnClassified::Plus,
+            TypeDomainFlags::SUB => ChrnClassified::Hyphen,
+            TypeDomainFlags::MULT => ChrnClassified::Asterisk,
+            TypeDomainFlags::DIV => ChrnClassified::Slash,
             // This is a bug
             _ => unreachable!("`not_a_bug`"),
         }
@@ -162,6 +175,9 @@ impl TypeBoundaryFlags {
             TypeBoundaryFlags::ORDERED => intern::INTERNED_ORDERED,
             TypeBoundaryFlags::NIL => intern::INTERNED_NIL,
             TypeBoundaryFlags::ADD => intern::INTERNED_ADD,
+            TypeBoundaryFlags::SUB => intern::INTERNED_SUB,
+            TypeBoundaryFlags::MULT => intern::INTERNED_MULT,
+            TypeBoundaryFlags::DIV => intern::INTERNED_DIV,
             _ => unreachable!("`i_am_a_bug`"),
         };
         Some(id.into_tagged::<UTF8Tag>())
@@ -270,6 +286,9 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
                 TypeBoundaryFlags::ADD => ChrnClassified::Plus,
+                TypeBoundaryFlags::SUB => ChrnClassified::Hyphen,
+                TypeBoundaryFlags::MULT => ChrnClassified::Asterisk,
+                TypeBoundaryFlags::DIV => ChrnClassified::Slash,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .expect("`i_am_a_bug`")
@@ -302,6 +321,9 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
                 TypeBoundaryFlags::ADD => ChrnClassified::Plus,
+                TypeBoundaryFlags::SUB => ChrnClassified::Hyphen,
+                TypeBoundaryFlags::MULT => ChrnClassified::Asterisk,
+                TypeBoundaryFlags::DIV => ChrnClassified::Slash,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .expect("`i_am_a_bug`")
@@ -328,6 +350,9 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
                 TypeBoundaryFlags::ADD => ChrnClassified::Plus,
+                TypeBoundaryFlags::SUB => ChrnClassified::Hyphen,
+                TypeBoundaryFlags::MULT => ChrnClassified::Asterisk,
+                TypeBoundaryFlags::DIV => ChrnClassified::Slash,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .collect()
@@ -352,6 +377,9 @@ impl TypeBoundaryFlags {
             TypeBoundaryFlags::ORDERED => TypeDomainFlags::ORDERED_DOMAIN,
             TypeBoundaryFlags::NIL => TypeDomainFlags::NIL,
             TypeBoundaryFlags::ADD => TypeDomainFlags::ADD_DOMAIN,
+            TypeBoundaryFlags::SUB => TypeDomainFlags::SUB_DOMAIN,
+            TypeBoundaryFlags::MULT => TypeDomainFlags::MULT_DOMAIN,
+            TypeBoundaryFlags::DIV => TypeDomainFlags::DIV_DOMAIN,
             _ => unreachable!(),
         }
     }

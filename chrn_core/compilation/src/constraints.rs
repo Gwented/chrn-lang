@@ -6,7 +6,7 @@ use chrn_utils::{
     source_utils::source_span::SourceSpan,
 };
 use lang::{
-    chrn_classifier::ChrnClassifiable,
+    chrn_classified::ChrnClassifiable,
     types::{
         boundaries::TypeBoundaryFlags,
         builtins::{BuiltinTypeMetadataKind, FloatMetadataValue, IntegerMetadataValue},

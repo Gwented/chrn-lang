@@ -16,7 +16,7 @@ use chrn_utils::{
     utils::containers::{SpannedContainer, SpannedContainerRef},
 };
 use lang::{
-    chrn_classifier::{ChrnClassifiable, ChrnClassified},
+    chrn_classified::{ChrnClassifiable, ChrnClassified},
     types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType},
 };
 

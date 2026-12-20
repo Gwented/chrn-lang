@@ -7,7 +7,7 @@ use chrn_utils::{
     },
     utils::containers::SpannedContainer,
 };
-use lang::chrn_classifier::ChrnClassified;
+use lang::chrn_classified::ChrnClassified;
 
 use crate::{
     chrn_config::{ChrnConfig, chrn_perf::ChrnPerfStage},

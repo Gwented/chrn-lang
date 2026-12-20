@@ -1,4 +1,4 @@
-use lang::chrn_classifier::ChrnClassifiable;
+use lang::chrn_classified::ChrnClassifiable;
 
 use crate::semantic::hir::{hir_concepts::TypeKind, hir_symbols::SymbolKindFlat};
 

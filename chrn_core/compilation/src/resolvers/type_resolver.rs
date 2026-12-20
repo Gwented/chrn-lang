@@ -28,7 +28,7 @@ use chrn_utils::source_utils::source_diagnostic::{
 };
 use chrn_utils::source_utils::source_span::{self, SourceSpan};
 use chrn_utils::utils::containers::{SpannedContainer, SpannedContainerRef};
-use lang::chrn_classifier::ChrnClassified;
+use lang::chrn_classified::ChrnClassified;
 use lang::types::builtins::BuiltinType;
 
 use crate::chrn_config::ChrnConfig;

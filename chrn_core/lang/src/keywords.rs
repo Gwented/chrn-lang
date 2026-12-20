@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
-use crate::chrn_classifier::{self, ChrnClassifiable, ChrnClassified};
+use crate::chrn_classified::{ChrnClassifiable, ChrnClassified};
 
 // Embedding clause?
 /// Size in bytes for `@def` and `@end`
@@ -111,7 +111,7 @@ impl Keyword {
 }
 
 impl ChrnClassifiable for Keyword {
-    fn to_classified(&self) -> chrn_classifier::ChrnClassified {
+    fn to_classified(&self) -> ChrnClassified {
         match self {
             Keyword::Struct => ChrnClassified::Struct,
             Keyword::Enum => ChrnClassified::Enum,

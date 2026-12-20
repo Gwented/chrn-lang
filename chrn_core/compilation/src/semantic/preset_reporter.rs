@@ -31,7 +31,7 @@ use chrn_utils::{
     intern::Intern,
     source_utils::{source_diagnostic::SourceDiagnostic, source_region::SourceRegion},
 };
-use lang::chrn_classifier::ChrnClassifiable;
+use lang::chrn_classified::ChrnClassifiable;
 use macrosc::s_suffix;
 
 use super::hir::hir_directives::directive_preprocess_args::DirectiveIntegerArgConstraintErrorKind;
