@@ -271,7 +271,7 @@ fn type_resolver_simple_test() {
         Type::TypeDef(type_def) => {
             assert_eq!(
                 type_def.type_id,
-                TypeId::new(CORE_UNKNOWN),
+                CORE_UNKNOWN,
                 "undeclared_type should resolve to unknown"
             );
         }
@@ -407,7 +407,7 @@ fn type_resolver_complex_test() {
     let val_info = &compiler.val_infos[val_info_id];
     assert_eq!(
         val_info.type_id,
-        TypeId::new(CORE_I64),
+        CORE_I64,
         "CONSTANT should have i64 type"
     );
     assert!(
@@ -453,7 +453,7 @@ fn type_resolver_string_concat_type_test() {
 
     assert_eq!(
         val_info.type_id,
-        TypeId::new(CORE_STR),
+        CORE_STR,
         "String concat result should have str type"
     );
 }
@@ -580,11 +580,11 @@ fn type_resolver_literal_types_match_arbitrary_type_id() {
         }
     };
 
-    assert_eq!(get_type("A"), TypeId::new(CORE_I64));
-    assert_eq!(get_type("B"), TypeId::new(CORE_U64));
-    assert_eq!(get_type("C"), TypeId::new(CORE_BIGINT));
-    assert_eq!(get_type("D"), TypeId::new(CORE_F64));
-    assert_eq!(get_type("E"), TypeId::new(CORE_BIGFLOAT));
+    assert_eq!(get_type("A"), CORE_I64);
+    assert_eq!(get_type("B"), CORE_U64);
+    assert_eq!(get_type("C"), CORE_BIGINT);
+    assert_eq!(get_type("D"), CORE_F64);
+    assert_eq!(get_type("E"), CORE_BIGFLOAT);
 }
 
 fn root_option_expr_and_value<'a>(
@@ -675,7 +675,7 @@ fn type_resolver_evaluates_immediate_and_pending_indexes() {
         let val_info = &resolution.compiler.val_infos[val_info_id];
         assert_eq!(
             concrete_type(&resolution, val_info.type_id),
-            TypeId::new(CORE_CHAR),
+            CORE_CHAR,
             "{name} should have type char"
         );
     }
@@ -834,7 +834,7 @@ fn assert_list_i64_type(resolution: &Resolution, mut type_id: TypeId, depth: usi
         };
         type_id = inner;
     }
-    assert_eq!(concrete_type(resolution, type_id), TypeId::new(CORE_I64));
+    assert_eq!(concrete_type(resolution, type_id), CORE_I64);
 }
 
 #[test]

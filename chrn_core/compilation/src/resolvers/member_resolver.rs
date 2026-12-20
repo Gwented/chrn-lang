@@ -1,5 +1,5 @@
 use chrn_utils::{
-    id_types::{AstId, InternedIdUTF8, MemberId, SymbolId, TypeId, id_tags::TaggedId},
+    id_types::{AstId, InternedIdUTF8, MemberId, SymbolId, id_tags::TaggedId},
     intern::Intern,
     source_utils::source_diagnostic::{
         DiagnosticLevel, SourceDiagnostic, SourceDiagnosticSink, SourceDiagnosticSummary,
@@ -149,7 +149,7 @@ impl MemberResolver<'_> {
                         );
 
                         self.summary.push_diag(builder.build());
-                        TypeId::new(compiler_consts::CORE_UNKNOWN)
+                        compiler_consts::CORE_UNKNOWN
                     } else {
                         type_id.into()
                     }
@@ -178,7 +178,7 @@ impl MemberResolver<'_> {
                     // by making the ast flat so that it carries a member id to an ast member, which
                     // would never cause an issue here since it doesn't have to depend on an inner
                     // part hopefully existing in an ast.
-                    TypeId::new(compiler_consts::CORE_UNKNOWN)
+                    compiler_consts::CORE_UNKNOWN
                 }
             };
 
@@ -287,7 +287,7 @@ impl MemberResolver<'_> {
                                 None,
                             );
                             self.summary.push_diag(builder.build());
-                            TypeId::new(compiler_consts::CORE_UNKNOWN)
+                            compiler_consts::CORE_UNKNOWN
                         } else {
                             type_id
                         }
@@ -310,7 +310,7 @@ impl MemberResolver<'_> {
                             self.interner,
                         );
 
-                        TypeId::new(compiler_consts::CORE_UNKNOWN)
+                        compiler_consts::CORE_UNKNOWN
                     }
                 };
 

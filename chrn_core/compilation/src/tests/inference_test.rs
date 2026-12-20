@@ -23,7 +23,7 @@ fn core_only_compiler() -> ScriptCompiler {
 }
 
 fn push_const_val(compiler: &mut ScriptCompiler, val: Value) -> ValueInfoId {
-    let type_id = infer_type_from_val(compiler, &val).unwrap_or(TypeId::new(CORE_UNKNOWN));
+    let type_id = infer_type_from_val(compiler, &val).unwrap_or(CORE_UNKNOWN);
     let val_id = compiler.vals.push(val);
     compiler
         .val_infos
@@ -74,7 +74,7 @@ const BITWISE: [BinaryOp; 5] = [
     BinaryOp::BitXor,
 ];
 
-fn assert_list_type(compiler: &ScriptCompiler, mut type_id: TypeId, depth: usize, scalar: u32) {
+fn assert_list_type(compiler: &ScriptCompiler, mut type_id: TypeId, depth: usize, scalar: TypeId) {
     for layer in 0..depth {
         let Type::BuiltinTypeInfo(info) = &compiler.types[type_id].ty else {
             panic!(
@@ -87,7 +87,7 @@ fn assert_list_type(compiler: &ScriptCompiler, mut type_id: TypeId, depth: usize
         };
         type_id = inner;
     }
-    assert_eq!(type_id, TypeId::new(scalar));
+    assert_eq!(type_id, scalar);
 }
 
 // -- infer_type_from_val --
@@ -113,8 +113,8 @@ fn infer_val_maps_scalars_to_core_types() {
     for (val, expected) in cases {
         assert_eq!(
             infer_type_from_val(&mut compiler, &val),
-            Some(TypeId::new(expected)),
-            "{:?} should infer core type {}",
+            Some(expected),
+            "{:?} should infer core type {:?}",
             val,
             expected
         );
@@ -157,7 +157,7 @@ fn infer_val_str_does_not_read_the_interner() {
     let out_of_range = InternedId::new(u32::MAX).into_tagged::<UTF8Tag>();
     assert_eq!(
         infer_type_from_val(&mut compiler, &Value::InternedStr(out_of_range)),
-        Some(TypeId::new(CORE_STR))
+        Some(CORE_STR)
     );
 }
 
@@ -336,7 +336,7 @@ fn infer_binary_arithmetic_both_unknown_is_none() {
 fn infer_binary_comparisons_always_produce_bool() {
     let lhs = TypeId::new(100);
     let rhs = TypeId::new(200);
-    let expected = Some(TypeId::new(CORE_BOOL));
+    let expected = Some(CORE_BOOL);
 
     for op in BOOL_PRODUCING {
         for (lhs_unknown, rhs_unknown) in
@@ -354,32 +354,24 @@ fn infer_binary_comparisons_always_produce_bool() {
     }
 }
 
-/// Bitwise ops are pinned to `i64` rather than being endomorphic over the operand type, so a
-/// bitwise op on narrower integers still reports `i64`.
 #[test]
-fn infer_binary_bitwise_always_produces_i64() {
-    let lhs = TypeId::new(100);
-    let rhs = TypeId::new(200);
-    let expected = Some(TypeId::new(CORE_I64));
-
-    for op in BITWISE {
-        for (lhs_unknown, rhs_unknown) in
-            [(false, false), (true, false), (false, true), (true, true)]
-        {
+fn infer_binary_bitwise_and_or_with_bool_operands_produce_bool() {
+    for op in [BinaryOp::BitAnd, BinaryOp::BitOr] {
+        for (lhs, rhs) in [
+            (CORE_BOOL, CORE_BOOL),
+            (CORE_BOOL, CORE_UNKNOWN),
+            (CORE_UNKNOWN, CORE_BOOL),
+        ] {
             assert_eq!(
-                infer_type_from_binary_op(lhs, rhs, lhs_unknown, op, rhs_unknown),
-                expected,
-                "{:?} should produce i64 (lhs_unknown={}, rhs_unknown={})",
-                op,
-                lhs_unknown,
-                rhs_unknown
+                infer_type_from_binary_op(lhs, rhs, lhs == CORE_UNKNOWN, op, rhs == CORE_UNKNOWN),
+                Some(CORE_BOOL),
+                "{op:?} should produce bool for {lhs:?} and {rhs:?}"
             );
         }
     }
 }
 
-/// Only arithmetic consults the unknown flags. Every other op returns a type even when both
-/// operands are unknown, so `None` is exclusive to the arithmetic path.
+/// Every non-arithmetic op returns a type even when both operands are unknown.
 #[test]
 fn infer_binary_only_arithmetic_returns_none() {
     let lhs = TypeId::new(100);
@@ -406,6 +398,8 @@ fn inference_through_type_resolution() {
             let QUOT = 9 / 3
             let CMP = 1 < 2
             let LOGIC = true == false
+            let BOTH = true & false
+            let EITHER = false | true
             let MASK = 6 | 1
             let FLOAT = 1.5 + 2.5
         ",
@@ -416,6 +410,8 @@ fn inference_through_type_resolution() {
         ("QUOT", CORE_I64),
         ("CMP", CORE_BOOL),
         ("LOGIC", CORE_BOOL),
+        ("BOTH", CORE_BOOL),
+        ("EITHER", CORE_BOOL),
         ("MASK", CORE_I64),
         ("FLOAT", CORE_F64),
     ];
@@ -423,8 +419,8 @@ fn inference_through_type_resolution() {
     for (name, expected) in cases {
         assert_eq!(
             type_of(&compiler, &interner, name),
-            TypeId::new(expected),
-            "'{}' should infer core type {}",
+            expected,
+            "'{}' should infer core type {:?}",
             name,
             expected
         );
@@ -446,7 +442,7 @@ fn inference_survives_const_dependency_chain() {
     for name in ["A", "B", "C"] {
         assert_eq!(
             type_of(&compiler, &interner, name),
-            TypeId::new(CORE_I64),
+            CORE_I64,
             "'{}' should infer i64",
             name
         );
@@ -460,18 +456,18 @@ fn intrinsic_constants() -> [(&'static str, TypeId, Value); 4] {
     [
         (
             "i8::MIN",
-            TypeId::new(CORE_I64),
+            CORE_I64,
             Value::ArbitraryInt(ArbitraryIntKind::I64(-128)),
         ),
         (
             "f16::PI",
-            TypeId::new(CORE_F64),
+            CORE_F64,
             Value::ArbitraryFloat(ArbitraryFloatKind::F64(3.140625)),
         ),
-        ("char::NUL", TypeId::new(CORE_CHAR), Value::Char('\0')),
+        ("char::NUL", CORE_CHAR, Value::Char('\0')),
         (
             "str::NEWLINE",
-            TypeId::new(CORE_STR),
+            CORE_STR,
             Value::InternedStr(intern::INTERNED_NEWLINE_VALUE.into_tagged::<UTF8Tag>()),
         ),
     ]

@@ -1220,7 +1220,7 @@ impl ScriptCompiler {
         let ty_kind = match &ty.kind {
             InstantiationTypeKind::BuiltinType(builtin_ty) => {
                 debug_assert_eq!(
-                    type_id.id,
+                    type_id,
                     compiler_consts::builtin_ty_to_id(builtin_ty.kind())
                 );
                 Type::BuiltinTypeInfo(BuiltinTypeInfo::new(builtin_ty.clone()))
@@ -1286,7 +1286,7 @@ impl ScriptCompiler {
         };
 
         // let type_id = self.register_instantiation_type(current_scope_id, base, &var.ty);
-        let type_id = TypeId::new(compiler_consts::builtin_ty_to_id(builtin_ty.kind()));
+        let type_id = compiler_consts::builtin_ty_to_id(builtin_ty.kind());
 
         let expr_id = self.exprs.make_id();
         let val_info_id = self.val_infos.make_id();

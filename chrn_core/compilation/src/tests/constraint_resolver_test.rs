@@ -257,6 +257,29 @@ fn all_operators_test() {
     assert!(matches!(eval("let X = true || false"), Value::Bool(true)));
     assert!(matches!(eval("let X = false || false"), Value::Bool(false)));
 
+    let res = resolve_single_module(
+        "
+            let BOTH = FLAG & true
+            let NEITHER = true & false
+            let EITHER = false | FLAG
+            let NONE = false | false
+            let FLAG = true
+        ",
+        Stage::Constraint,
+    )
+    .expect_ok();
+    for (name, expected) in [
+        ("BOTH", true),
+        ("NEITHER", false),
+        ("EITHER", true),
+        ("NONE", false),
+    ] {
+        assert!(
+            matches!(res.value_of(name), Value::Bool(actual) if actual == expected),
+            "{name} should evaluate to {expected}"
+        );
+    }
+
     // -- Binary: | (BitOr) --
     assert!(matches!(
         eval("let X = 5 | 3"),
@@ -387,6 +410,16 @@ fn arithmetic_error_test() {
     // An unequal first pair must not hide incompatible kinds in a later pair.
     expect_err(r#"let X = (1, 2) == (3, "hi")"#, "cannot apply");
     expect_err("let X = [1, 2] != [true, false]", "cannot apply");
+    expect_err(
+        "let X = true & 1",
+        "type `bool` cannot apply `&` to type `ArbitraryInteger`",
+    );
+    expect_err(
+        "let X = 1 | false",
+        "type `ArbitraryInteger` cannot apply `|` to type `bool`",
+    );
+    expect_err("let X = false & ((1 / 0) == 0)", "cannot divide by zero");
+    expect_err("let X = true | ((1 / 0) == 0)", "cannot divide by zero");
     expect_err(
         "let X = (1, 2) == [1, 2]",
         "type `Tuple<ArbitraryInteger, ArbitraryInteger>` cannot apply `==` to type `List<ArbitraryInteger>`",

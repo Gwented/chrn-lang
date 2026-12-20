@@ -297,7 +297,7 @@ fn namespaced_builtins() -> Vec<(String, TypeId)> {
                 interner
                     .extract_utf8_str(InternedId::new(interned).into_tagged::<UTF8Tag>())
                     .to_string(),
-                TypeId::new(builtin_ty_to_id(builtin_ty.kind())),
+                builtin_ty_to_id(builtin_ty.kind()),
             )
         })
         .collect()

@@ -250,7 +250,7 @@ fn core_builtin_type_id_alignment() {
     {
         // The dataset is loaded sequentially, so an entry's index is the `TypeId` it gets, and the
         // `CORE_*` constant behind `builtin_ty_to_id` must name that same id
-        let core_id = idx as u32;
+        let core_id = TypeId::new(idx as u32);
         assert_eq!(
             builtin_ty_to_id(builtin_ty.kind()),
             core_id,
@@ -258,11 +258,11 @@ fn core_builtin_type_id_alignment() {
             builtin_ty.kind()
         );
 
-        let type_info: &TypeInfo = &compiler.types[TypeId::new(core_id)];
+        let type_info: &TypeInfo = &compiler.types[core_id];
 
         let Type::BuiltinTypeInfo(info) = &type_info.ty else {
             panic!(
-                "expected builtin type at CORE id {core_id}, got {:?}",
+                "expected builtin type at {core_id:?}, got {:?}",
                 type_info.ty
             );
         };
@@ -270,7 +270,7 @@ fn core_builtin_type_id_alignment() {
         assert_eq!(
             info.ty.kind(),
             builtin_ty.kind(),
-            "builtin at CORE id {core_id} does not match the table entry"
+            "builtin at {core_id:?} does not match the table entry"
         );
 
         let sym_id = compiler
@@ -289,7 +289,7 @@ fn core_builtin_type_id_alignment() {
             "implicit built-in identifier must reuse the types namespace symbol"
         );
         let sym = &compiler.syms[sym_id];
-        assert!(matches!(sym.kind, SymbolKind::Type(id) if id == TypeId::new(core_id)));
+        assert!(matches!(sym.kind, SymbolKind::Type(id) if id == core_id));
         assert_eq!(
             sym.name_id,
             InternedId::new(interned).into_tagged::<UTF8Tag>(),
@@ -302,7 +302,7 @@ fn core_builtin_type_id_alignment() {
 #[test]
 fn core_unknown_type_id_alignment() {
     let compiler = core_only_compiler();
-    let type_info = &compiler.types[TypeId::new(CORE_UNKNOWN)];
+    let type_info = &compiler.types[CORE_UNKNOWN];
 
     assert!(
         matches!(type_info.ty, Type::Unknown),
@@ -316,7 +316,7 @@ fn core_boundaries_follow_builtins() {
     let compiler = core_only_compiler();
 
     // Boundaries are pushed directly after the unknown type
-    let first = CORE_UNKNOWN + 1;
+    let first = CORE_UNKNOWN.id + 1;
 
     let types_scope_id = core_types_scope(&compiler);
     for (idx, base) in TYPES_NAMESPACE[BOUNDARIES_RANGE].iter().enumerate() {
@@ -357,7 +357,7 @@ fn core_boundaries_follow_builtins() {
 /// `TypeId` of the first core function, which is pushed after the builtins, the unknown type and
 /// the boundaries
 fn first_core_func_type_id() -> u32 {
-    CORE_UNKNOWN + 1 + BOUNDARIES_RANGE.len() as u32
+    CORE_UNKNOWN.id + 1 + BOUNDARIES_RANGE.len() as u32
 }
 
 fn expect_core_func(base: &InstantiationSymbolBase) -> &InstantiationFunc {
@@ -956,7 +956,7 @@ fn representative_core_namespace_values_are_registered() {
             .unwrap();
         let scope_id = builtin_ns_scope(
             &compiler,
-            TypeId::new(builtin_ty_to_id(owner_kind)),
+            builtin_ty_to_id(owner_kind),
             namespace,
         )
         .unwrap();
@@ -968,7 +968,7 @@ fn representative_core_namespace_values_are_registered() {
         );
         assert!(matches!(found.sym.kind, SymbolKind::Variable(_)));
         assert!(matches!(found.var.meta, VariableMetadata::Generated));
-        assert_eq!(found.val.type_id, TypeId::new(builtin_ty_to_id(value_kind)));
+        assert_eq!(found.val.type_id, builtin_ty_to_id(value_kind));
         assert!(same_value(
             &compiler.vals[found.val.const_val_id.unwrap()],
             &expected
@@ -1167,7 +1167,7 @@ fn representative_float_math_constants_are_loaded() {
         .unwrap();
     let f16_scope = builtin_ns_scope(
         &compiler,
-        TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F16)),
+        builtin_ty_to_id(BuiltinTypeKind::F16),
         f16_entry.2,
     )
     .unwrap();
@@ -1176,7 +1176,7 @@ fn representative_float_math_constants_are_loaded() {
         let rc = registered_constant(&compiler, f16_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(
             rc.val.type_id,
-            TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64))
+            builtin_ty_to_id(BuiltinTypeKind::F64)
         );
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
@@ -1191,7 +1191,7 @@ fn representative_float_math_constants_are_loaded() {
         .unwrap();
     let f32_scope = builtin_ns_scope(
         &compiler,
-        TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F32)),
+        builtin_ty_to_id(BuiltinTypeKind::F32),
         f32_entry.2,
     )
     .unwrap();
@@ -1200,7 +1200,7 @@ fn representative_float_math_constants_are_loaded() {
         let rc = registered_constant(&compiler, f32_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(
             rc.val.type_id,
-            TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64))
+            builtin_ty_to_id(BuiltinTypeKind::F64)
         );
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
@@ -1215,7 +1215,7 @@ fn representative_float_math_constants_are_loaded() {
         .unwrap();
     let f64_scope = builtin_ns_scope(
         &compiler,
-        TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64)),
+        builtin_ty_to_id(BuiltinTypeKind::F64),
         f64_entry.2,
     )
     .unwrap();
@@ -1224,7 +1224,7 @@ fn representative_float_math_constants_are_loaded() {
         let rc = registered_constant(&compiler, f64_scope, name_id.into_tagged::<UTF8Tag>());
         assert_eq!(
             rc.val.type_id,
-            TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64))
+            builtin_ty_to_id(BuiltinTypeKind::F64)
         );
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
@@ -1245,10 +1245,10 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
         (BuiltinTypeKind::Char, 32, 4),
     ];
 
-    let u64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::U64));
+    let u64_type_id = builtin_ty_to_id(BuiltinTypeKind::U64);
 
     for &(kind, expected_bits, expected_bytes) in expected_bits_bytes {
-        let type_id = TypeId::new(builtin_ty_to_id(kind));
+        let type_id = builtin_ty_to_id(kind);
         let entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
             .iter()
             .map(builtin_type_entry)
@@ -1283,7 +1283,7 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
 #[test]
 fn float_namespace_declares_radix_but_integer_namespace_does_not() {
     let compiler = core_only_compiler();
-    let u64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::U64));
+    let u64_type_id = builtin_ty_to_id(BuiltinTypeKind::U64);
 
     for (kind, expected) in [
         (BuiltinTypeKind::F32, Some(2)),
@@ -1295,7 +1295,7 @@ fn float_namespace_declares_radix_but_integer_namespace_does_not() {
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == kind)
             .unwrap();
         let scope_id =
-            builtin_ns_scope(&compiler, TypeId::new(builtin_ty_to_id(kind)), namespace).unwrap();
+            builtin_ns_scope(&compiler, builtin_ty_to_id(kind), namespace).unwrap();
         let has_radix = compiler.scopes[scope_id]
             .scope
             .table
@@ -1324,9 +1324,9 @@ fn float_namespace_declares_radix_but_integer_namespace_does_not() {
 fn representative_char_and_str_constants_are_loaded() {
     let compiler = core_only_compiler();
     let interner = Intern::init();
-    let i64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::I64));
-    let char_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::Char));
-    let str_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::Str));
+    let i64_type_id = builtin_ty_to_id(BuiltinTypeKind::I64);
+    let char_type_id = builtin_ty_to_id(BuiltinTypeKind::Char);
+    let str_type_id = builtin_ty_to_id(BuiltinTypeKind::Str);
 
     let entry = |kind: BuiltinTypeKind| {
         TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
@@ -1348,7 +1348,7 @@ fn representative_char_and_str_constants_are_loaded() {
     let char_ns = entry(BuiltinTypeKind::Char).2;
     let char_scope = builtin_ns_scope(
         &compiler,
-        TypeId::new(builtin_ty_to_id(BuiltinTypeKind::Char)),
+        builtin_ty_to_id(BuiltinTypeKind::Char),
         char_ns,
     )
     .unwrap();
@@ -1371,7 +1371,7 @@ fn representative_char_and_str_constants_are_loaded() {
     let str_ns = entry(BuiltinTypeKind::Str).2;
     let str_scope = builtin_ns_scope(
         &compiler,
-        TypeId::new(builtin_ty_to_id(BuiltinTypeKind::Str)),
+        builtin_ty_to_id(BuiltinTypeKind::Str),
         str_ns,
     )
     .unwrap();
@@ -1395,11 +1395,11 @@ fn representative_char_and_str_constants_are_loaded() {
 fn representative_float_attributes_are_loaded() {
     let compiler = core_only_compiler();
     let interner = Intern::init();
-    let i64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::I64));
-    let u64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::U64));
-    let f64_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F64));
+    let i64_type_id = builtin_ty_to_id(BuiltinTypeKind::I64);
+    let u64_type_id = builtin_ty_to_id(BuiltinTypeKind::U64);
+    let f64_type_id = builtin_ty_to_id(BuiltinTypeKind::F64);
 
-    let f16_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F16));
+    let f16_type_id = builtin_ty_to_id(BuiltinTypeKind::F16);
     let f16_entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
         .iter()
         .map(builtin_type_entry)
@@ -1433,7 +1433,7 @@ fn representative_float_attributes_are_loaded() {
     check_f16_u64("DIGITS", 3);
     check_f16_f64("EPSILON", 0.0009765625);
 
-    let f32_type_id = TypeId::new(builtin_ty_to_id(BuiltinTypeKind::F32));
+    let f32_type_id = builtin_ty_to_id(BuiltinTypeKind::F32);
     let f32_entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
         .iter()
         .map(builtin_type_entry)
@@ -1508,7 +1508,7 @@ fn representative_float_attributes_are_loaded() {
             .map(builtin_type_entry)
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == kind)
             .expect(IEEE_FLOAT_EXPECTED);
-        let scope_id = builtin_ns_scope(&compiler, TypeId::new(builtin_ty_to_id(kind)), entry.2)
+        let scope_id = builtin_ns_scope(&compiler, builtin_ty_to_id(kind), entry.2)
             .expect("IEEE float type should own a metadata namespace");
 
         for (name, expected) in [

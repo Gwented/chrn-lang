@@ -256,8 +256,8 @@ It is recommended that `=>` is used for `override NAME=>types {}` to avoid nesti
 `!=`: Not Equal to
 `&&`: AND
 `||`: OR
-`&`: bit AND
-`|`: bit OR
+`&`: bit AND for integers, eager AND for booleans
+`|`: bit OR for integers, eager OR for booleans
 `^`: bit XOR
 `>>`: bit right shift
 `<<`: bit left shift

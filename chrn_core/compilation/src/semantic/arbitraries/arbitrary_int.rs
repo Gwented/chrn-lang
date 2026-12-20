@@ -21,9 +21,9 @@ impl ArbitraryIntKind {
     /// Returns compile-time `TypeId` for `Self`.
     pub const fn type_id(&self) -> TypeId {
         match self {
-            Self::I64(_) => TypeId::new(compiler_consts::CORE_I64),
-            Self::U64(_) => TypeId::new(compiler_consts::CORE_U64),
-            Self::BigInt(_) => TypeId::new(compiler_consts::CORE_BIGINT),
+            Self::I64(_) => compiler_consts::CORE_I64,
+            Self::U64(_) => compiler_consts::CORE_U64,
+            Self::BigInt(_) => compiler_consts::CORE_BIGINT,
         }
     }
     //WARN: Is this retrying ok?

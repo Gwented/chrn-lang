@@ -30,14 +30,14 @@ pub(crate) fn infer_type_from_val(
     let mut type_id = match val {
         Value::ArbitraryInt(kind) => kind.type_id(),
         Value::ArbitraryFloat(kind) => kind.type_id(),
-        Value::Bool(_) => TypeId::new(compiler_consts::CORE_BOOL),
-        Value::Char(_) => TypeId::new(compiler_consts::CORE_CHAR),
+        Value::Bool(_) => compiler_consts::CORE_BOOL,
+        Value::Char(_) => compiler_consts::CORE_CHAR,
         // May removeee
         Value::Func(func_sym) => {
             //TODO: Maybe we can pick a random instance?
             return None;
         }
-        Value::InternedStr(_) => TypeId::new(compiler_consts::CORE_STR),
+        Value::InternedStr(_) => compiler_consts::CORE_STR,
         Value::Nil => unimplemented!(),
         Value::Tuple(_) | Value::RuntimeStr(_) => unreachable!(),
         // Previous loop makes this impossible
@@ -80,11 +80,18 @@ pub(crate) fn infer_type_from_binary_op(
         | BinaryOp::Or
         | BinaryOp::EqTo
         | BinaryOp::NotEq
-        | BinaryOp::LessOrEq => Some(TypeId::new(compiler_consts::CORE_BOOL)),
-        BinaryOp::BitOr
-        | BinaryOp::BitAnd
-        | BinaryOp::BitRightShift
-        | BinaryOp::BitLeftShift
-        | BinaryOp::BitXor => Some(TypeId::new(compiler_consts::CORE_I64)),
+        | BinaryOp::LessOrEq => Some(compiler_consts::CORE_BOOL),
+        BinaryOp::BitOr | BinaryOp::BitAnd => {
+            if lhs_is_unknown && rhs_is_unknown {
+                Some(compiler_consts::CORE_I64)
+            } else if rhs_is_unknown {
+                Some(lhs_type_id)
+            } else {
+                Some(rhs_type_id)
+            }
+        }
+        BinaryOp::BitRightShift | BinaryOp::BitLeftShift | BinaryOp::BitXor => {
+            Some(compiler_consts::CORE_I64)
+        }
     }
 }

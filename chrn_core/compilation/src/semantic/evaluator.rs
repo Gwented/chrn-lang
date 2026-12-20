@@ -96,11 +96,11 @@ pub fn is_compatible_binary(lhs: &Value, op: BinaryOp, rhs: &Value) -> bool {
                 | (Value::List(_), Value::List(_))
                 | (Value::Tuple(_), Value::Tuple(_))
         ),
-        BinaryOp::BitOr
-        | BinaryOp::BitAnd
-        | BinaryOp::BitRightShift
-        | BinaryOp::BitLeftShift
-        | BinaryOp::BitXor => {
+        BinaryOp::BitOr | BinaryOp::BitAnd => matches!(
+            (lhs, rhs),
+            (Value::ArbitraryInt(_), Value::ArbitraryInt(_)) | (Value::Bool(_), Value::Bool(_))
+        ),
+        BinaryOp::BitRightShift | BinaryOp::BitLeftShift | BinaryOp::BitXor => {
             matches!((lhs, rhs), (Value::ArbitraryInt(_), Value::ArbitraryInt(_)))
         }
     }
@@ -449,18 +449,18 @@ pub fn apply_binary_op_with_limit(
             };
             Some(Value::Bool(is_eq == (op == BinaryOp::EqTo)))
         }
-        BinaryOp::BitOr => match lhs {
-            Value::ArbitraryInt(lhs_inner) => match rhs {
-                Value::ArbitraryInt(rhs_inner) => Some(Value::ArbitraryInt(lhs_inner | rhs_inner)),
-                _ => None,
-            },
+        BinaryOp::BitOr => match (lhs, rhs) {
+            (Value::ArbitraryInt(lhs), Value::ArbitraryInt(rhs)) => {
+                Some(Value::ArbitraryInt(lhs | rhs))
+            }
+            (Value::Bool(lhs), Value::Bool(rhs)) => Some(Value::Bool(lhs | rhs)),
             _ => None,
         },
-        BinaryOp::BitAnd => match lhs {
-            Value::ArbitraryInt(lhs_inner) => match rhs {
-                Value::ArbitraryInt(rhs_inner) => Some(Value::ArbitraryInt(lhs_inner & rhs_inner)),
-                _ => None,
-            },
+        BinaryOp::BitAnd => match (lhs, rhs) {
+            (Value::ArbitraryInt(lhs), Value::ArbitraryInt(rhs)) => {
+                Some(Value::ArbitraryInt(lhs & rhs))
+            }
+            (Value::Bool(lhs), Value::Bool(rhs)) => Some(Value::Bool(lhs & rhs)),
             _ => None,
         },
         BinaryOp::BitRightShift => match lhs {

@@ -667,7 +667,7 @@ impl<'res> TypeResolver<'res> {
                         None,
                     );
                     self.summary.push_diag(builder.build());
-                    TypeId::new(compiler_consts::CORE_UNKNOWN)
+                    compiler_consts::CORE_UNKNOWN
                 } else {
                     type_id
                 }
@@ -681,7 +681,7 @@ impl<'res> TypeResolver<'res> {
                     self.cfg,
                     self.interner,
                 );
-                TypeId::new(compiler_consts::CORE_UNKNOWN)
+                compiler_consts::CORE_UNKNOWN
             }
         };
 
@@ -1008,7 +1008,7 @@ impl<'res> TypeResolver<'res> {
                         self.cfg,
                         self.interner,
                     );
-                    TypeId::new(compiler_consts::CORE_UNKNOWN)
+                    compiler_consts::CORE_UNKNOWN
                 }
             };
 
@@ -3431,7 +3431,7 @@ impl<'res> TypeResolver<'res> {
             Type::BuiltinTypeInfo(BuiltinTypeInfo {
                 ty: BuiltinType::Str,
                 ..
-            }) => TypeId::new(compiler_consts::CORE_CHAR),
+            }) => compiler_consts::CORE_CHAR,
             _ => {
                 let span = match base_resolved_expr.expr_hir {
                     ExprHir::Index { bracket_span, .. } => bracket_span,
@@ -4065,7 +4065,7 @@ impl<'res> TypeResolver<'res> {
             AstExpr::Char(c) => {
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
-                let type_id = TypeId::new(compiler_consts::CORE_CHAR);
+                let type_id = compiler_consts::CORE_CHAR;
 
                 let val = Value::Char(*c);
                 let val_id = self.compiler.vals.push(val);
@@ -4088,7 +4088,7 @@ impl<'res> TypeResolver<'res> {
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
 
-                let type_id = TypeId::new(compiler_consts::CORE_STR);
+                let type_id = compiler_consts::CORE_STR;
 
                 let val = Value::InternedStr(*name_id);
                 let val_id = self.compiler.vals.push(val);
@@ -4200,7 +4200,7 @@ impl<'res> TypeResolver<'res> {
             // What were we doing here?????
             // Also maybe bring back value pre-allocation
             AstExpr::Bool(boolean) => {
-                let type_id = TypeId::new(compiler_consts::CORE_BOOL);
+                let type_id = compiler_consts::CORE_BOOL;
 
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();

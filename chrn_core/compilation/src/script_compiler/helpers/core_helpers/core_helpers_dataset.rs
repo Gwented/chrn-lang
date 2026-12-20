@@ -79,9 +79,9 @@ pub static CORE_NAMESPACE: [InstantiationSymbolBase; 3] = [
 
 // Concrete/Boundary?
 /// Built-in type declaration range
-pub const BUILTIN_TYPES_RANGE: Range<usize> = 0..CORE_UNKNOWN as usize;
+pub const BUILTIN_TYPES_RANGE: Range<usize> = 0..CORE_UNKNOWN.id as usize;
 /// Boundary declaration range
-pub const BOUNDARIES_RANGE: Range<usize> = CORE_UNKNOWN as usize..CORE_UNKNOWN as usize + 11;
+pub const BOUNDARIES_RANGE: Range<usize> = CORE_UNKNOWN.id as usize..CORE_UNKNOWN.id as usize + 11;
 
 /// Core types and boundaries, preserving each group's compatibility-sensitive order.
 pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
