@@ -27,6 +27,7 @@ bitflags! {
         const COLLECTION = 1 << 13;
         const ORDERED = 1 << 14;
         const NIL = 1 << 15;
+        const ADD = 1 << 16;
     }
 }
 
@@ -52,6 +53,7 @@ bitflags! {
         const COLLECTION = 1 << 13;
         const ORDERED = 1 << 14;
         const NIL = 1 << 15;
+        const ADD = 1 << 16;
     }
 }
 
@@ -102,6 +104,10 @@ impl TypeDomainFlags {
             | TypeDomainFlags::CHARACTER_MAPPABLE_DOMAIN.bits(),
     );
 
+    pub const ADD_DOMAIN: TypeDomainFlags = TypeDomainFlags::from_bits_retain(
+        TypeDomainFlags::NUMERIC_DOMAIN.bits() | TypeDomainFlags::STR.bits(),
+    );
+
     pub fn to_fmt(self) -> ChrnClassified {
         match self {
             TypeDomainFlags::SIGNED_INTEGER => ChrnClassified::SignedInteger,
@@ -120,6 +126,8 @@ impl TypeDomainFlags {
             TypeDomainFlags::COLLECTION => ChrnClassified::Collection,
             TypeDomainFlags::ORDERED => ChrnClassified::Ordered,
             TypeDomainFlags::NIL => ChrnClassified::Nil,
+            // Should probably be plainly "Add" but we'll see
+            TypeDomainFlags::ADD => ChrnClassified::Plus,
             // This is a bug
             _ => unreachable!("`not_a_bug`"),
         }
@@ -153,6 +161,7 @@ impl TypeBoundaryFlags {
             TypeBoundaryFlags::COLLECTION => intern::INTERNED_COLLECTION,
             TypeBoundaryFlags::ORDERED => intern::INTERNED_ORDERED,
             TypeBoundaryFlags::NIL => intern::INTERNED_NIL,
+            TypeBoundaryFlags::ADD => intern::INTERNED_ADD,
             _ => unreachable!("`i_am_a_bug`"),
         };
         Some(id.into_tagged::<UTF8Tag>())
@@ -260,6 +269,7 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::COLLECTION => ChrnClassified::Collection,
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
+                TypeBoundaryFlags::ADD => ChrnClassified::Plus,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .expect("`i_am_a_bug`")
@@ -291,6 +301,7 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::COLLECTION => ChrnClassified::Collection,
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
+                TypeBoundaryFlags::ADD => ChrnClassified::Plus,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .expect("`i_am_a_bug`")
@@ -316,6 +327,7 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::COLLECTION => ChrnClassified::Collection,
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
+                TypeBoundaryFlags::ADD => ChrnClassified::Plus,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .collect()
@@ -339,6 +351,7 @@ impl TypeBoundaryFlags {
             TypeBoundaryFlags::COLLECTION => TypeDomainFlags::COLLECTION_DOMAIN,
             TypeBoundaryFlags::ORDERED => TypeDomainFlags::ORDERED_DOMAIN,
             TypeBoundaryFlags::NIL => TypeDomainFlags::NIL,
+            TypeBoundaryFlags::ADD => TypeDomainFlags::ADD_DOMAIN,
             _ => unreachable!(),
         }
     }

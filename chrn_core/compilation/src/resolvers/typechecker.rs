@@ -7,7 +7,7 @@ pub mod typechecker_concepts;
 
 use chrn_utils::{
     arena::Arena,
-    id_types::{SymbolId, TypeId, ValueId},
+    id_types::{ExprId, SymbolId, TypeId, ValueId},
     intern::Intern,
 };
 use lang::types::builtins::BuiltinType;
@@ -19,8 +19,9 @@ use crate::{
     script_compiler::ScriptCompiler,
     semantic::{
         hir::{
-            hir_concepts::{Type, TypeInfo},
-            hir_symbols::SymbolKind,
+            hir_concepts::{Type, TypeInfo, TypeKind},
+            hir_exprs::ExprHir,
+            hir_symbols::{SymbolKind, VariableState},
         },
         values::Value,
     },
@@ -114,25 +115,10 @@ pub fn check_val_aligns_with_ty(
         let ty = &compiler.types[ground_required_type_id].ty;
         let val = &compiler.vals[constrained_val_id];
         match (ty, val) {
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::ArbitraryInt(arbitrary_int_kind)) => {
-            //     todo!()
-            // }
-            // (
-            //     Type::BuiltinTypeInfo(builtin_type_info),
-            //     Value::ArbitraryFloat(arbitrary_float_kind),
-            // ) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Bool(_)) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Char(_)) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Func(symbol_id)) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::Tuple(value_info_ids)) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::List(value_info_ids)) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::InternedStr(tagged_id)) => todo!(),
-            // (Type::BuiltinTypeInfo(builtin_type_info), Value::RuntimeStr(_)) => todo!(),
-            // (Type::BuiltinTypeInfo(info), Value::Unknown) => {todo!()}
             (Type::BuiltinTypeInfo(info), _) => {
                 break check_val_aligns_with_ty_builtin(compiler, &info.ty, constrained_val_id);
             }
-            // Ignore until functions are thought through.
+            // TODO:
             // (Type::Func(func_def), Value::ArbitraryInt(arbitrary_int_kind)) => todo!(),
             // (Type::Func(func_def), Value::ArbitraryFloat(arbitrary_float_kind)) => todo!(),
             // (Type::Func(func_def), Value::Bool(_)) => todo!(),
@@ -392,6 +378,12 @@ where
 {
     match expected.into() {
         ExpectedKindType::AnyBuiltin => compiler.check_builtin(type_id),
+        ExpectedKindType::Kind(TypeKind::Boundaries(expected_boundaries)) => {
+            let Some(boundaries) = Type::boundaries(compiler, type_id) else {
+                return false;
+            };
+            boundaries.overlaps(expected_boundaries)
+        }
         ExpectedKindType::Kind(expected_ty) => Type::to_kind(compiler, type_id) == expected_ty,
     }
 }
@@ -470,5 +462,52 @@ pub fn check_cfg_memb_complex(compiler: &ScriptCompiler, sym_id: SymbolId) -> bo
         // Only override section symbols can access a namespace in it's config root.
         SymbolKind::Namespace => true,
         SymbolKind::Variable(_) | SymbolKind::ExternType(_) => false,
+    }
+}
+
+/// Returns `true` if anything within the given `expr_id` == `Type::Unknown`
+pub fn has_any_unknown(compiler: &ScriptCompiler, expr_id: ExprId) -> bool {
+    has_unknown_expr(compiler, expr_id, false)
+}
+
+fn has_unknown_expr(compiler: &ScriptCompiler, expr_id: ExprId, check_call_res: bool) -> bool {
+    let expr = &compiler.exprs[expr_id];
+    let has_unknown_input = |expr_id| has_unknown_expr(compiler, expr_id, true);
+    let type_is_unknown = || compiler.check_unknown(expr.type_id);
+
+    match &expr.expr_hir {
+        ExprHir::LiteralVal(val_info_id) => {
+            compiler.check_unknown(compiler.val_infos[*val_info_id].type_id)
+        }
+        ExprHir::Var(sym_id) => match compiler.syms[*sym_id].kind {
+            SymbolKind::Type(type_id) => compiler.check_unknown(type_id),
+            SymbolKind::Variable(var_id) => match compiler.vars[var_id].state {
+                VariableState::ReservedTypeSlot(_) => true,
+                VariableState::Known(val_info_id) => {
+                    compiler.check_unknown(compiler.val_infos[val_info_id].type_id)
+                }
+            },
+            SymbolKind::Namespace | SymbolKind::ExternType(_) => false,
+        },
+        ExprHir::Call { caller, args } => {
+            // The root call starts with an unknown result while its inputs are checked.
+            // A nested call's result is itself an input, so its type must be known.
+            // For example, add(unknown_fn(4), 5) needs to account for the nested function since if
+            // it's input is unknown then the overall call is unknown.
+            (check_call_res && type_is_unknown())
+                || compiler.check_unknown(compiler.exprs[*caller].type_id)
+                || has_unknown_input(*caller)
+                || args.iter().copied().any(has_unknown_input)
+        }
+        ExprHir::Unary { operand, .. } => type_is_unknown() || has_unknown_input(*operand),
+        ExprHir::Index { base, idx, .. } => {
+            type_is_unknown() || has_unknown_input(*base) || has_unknown_input(*idx)
+        }
+        ExprHir::BinaryExpr { lhs, rhs, .. } => {
+            type_is_unknown() || has_unknown_input(*lhs) || has_unknown_input(*rhs)
+        }
+        ExprHir::Array(expr_ids) | ExprHir::Tuple(expr_ids) => {
+            type_is_unknown() || expr_ids.iter().copied().any(has_unknown_input)
+        }
     }
 }

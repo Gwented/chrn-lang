@@ -22,17 +22,18 @@ use chrn_utils::{
     source_utils::source_span::SourceSpan,
 };
 
-use crate::id_tag_decls::DirectiveUnparameterizedTag;
+use crate::id_tag_decls::{DirectiveUnparameterizedTag, FuncInstanceTag};
 use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
 use crate::script_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
 };
 use crate::semantic::canonical_repre::IdentOption;
+use crate::semantic::hir::hir_impls::{FuncInstance, FuncInstanceKey};
 use crate::semantic::values::Value;
 use crate::{
     id_tag_decls::{
         AliasTag, ConfigMemberTag, ConfigRootTag, DirectiveParameterizedTag, DirectiveTag, EnumTag,
-        FieldTag, FuncTag, MultiTypeAssignmentTag, OptionAssignmentMemberTag,
+        FieldTag, FuncDefTag, MultiTypeAssignmentTag, OptionAssignmentMemberTag,
         OptionAssignmentRootTag, StructTag, TypeDefTag, VarTag, VariantTag,
     },
     lookup::scopes::{
@@ -49,8 +50,8 @@ use crate::{
         core_helpers::core_helpers_dataset as core_helpers,
         extern_helpers::{self},
         instantiation_symbols::{
-            InstantiationSymbolBase, InstantiationSymbolKind, InstantiationTypeKind,
-            InstantiationVar,
+            InstantiationFuncDefKind, InstantiationSymbolBase, InstantiationSymbolKind,
+            InstantiationTypeKind, InstantiationVar,
         },
     },
     semantic::{
@@ -65,8 +66,8 @@ use crate::{
                 MultiTypeAssignment, OptionAssignmentMember, OptionAssignmentRoot,
             },
             hir_symbols::{
-                AliasDef, EnumDef, FieldRepre, FuncDef, MemberSymbolKind, StructDef, Symbol,
-                SymbolKind, SymbolOrigin, TypeDef, VarDef, VariableMetadata, VariableState,
+                AliasDef, EnumDef, FieldRepre, FuncDef, FuncDefKind, MemberSymbolKind, StructDef,
+                Symbol, SymbolKind, SymbolOrigin, TypeDef, VarDef, VariableMetadata, VariableState,
                 VariantRepre,
             },
         },
@@ -92,6 +93,7 @@ pub struct ScriptCompiler {
     pub exprs: Arena<ResolvedExpr, ExprId>,
     /// Held `Symbol`s
     pub syms: Arena<Symbol, SymbolId>,
+    pub func_instance_key_to_func_instance: HashMap<FuncInstanceKey, FuncInstance>,
     /// Held `ImplHir`s
     pub impls: Arena<ImplHir, ImplId>,
     /// All symbols considered a "member" of another. This is here to serve the same purpose of a
@@ -104,11 +106,11 @@ pub struct ScriptCompiler {
     pub vars: Arena<VarDef, VariableId>,
     /// `ConfigRoot` arena
     pub cfgs: Arena<ConfigRoot, ConfigRootId>,
-    /// Contains compiler generated directives. No user input driven directives exist currently.
+    /// `Directive` arena
     pub directives: Arena<Directive, DirectiveId>,
     /// `ScopeInfo` arena
     pub scopes: Arena<ScopeInfo, ScopeId>,
-    /// Information regarding intrinsic data such as core's `ModuleId`
+    /// Intrinsic compiler metadata
     pub intrinsic_registry: IntrinsicRegistry,
     /// Current stage the compiler is in
     pub comp_stage: CompilerStage,
@@ -141,7 +143,7 @@ impl ScriptCompiler {
         let import_count = import_len + mod_count;
         // - 1 because core doesn't give itself core, but is semantically counted in the `mod_count`
         // + 1
-        let mod_addition = mod_count + import_count - 1;
+        let mod_addition = (mod_count - 1) + import_count;
         // Built-ins with an intrinsic namespace, such as `i8::MAX`, each own a scope and push
         // symbols of their own while core loads.
         let ns_counts = core_helpers::core_instantiation_reservations();
@@ -151,7 +153,10 @@ impl ScriptCompiler {
             mods,
             // + 1 for `Type::Unknown`, which has no declaration.
             types: Arena::with_capacity(
-                core_helpers::TYPES_NAMESPACE.len() + core_helpers::FUNCS_NAMESPACE.len() + 1,
+                core_helpers::TYPES_NAMESPACE.len()
+                    + 1
+                    + core_helpers::FUNCS_NAMESPACE.len()
+                    + core_helpers::MATH_NAMESPACE.len(),
             ),
             val_infos: Arena::with_capacity(ns_counts.variables),
             vals: Arena::with_capacity(ns_counts.variables),
@@ -159,12 +164,14 @@ impl ScriptCompiler {
             syms: Arena::with_capacity(
                 core_helpers::TYPES_NAMESPACE.len()
                     + core_helpers::FUNCS_NAMESPACE.len()
+                    + core_helpers::MATH_NAMESPACE.len()
                     + mod_addition
                     + ns_counts.symbols,
             ),
             sym_membs: Arena::new(),
             impls: Arena::new(),
             impl_membs: Arena::new(),
+            func_instance_key_to_func_instance: HashMap::new(),
             vars: Arena::with_capacity(ns_counts.variables),
             cfgs: Arena::new(),
             scopes: Arena::with_capacity(scope_capacity),
@@ -340,7 +347,7 @@ impl ScriptCompiler {
         }
     }
 
-    pub(super) fn get_func(&self, sym_id: TaggedId<SymbolId, FuncTag>) -> &FuncDef {
+    pub(super) fn get_func(&self, sym_id: TaggedId<SymbolId, FuncDefTag>) -> &FuncDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
                 SymbolKind::Type(type_id) => match &self.types[*type_id].ty {
@@ -352,7 +359,7 @@ impl ScriptCompiler {
         }
     }
 
-    pub(super) fn get_func_mut(&mut self, sym_id: TaggedId<SymbolId, FuncTag>) -> &mut FuncDef {
+    pub(super) fn get_func_mut(&mut self, sym_id: TaggedId<SymbolId, FuncDefTag>) -> &mut FuncDef {
         match self
             .syms
             .get_mut(sym_id.inner())
@@ -467,18 +474,22 @@ impl ScriptCompiler {
         }
     }
 
-    // pub(super) fn get_directive_unparameterized(
-    //     &self,
-    //     sym_id: TaggedId<SymbolId, DirectiveTag>,
-    // ) -> &DirectiveUnparameterized {
-    //     match &self.syms[sym_id.inner()] {
-    //         sym_info => match &sym_info.kind {
-    //             SymbolKind::Directive(directive_id) => &self.directives[*directive_id],
-    //             _ => unreachable!(),
-    //         },
-    //     }
-    // }
-    //
+    pub fn get_func_instance(&self, impl_id: TaggedId<ImplId, FuncInstanceTag>) -> &FuncInstance {
+        match &self.impls[impl_id.inner()].kind {
+            ImplHirKind::FuncInstance(func) => func,
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn get_func_instance_mut(
+        &mut self,
+        impl_id: TaggedId<ImplId, FuncInstanceTag>,
+    ) -> &mut FuncInstance {
+        match &mut self.impls[impl_id.inner()].kind {
+            ImplHirKind::FuncInstance(func) => func,
+            _ => unreachable!(),
+        }
+    }
 
     pub(super) fn get_directive(&self, impl_id: TaggedId<ImplId, DirectiveTag>) -> &Directive {
         match &self.impls[impl_id.inner()] {
@@ -1216,13 +1227,7 @@ impl ScriptCompiler {
             }
             InstantiationTypeKind::Boundary(flags) => Type::Boundaries(*flags),
             InstantiationTypeKind::Func(func) => {
-                // TODO: Registration ordering issssueee
-                let InstantiationTypeKind::BuiltinType(ret_type) = &func.ret_type.kind else {
-                    unreachable!("Must be built-in for now")
-                };
-                let ret_type_id = TypeId::new(compiler_consts::builtin_ty_to_id(ret_type.kind()));
-                let func_def =
-                    func.to_func_def(sym_id.into_tagged::<FuncTag>(), base.name_id, ret_type_id);
+                let func_def = func.to_func_def(sym_id.into_tagged::<FuncDefTag>(), base.name_id);
                 Type::Func(func_def)
             }
         };
@@ -1452,9 +1457,7 @@ impl ScriptCompiler {
     //TEST:
     /// Pushes `ty_info` into `self.types` and returns it's `TypeId`
     pub fn push_ty(&mut self, ty_info: TypeInfo) -> TypeId {
-        let type_id = self.types.make_id();
-        self.types.push(ty_info);
-        type_id
+        self.types.push(ty_info)
     }
 }
 

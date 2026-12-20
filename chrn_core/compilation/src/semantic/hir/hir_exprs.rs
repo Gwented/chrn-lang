@@ -37,6 +37,7 @@ pub struct ResolvedExpr {
     /// What other exprs this expr is dependent on
     pub inputs: Vec<ExprId>,
     /// Whether or not there is a symbol higher upon the tree of exprs.
+    /// A user MUST be set for dependency tracking to work at all.
     ///
     /// User -> User -> None
     pub user: Option<ExprId>,

@@ -568,7 +568,7 @@ fn symbol_completion_kind(compiler: &ScriptCompiler, sym: &Symbol) -> Completion
                     CompletionItemKind::STRUCT
                 }
                 Type::Alias(_) => CompletionItemKind::FUNCTION,
-                Type::Func(func_def) => match func_def.kind.form() {
+                Type::Func(func_def) => match func_def.builtin_kind.form() {
                     FuncForm::Call => CompletionItemKind::FUNCTION,
                     FuncForm::Predicate => CompletionItemKind::CONSTANT,
                 },
@@ -588,7 +588,7 @@ fn symbol_completion_kind(compiler: &ScriptCompiler, sym: &Symbol) -> Completion
                     CompletionItemKind::VARIABLE
                 }
                 Type::Alias(_) => CompletionItemKind::FUNCTION,
-                Type::Func(func_def) => match func_def.kind.form() {
+                Type::Func(func_def) => match func_def.builtin_kind.form() {
                     FuncForm::Call => CompletionItemKind::FUNCTION,
                     FuncForm::Predicate => CompletionItemKind::CONSTANT,
                 },
@@ -679,7 +679,7 @@ fn is_call_symbol(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
     };
     let mut type_id = type_id;
     let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
-    matches!(&compiler.types[checked.inner].ty, Type::Func(func) if matches!(func.kind.form(), FuncForm::Call))
+    matches!(&compiler.types[checked.inner].ty, Type::Func(func) if matches!(func.builtin_kind.form(), FuncForm::Call))
 }
 
 fn is_intrinsic_namespace(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
@@ -1608,7 +1608,7 @@ fn classify_id_token(
                                 return Some(SemanticTokenType::Function.as_u32());
                             }
                             Type::Func(func_def) => {
-                                return Some(match func_def.kind.form() {
+                                return Some(match func_def.builtin_kind.form() {
                                     FuncForm::Call => SemanticTokenType::Function.as_u32(),
                                     FuncForm::Predicate => SemanticTokenType::String.as_u32(),
                                 });

@@ -121,6 +121,7 @@ macro_rules! id_type_impl_u16 {
     }
 }
 
+//TODO: Put compiler-specific ids in cmpiler
 // All id type instantiations of u32
 id_type_impl_u32!(
     InternedId,

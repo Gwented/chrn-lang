@@ -1,6 +1,7 @@
 //! General resolution functions
 
-use chrn_utils::intern::UTF8Tag;
+use chrn_utils::id_types::ValueId;
+use chrn_utils::intern::{Intern, UTF8Tag};
 pub(crate) mod resolution_concepts;
 pub(crate) mod resolution_helpers;
 
@@ -10,7 +11,12 @@ use chrn_utils::{
 };
 use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
 
-use crate::semantic::resolution::resolution_concepts::FoundStaticAccessInfo;
+use crate::chrn_config::ChrnConfig;
+use crate::parser::ast::ast_concepts::BinaryOp;
+use crate::semantic::evaluator;
+use crate::semantic::hir::hir_symbols::{BuiltinFuncKind, hir_funcs};
+use crate::semantic::resolution::resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult};
+use crate::semantic::values::Value;
 use crate::{
     lookup::scopes::{
         self,
@@ -446,6 +452,51 @@ pub fn resolve_static_access(
     // Since len must be > 1 we know it's `NamespaceOnly`
     let info = FoundStaticAccessInfo::new(current_scope, ScopeLookupPattern::NamespaceOnly);
     StaticAccessResult::Found(info)
+}
+
+//TEST:
+pub fn resolve_func(
+    compiler: &ScriptCompiler,
+    kind: BuiltinFuncKind,
+    args: &[ValueId],
+    interner: &mut Intern,
+    cfg: &ChrnConfig,
+) -> ResolveFuncResult {
+    match kind {
+        BuiltinFuncKind::Add
+        | BuiltinFuncKind::Sub
+        | BuiltinFuncKind::Mult
+        | BuiltinFuncKind::Div => {
+            let op = match kind {
+                BuiltinFuncKind::Add => BinaryOp::Add,
+                BuiltinFuncKind::Sub => BinaryOp::Sub,
+                BuiltinFuncKind::Mult => BinaryOp::Mult,
+                BuiltinFuncKind::Div => BinaryOp::Div,
+                _ => unreachable!(),
+            };
+            // Is invariant based where this shouldn't be used unless prior checks were done so a
+            // debug_assert is done instead of a classified error
+            debug_assert!(args.len() == 2);
+            let lhs = &compiler.vals[args[0]];
+            let rhs = &compiler.vals[args[1]];
+            let res = evaluator::apply_binary_op_with_limit(
+                compiler,
+                lhs,
+                op,
+                rhs,
+                interner,
+                cfg.max_numeric_bits() as u64,
+            );
+            ResolveFuncResult::BinaryOpResult(res)
+        }
+        BuiltinFuncKind::IsEmpty => todo!(),
+        BuiltinFuncKind::IsWhitespace => todo!(),
+        BuiltinFuncKind::Contains => todo!(),
+        BuiltinFuncKind::Range => todo!(),
+        BuiltinFuncKind::StartsW => todo!(),
+        BuiltinFuncKind::EndsW => todo!(),
+        BuiltinFuncKind::Equals => todo!(),
+    }
 }
 
 // I KNOW WHAT THIS LOOKS LIKE BUT IT MIGHT BECOME MORE THAN THIS SO IT STILL GETS ITS OWN FUNCTION

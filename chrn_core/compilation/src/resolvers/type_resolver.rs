@@ -65,29 +65,32 @@ use crate::semantic::arbitraries::{
 use crate::semantic::checker_helpers::{DuplicateIdentResult, DuplicateTracker};
 use crate::semantic::compilation_unit::CompilationUnit;
 use crate::semantic::evaluator::{BinaryOpResult, UnaryOpResult};
-use crate::semantic::hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo};
+use crate::semantic::hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo, TypeKind};
 use crate::semantic::hir::hir_directives::{DirectiveClass, DirectivePreprocessSchema};
 use crate::semantic::hir::hir_exprs::{
     ExprHir, Param, PossibleMember, ResolvedExpr, ResolvedExprMetadata, UserResolvedExprMetadata,
 };
 use crate::semantic::hir::hir_impls::{
     ConfigMember, ConfigMemberCommon, ConfigMemberComplexMetadata, ConfigMemberMetadataKind,
-    ConfigMemberOverrideMetadata, ConfigRootMetadataKind, ImplMemberKind,
-    LinkedConfigOverrideMemberKind, MultiTypeAssignment, OptionAssignmentMember,
-    OptionAssignmentRoot,
+    ConfigMemberOverrideMetadata, ConfigRootMetadataKind, FuncInstance, FuncInstanceKey,
+    FuncSpecificType, ImplMemberKind, LinkedConfigOverrideMemberKind, MultiTypeAssignment,
+    OptionAssignmentMember, OptionAssignmentRoot,
 };
-use crate::semantic::hir::hir_symbols::hir_funcs::{FuncArgConstraint, FuncArgLayout};
+use crate::semantic::hir::hir_symbols::hir_funcs::{
+    FuncArgConstraint, FuncArgLayout, HigherFuncArgConstraint,
+};
 use crate::semantic::hir::hir_symbols::{
-    Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata, VariableState,
+    FuncDefKind, Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata,
+    VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
     IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
 use crate::semantic::resolution::resolution_helpers;
-use crate::semantic::values::{Value, ValueInfo};
+use crate::semantic::values::{CONST_VALUE_EXPECTED, Value, ValueInfo};
 use crate::semantic::{checker_helpers, evaluator, inference, preset_reporter, resolution};
-use crate::walk_type_id_deferred;
+use crate::{constraints, walk_type_id_deferred};
 
 use crate::resolvers::type_resolver::type_context::{
     ParentInfo, ParentState, ParentStateBase, PendingEnv, PendingExpr, PendingExprKind,
@@ -3160,7 +3163,16 @@ impl<'res> TypeResolver<'res> {
                     None
                 };
             }
-            ExprHir::Call { caller, args } => todo!(),
+            ExprHir::Call { caller, args } => {
+                dbg!("second");
+                Self::resolve_call(
+                    pending_env.compiler,
+                    pending_env.cfg,
+                    pending_env.interner,
+                    current_expr_id,
+                );
+                todo!("Gow");
+            }
             ExprHir::Tuple(_) => {
                 (has_resolved_ty, has_const_val) =
                     Self::refresh_tuple(pending_env.compiler, current_expr_id);
@@ -4215,6 +4227,9 @@ impl<'res> TypeResolver<'res> {
                 args: arg_exprs,
             } => {
                 // The "Call" in "Call(x, y)"
+
+                //TODO: We need to make sure this is actually a function's expr id
+                //Is there question as to if this is a function? Aare we halluciatninating?
                 let caller_id = self.register_expr(
                     parent_sym_id_opt,
                     caller,
@@ -4224,9 +4239,11 @@ impl<'res> TypeResolver<'res> {
                     scope_type,
                     env,
                 )?;
-                //WARN: Does this need something?
-                let type_id = self.compiler.exprs[caller_id].type_id;
-                let mut call_args: Vec<ExprId> = Vec::with_capacity(arg_exprs.len());
+                //TODO: type id assignment is wrong here, we should be basing this off the
+                //call's result not literally giving the function definition's type id to this.
+                //We don't know the type id of the result until we know the function and the inputs
+                //as a whole.
+                let mut call_arg_ids: Vec<ExprId> = Vec::with_capacity(arg_exprs.len());
 
                 for sp_expr in arg_exprs {
                     let arg = self.register_expr(
@@ -4238,18 +4255,31 @@ impl<'res> TypeResolver<'res> {
                         scope_type,
                         env,
                     )?;
+                    // dbg!(&self.compiler.val_infos[self.compiler.exprs[arg].val_info_id]);
 
-                    call_args.push(arg);
+                    call_arg_ids.push(arg);
                 }
 
-                let expr_id = self.compiler.exprs.make_id();
+                //-- Could be fn
+
+                let type_id = self
+                    .compiler
+                    .push_ty(TypeInfo::new(Type::Unknown, env.current_mod));
+
+                let final_expr_id = self.compiler.exprs.make_id();
+
+                for arg_expr_id in call_arg_ids.iter().copied() {
+                    let expr = &mut self.compiler.exprs[arg_expr_id];
+                    expr.user = Some(final_expr_id);
+                }
+
                 let val_info_id = self.compiler.val_infos.make_id();
 
-                let inputs = call_args.clone();
+                let inputs = call_arg_ids.clone();
 
                 let expr_hir = ExprHir::Call {
                     caller: caller_id,
-                    args: call_args,
+                    args: call_arg_ids,
                 };
                 // Are the arguments inputs if they are the expression itself?
                 let resolved_expr = ResolvedExpr::new(
@@ -4259,12 +4289,15 @@ impl<'res> TypeResolver<'res> {
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     inputs,
                 );
-                let val_info = ValueInfo::new(type_id, expr_id, None);
+                let val_info = ValueInfo::new(type_id, final_expr_id, None);
 
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.val_infos.push(val_info);
 
-                Ok(expr_id)
+                // Checks after so that the function may be re-used for `traverse_expr`
+                Self::resolve_call(self.compiler, self.cfg, self.interner, final_expr_id)?;
+
+                Ok(final_expr_id)
             }
             AstExpr::Index {
                 base,
@@ -4599,6 +4632,145 @@ impl<'res> TypeResolver<'res> {
                 Ok(array_expr_id)
             }
         }
+    }
+
+    //TODO: Maybe
+    // enum ResolutionOutput {
+    //     Nothing,
+    //     TypeOnly(TypeId),
+    //     TypeAndVal(Type, ValueId)
+    // }
+
+    //TODO: Split actual attempt to call the function into something else
+    /// Expects a `Call` expr to be given
+    fn resolve_call(
+        compiler: &mut ScriptCompiler,
+        cfg: &ChrnConfig,
+        interner: &mut Intern,
+        call_expr_id: ExprId,
+        //FIX: Return rigth thing
+    ) -> Result<bool, PresetErr> {
+        if typechecker::has_any_unknown(compiler, call_expr_id) {
+            return Ok(false);
+        }
+
+        //NOTE: Callers that are correct cannot have a const val since function defininitons cannot have
+        // const values
+        let outer_call_expr = &compiler.exprs[call_expr_id];
+        let ExprHir::Call { caller, args } = &outer_call_expr.expr_hir else {
+            unreachable!("See me after class >:[")
+        };
+        let caller_expr = &compiler.exprs[*caller];
+        let caller_type_id = caller_expr.type_id;
+
+        if !typechecker::is_expected_ty(compiler, TypeKind::Func, caller_type_id) {
+            todo!("not function preset err");
+        }
+
+        // Maybe just replace the is expected with this anyways :(
+        let Type::Func(func_def) = &compiler.types[caller_type_id].ty else {
+            unreachable!("Eaten above")
+        };
+
+        let arg_layout = &func_def.arg_layout;
+        if arg_layout.args.len() != args.len() {
+            todo!("Arity en mismatch should emoit error but um multple")
+        }
+
+        // So that later computations aren't repeated
+        let mut all_same_func_ty = true;
+        let mut prev_func_ty_opt: Option<FuncSpecificType> = None;
+
+        // Maybe this should be a function in `constraints`
+        for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
+            let call_arg_expr = &compiler.exprs[call_arg_expr_id];
+            let val_info = &compiler.val_infos[call_arg_expr.val_info_id];
+            for constraint in &func_arg.constraints {
+                match constraint {
+                    FuncArgConstraint::ExpectedType(expected) => {
+                        // dbg!(expected);
+                        if !typechecker::is_expected_ty(compiler, *expected, val_info.type_id) {
+                            todo!("This is a lot")
+                        }
+                    }
+                    FuncArgConstraint::SameTypeAsSelf => todo!(),
+                }
+            }
+
+            let Some(current_func_ty) =
+                FuncSpecificType::from_type_id(&compiler.types, call_arg_expr.type_id)
+            else {
+                todo!("Not an instance type")
+            };
+
+            if let Some(prev_func_ty) = prev_func_ty_opt {
+                all_same_func_ty &= prev_func_ty == current_func_ty;
+            }
+            prev_func_ty_opt = Some(current_func_ty);
+        }
+
+        for higher_constraint in &arg_layout.higher_arg_constraints {
+            match higher_constraint {
+                // What if during the above loop we collected info like if all were matching just in
+                // case? Would be extremely inexpensive sooooooooo?
+                HigherFuncArgConstraint::AllSameInstanceType => {
+                    if !all_same_func_ty {
+                        todo!("WRonk")
+                    }
+                }
+            }
+        }
+
+        let key = match constraints::make_func_instance_key(compiler, func_def.self_id, args) {
+            Ok(k) => k,
+            Err(e) => todo!(),
+        };
+
+        // Having an existing instance removes the need to clone a new key and derive
+        // the return type
+        if compiler
+            .func_instance_key_to_func_instance
+            .get(&key)
+            .is_none()
+        {
+            //TODO: to get ret type we could have classifications for builtin functions where
+            //`add` and `sub` would expect the
+            //Woudl like to go for "(T) -> T" where whatever param corresponds to ret type
+            //we pick, but there are situations where a function takes in type T, but T is
+            //manipulated enough to the point where say, an integer turns to float BECAUSE
+            //of the function, which we I guess could account for by just using the concrete
+            //ret type and requiring an explicit cast to integer again. So it acts like
+            //C -> C where we COULDget a complex but you can cast anywysa
+            //Maybe we do something like if (integer, integer) delegate to ilog, otherwise
+            //use log, where we don't have to C -> C externally, it just depends.
+            let ret_ty =
+                FuncSpecificType::from_builtin_func_kind(func_def.builtin_kind, &key.param_types);
+
+            let instance = FuncInstance::new(func_def.self_id, key.param_types.clone(), ret_ty);
+            compiler
+                .func_instance_key_to_func_instance
+                .insert(key, instance);
+        }
+
+        // -- Separaet efunction -- e
+        let mut const_arg_ids = Vec::with_capacity(args.len());
+        for expr_id in args.iter().copied() {
+            let expr = &compiler.exprs[expr_id];
+            let val_info = &compiler.val_infos[expr.val_info_id];
+            let Some(const_val_id) = val_info.const_val_id else {
+                todo!("Not fully const vals")
+            };
+            const_arg_ids.push(const_val_id);
+        }
+        dbg!(resolution::resolve_func(
+            compiler,
+            func_def.builtin_kind,
+            &const_arg_ids,
+            interner,
+            cfg,
+        ));
+
+        todo!();
     }
 
     // Umm...

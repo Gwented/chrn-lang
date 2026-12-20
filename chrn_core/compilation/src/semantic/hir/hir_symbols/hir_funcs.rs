@@ -1,10 +1,12 @@
-use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
+use crate::{
+    resolvers::typechecker::typechecker_concepts::ExpectedKindType, semantic::values::Value,
+};
 
 /// Metadata for a set of arguments
 #[derive(Debug)]
 pub struct FuncArgLayout {
     // Variadic will change this.
-    /// Arguments are order with how checks should be done, i.e.,
+    /// Arguments are in order with how checks should be done, i.e.,
     /// args[0] = arg1, args[1] = arg2, etc., unless a variadic constraint expresses otherwise.
     pub args: Vec<FuncArg>,
     // pub arg_len: u32,
@@ -44,14 +46,15 @@ impl FuncArg {
     }
 }
 
-/// A constraint applied to > 1 arguments
+/// Constraint that depends on more than one argument to be satisfied
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HigherFuncArgConstraint {
-    MatchingArgumentTypes,
+    /// All `InstanceType`s are the same
+    AllSameInstanceType,
     // Ordering(OrderingType),
 }
 
-/// A constraint applied an individual argument
+/// Constraint applied an individual argument
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FuncArgConstraint {
     /// Must align with the exact type supplied

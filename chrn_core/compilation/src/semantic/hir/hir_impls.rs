@@ -1,4 +1,5 @@
 use chrn_utils::{
+    arena::Arena,
     id_types::{
         AstId, ConfigRootId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId,
         SymbolId, TypeId, id_tags::TaggedId,
@@ -6,15 +7,124 @@ use chrn_utils::{
     source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
 };
+use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
 
 use crate::{
     id_tag_decls::{
-        ConfigMemberTag, ConfigRootTag, ExternTypeTag, MultiTypeAssignmentTag,
+        ConfigMemberTag, ConfigRootTag, ExternTypeTag, FuncDefTag, MultiTypeAssignmentTag,
         OptionAssignmentMemberTag, OptionAssignmentRootTag,
     },
     lookup::scopes::scopes_concepts::{ScopeLookupPattern, ScopeType},
+    semantic::hir::{
+        hir_concepts::{Type, TypeInfo},
+        hir_symbols::BuiltinFuncKind,
+    },
+    walk_type_id_deferred,
 };
 
+use super::hir_symbols::RetTypeBehavior;
+
+// I HATE deterministic software I want bugs EVERYwhere
+/// Keyed metadata to avoid duplicating `FuncInstance` instances
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
+pub struct FuncInstanceKey {
+    pub parent_id: TaggedId<SymbolId, FuncDefTag>,
+    //
+    pub param_types: Vec<FuncSpecificType>,
+}
+
+impl FuncInstanceKey {
+    pub fn new(
+        parent_id: TaggedId<SymbolId, FuncDefTag>,
+        param_types: Vec<FuncSpecificType>,
+    ) -> Self {
+        Self {
+            parent_id,
+            param_types,
+        }
+    }
+}
+
+// Needed since `TypeId` aligning doesn't matter, we only care about if they can be combined
+// Name should more so reflect a function specific type.
+// Type only for functions?
+/// Type system functions must use
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FuncSpecificType {
+    Integer,
+    Float,
+    Bool,
+}
+
+impl FuncSpecificType {
+    pub fn from_builtin_func_kind(kind: BuiltinFuncKind, param_types: &[Self]) -> Self {
+        match kind.ret_type_behavior() {
+            RetTypeBehavior::ArgIdx(idx) => param_types[idx as usize],
+            RetTypeBehavior::Only(only) => only,
+        }
+    }
+
+    pub fn from_type_id(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> Option<Self> {
+        let checked = walk_type_id_deferred!(types, type_id);
+        match &types[checked.inner].ty {
+            Type::BuiltinTypeInfo(info) => Self::from_builtin_ty(types, &info.ty),
+            Type::Unknown | Type::TypeDef(_) | Type::Enum(_) | Type::Alias(_) | Type::Struct(_) => {
+                None
+            }
+            Type::Func(func_def) => todo!(),
+            Type::Boundaries(boundaries) => todo!(),
+            Type::Deferred(_) => unreachable!(),
+        }
+    }
+
+    pub const fn from_builtin_ty(
+        types: &Arena<TypeInfo, TypeId>,
+        ty: &BuiltinType,
+    ) -> Option<Self> {
+        let kind = ty.kind();
+        let ty = match kind {
+            kind if kind.is_integer() => FuncSpecificType::Integer,
+            kind if kind.is_float() => FuncSpecificType::Float,
+            BuiltinTypeKind::Bool => FuncSpecificType::Bool,
+            _ => return None,
+        };
+        Some(ty)
+    }
+}
+
+// NOTE: Using `add` as an example, a call has `add(3, 5)`. 3 and 5 are params integer and integer
+// for `FuncInstanceType`. If we then see `add(2,9)` we create the key from the function, see that
+// there already exists a `FuncInstance` in the map then doesn't create another.
+//
+// The call supplies the argument data, the instance metadat supplies what should be expected and
+// how it should be consumed.
+
+// Definitions are FuncParent, FuncInstance are more like FuncChild
+/// A child instance of `FuncDef` with required metadata to call
+#[derive(Debug)]
+pub struct FuncInstance {
+    pub parent_id: TaggedId<SymbolId, FuncDefTag>,
+    pub param_types: Vec<FuncSpecificType>,
+    // Maybe return instanec type too since we really don't know what the output type id will be,
+    // only the class of type
+    pub ret_ty: FuncSpecificType,
+}
+
+impl FuncInstance {
+    pub fn new(
+        parent_id: TaggedId<SymbolId, FuncDefTag>,
+        param_types: Vec<FuncSpecificType>,
+        ret_ty: FuncSpecificType,
+    ) -> Self {
+        Self {
+            parent_id,
+            param_types,
+            ret_ty,
+        }
+    }
+}
+
+/// An implementation applied to another existing concept such as a `Symbol`
 #[derive(Debug)]
 pub struct ImplHir {
     /// `ImplId` of `self`
@@ -45,8 +155,11 @@ impl ImplHir {
 pub enum ImplHirKind {
     Config(ConfigRootId),
     Directive(DirectiveId),
+    FuncInstance(FuncInstance),
 }
 
+// Would like to say subset of. SINGLE QUOTES SINGLE QUOTES
+/// Member of an `ImplHir`
 #[derive(Debug)]
 pub enum ImplMemberKind {
     /// `ConfigMember`
@@ -73,7 +186,7 @@ impl ImplMemberKind {
     }
 }
 
-/// Common inner of config roots
+/// Shared `ConfigRoot` metadata
 #[derive(Debug)]
 pub struct ConfigRootCommon {
     /// `ImplId` of `self`

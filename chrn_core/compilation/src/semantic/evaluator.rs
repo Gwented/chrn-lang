@@ -9,6 +9,7 @@ use crate::{
     },
 };
 
+#[derive(Debug)]
 pub enum UnaryOpResult {
     Output(Value),
     Invalid,
@@ -16,6 +17,7 @@ pub enum UnaryOpResult {
     NumericLimitExceeded,
 }
 
+#[derive(Debug)]
 pub enum BinaryOpResult {
     Output(Value),
     Invalid,

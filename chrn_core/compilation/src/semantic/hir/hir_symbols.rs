@@ -1,7 +1,7 @@
 use chrn_utils::{
     id_types::{
-        AstId, DirectiveId, ExprId, InternedIdUTF8, MemberId, ModuleId, ScopeId, SymbolId, TypeId,
-        ValueInfoId, VariableId, id_tags::TaggedId,
+        AstId, DirectiveId, ExprId, ImplMemberId, InternedIdUTF8, MemberId, ModuleId, ScopeId,
+        SymbolId, TypeId, ValueInfoId, VariableId, id_tags::TaggedId,
     },
     source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
@@ -13,11 +13,17 @@ use lang::{
 
 use crate::{
     id_tag_decls::{
-        AliasTag, EnumTag, FieldTag, FuncTag, StructTag, TypeDefTag, VarTag, VariantTag,
+        AliasTag, EnumTag, FieldTag, FuncDefTag, FuncInstanceTag, StructTag, TypeDefTag, VarTag,
+        VariantTag,
     },
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
     script_compiler::ScriptCompiler,
-    semantic::hir::{hir_concepts::Type, hir_exprs::Param, hir_symbols::hir_funcs::FuncArgLayout},
+    semantic::hir::{
+        hir_concepts::Type,
+        hir_exprs::Param,
+        hir_impls::{FuncInstance, FuncSpecificType},
+        hir_symbols::hir_funcs::FuncArgLayout,
+    },
 };
 
 pub mod hir_funcs;
@@ -213,7 +219,7 @@ impl VariableMetadata {
 /// incremental buildup would need the tree to start at the original variable symbol, which makes
 /// propagation much more complex, in comparison to the current route where it removes that concern
 /// entirely from the `VarDef` itself.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum VariableState {
     ReservedTypeSlot(TypeId),
     Known(ValueInfoId),
@@ -449,15 +455,18 @@ impl ChrnClassifiable for TypeDef {
     }
 }
 
-/// HIR function
+/// HIR function definition
 #[derive(Debug)]
 pub struct FuncDef {
-    pub self_id: TaggedId<SymbolId, FuncTag>,
+    pub self_id: TaggedId<SymbolId, FuncDefTag>,
+    //TODO: Remove this it's padding and shuold be accessed by symbol.
     pub name_id: InternedIdUTF8,
-    pub kind: BuiltinFuncKind,
+    pub builtin_kind: BuiltinFuncKind,
     //TODO: The issue is predicates don't have parameters, they just expect the current user to
     //fulfill the constraint then implicitly applies itself to it. Maybe just keep this as all for
     //call syntax functions?
+    //TODO: Should probably be an enum instead so we know if log(self) to perform something more
+    //specific like constrianing furtehr
     pub type_constraints: TypeBoundaryFlags,
     /// Given:
     /// x: i32 [IsEmpty]
@@ -465,31 +474,37 @@ pub struct FuncDef {
     /// But given "Log(x)", it would not be dependent on self, meaning it should be ignored in
     /// regards to
     pub affects_type_constraint: bool,
-    //TODO: Not sure what this should be used for yet
-    pub arg_layout: Vec<FuncArgLayout>,
-    pub ret_type: TypeId,
+    pub arg_layout: FuncArgLayout,
+    pub instances: Vec<TaggedId<ImplMemberId, FuncInstanceTag>>,
 }
 
 impl FuncDef {
     pub fn new(
-        self_id: TaggedId<SymbolId, FuncTag>,
+        self_id: TaggedId<SymbolId, FuncDefTag>,
         name_id: InternedIdUTF8,
-        kind: BuiltinFuncKind,
+        builtin_kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
-        arg_layout: Vec<FuncArgLayout>,
+        arg_layout: FuncArgLayout,
         affects_type_constraint: bool,
-        ret_type: TypeId,
+        instances: Vec<TaggedId<ImplMemberId, FuncInstanceTag>>,
     ) -> FuncDef {
         FuncDef {
             self_id,
             name_id,
-            kind,
+            builtin_kind,
             type_constraints,
             affects_type_constraint,
             arg_layout,
-            ret_type,
+            instances,
         }
     }
+}
+
+// Staying an enum just in caaaaaaaaaaaaaaaaaase
+#[derive(Debug)]
+pub enum FuncDefKind {
+    /// Must have len > 0
+    Instances(Vec<TaggedId<ImplMemberId, FuncInstanceTag>>),
 }
 
 impl ChrnClassifiable for FuncDef {
@@ -570,8 +585,6 @@ impl AliasDef {
     }
     // Replacing `arg_constraints` which was here prior. Only used `ArgCount(param_count)`
     // beforehand, which is why this replaced it.
-    // CALL IT ARITY ALL IT ARITY
-    // I'm not naming it arity.
     pub fn arg_count(&self) -> u32 {
         self.params.len() as u32
     }
@@ -599,12 +612,36 @@ pub enum BuiltinFuncKind {
     Div,
 }
 
+/// All functions are generic. Holds info of which generic type should be interpreted as the return
+/// type.
+pub enum RetTypeBehavior {
+    ArgIdx(u32),
+    Only(FuncSpecificType),
+}
+
 pub enum FuncForm {
     Call,
     Predicate,
 }
 
 impl BuiltinFuncKind {
+    pub fn ret_type_behavior(self) -> RetTypeBehavior {
+        match self {
+            //Not sure about this
+            BuiltinFuncKind::Add
+            | BuiltinFuncKind::Sub
+            | BuiltinFuncKind::Mult
+            | BuiltinFuncKind::Div => RetTypeBehavior::ArgIdx(0),
+            BuiltinFuncKind::IsEmpty
+            | BuiltinFuncKind::IsWhitespace
+            | BuiltinFuncKind::Contains
+            | BuiltinFuncKind::Range
+            | BuiltinFuncKind::StartsW
+            | BuiltinFuncKind::EndsW
+            | BuiltinFuncKind::Equals => RetTypeBehavior::Only(FuncSpecificType::Bool),
+        }
+    }
+
     pub fn form(self) -> FuncForm {
         match self {
             BuiltinFuncKind::Equals

@@ -37,7 +37,7 @@ impl ValueInfo {
     }
 }
 
-/// `Value` type that can only be and hold constant values.
+/// Can only be and hold constant values.
 #[derive(Debug, Clone)]
 pub enum Value {
     // For > i128

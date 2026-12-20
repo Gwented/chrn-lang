@@ -7,8 +7,11 @@ use chrn_utils::{
     utils::containers::SpannedContainer,
 };
 
-use crate::lookup::scopes::scopes_concepts::{
-    AssociatedScopeKind, ScopeLookupPattern, SymbolLookupOutput,
+use crate::{
+    lookup::scopes::scopes_concepts::{
+        AssociatedScopeKind, ScopeLookupPattern, SymbolLookupOutput,
+    },
+    semantic::evaluator::{BinaryOpResult, UnaryOpResult},
 };
 
 //TODO: As of right now this is basically entirely hinging off of being usable for reporting, which
@@ -133,4 +136,10 @@ pub enum StaticAccessOption {
 pub enum AmbiguousAccessOutput {
     /// Reached end of access and obtained a symbol (Which could be a type)
     Symbol(SymbolId),
+}
+
+#[derive(Debug)]
+pub enum ResolveFuncResult {
+    BinaryOpResult(BinaryOpResult),
+    UnaryOpResult(UnaryOpResult),
 }

@@ -8,7 +8,7 @@
 //! |-----------------------|-----------------------------|--------|
 //! | [`KEYWORD_DOCS`]      | `Keyword as usize`          | 16     |
 //! | [`BUILTIN_TYPE_DOCS`] | `BuiltinTypeKind as usize`  | 27     |
-//! | [`FUNC_DOCS`]         | `BuiltinFuncKind as usize`  | 7      |
+//! | [`FUNC_DOCS`]         | `BuiltinFuncKind as usize`  | 11     |
 //! | [`DIRECTIVE_DOCS`]    | preloaded [`InternedIdUTF8`]     | 3      |
 //! | [`CONFIG_OPTION_DOCS`]| preloaded [`InternedIdUTF8`]     | 3      |
 //!
@@ -772,7 +772,7 @@ pub static BUILTIN_TYPE_DOCS: [Document; 27] = [
 /// Hover documentation for each Chern intrinsic (built-in) function.
 ///
 /// Indexed by [`BuiltinFuncKind`] discriminant via [`Document::func_docs`].
-pub static FUNC_DOCS: [Document; 7] = [
+pub static FUNC_DOCS: [Document; 11] = [
     Document {
         key: "IsEmpty",
         description: "Checks whether a string or collection has length zero",
@@ -849,6 +849,26 @@ front->
         example: Some(
             "**Planned syntax:**\n```chrn\nlet required_version = 2\nfront->\n    version: u32 [Equals(required_version)]\n```",
         ),
+    },
+    Document {
+        key: "Add",
+        description: "Planned intrinsic for addition",
+        example: None,
+    },
+    Document {
+        key: "Sub",
+        description: "Planned intrinsic for subtraction",
+        example: None,
+    },
+    Document {
+        key: "Mult",
+        description: "Planned intrinsic for multiplication",
+        example: None,
+    },
+    Document {
+        key: "Div",
+        description: "Planned intrinsic for division",
+        example: None,
     },
 ];
 
@@ -1085,7 +1105,7 @@ mod tests {
     fn test_func_docs_len() {
         assert_eq!(
             FUNC_DOCS.len(),
-            7,
+            BuiltinFuncKind::Div as usize + 1,
             "FUNC_DOCS must have one entry per BuiltinFuncKind variant"
         );
     }

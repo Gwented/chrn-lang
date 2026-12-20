@@ -3,7 +3,8 @@ use chrn_utils::{id_types::id_tags::ArenaIndexTag, tag_decl};
 tag_decl!(
     TypeDefTag,
     StructTag,
-    FuncTag,
+    FuncDefTag,
+    FuncInstanceTag,
     EnumTag,
     AliasTag,
     VarTag,

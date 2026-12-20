@@ -2,7 +2,7 @@ use chrn_utils::id_types::TypeId;
 use lang::types::builtins::BuiltinType;
 
 use crate::{
-    id_tag_decls::FuncTag,
+    id_tag_decls::FuncDefTag,
     parser::ast::ast_concepts::BinaryOp,
     script_compiler::{ScriptCompiler, compiler_consts},
     semantic::{
@@ -11,8 +11,13 @@ use crate::{
     },
 };
 
+use super::hir::{hir_impls::FuncSpecificType, hir_symbols::FuncDefKind};
+
 /// Attempts to infer a type using `Value` directly
-pub(crate) fn infer_type_from_val(compiler: &mut ScriptCompiler, val: &Value) -> Option<TypeId> {
+pub(crate) fn infer_type_from_val(
+    compiler: &mut ScriptCompiler,
+    mut val: &Value,
+) -> Option<TypeId> {
     let mut val = val;
     let mut depth = 0;
     while let Value::List(elements) = val {
@@ -27,10 +32,10 @@ pub(crate) fn infer_type_from_val(compiler: &mut ScriptCompiler, val: &Value) ->
         Value::ArbitraryFloat(kind) => kind.type_id(),
         Value::Bool(_) => TypeId::new(compiler_consts::CORE_BOOL),
         Value::Char(_) => TypeId::new(compiler_consts::CORE_CHAR),
+        // May removeee
         Value::Func(func_sym) => {
-            compiler
-                .get_func(func_sym.into_tagged::<FuncTag>())
-                .ret_type
+            //TODO: Maybe we can pick a random instance?
+            return None;
         }
         Value::InternedStr(_) => TypeId::new(compiler_consts::CORE_STR),
         Value::Nil => unimplemented!(),

@@ -16,6 +16,8 @@ impl std::fmt::Display for CanonicalTypeRepre {
     }
 }
 
+// May be type-specific rename if so
+/// Options for formatting a canonical representation
 #[derive(Debug, Default, Clone)]
 pub struct CanonicalRepreOptions {
     pub ident_opt: IdentOption,
@@ -37,6 +39,9 @@ impl CanonicalRepreOptions {
     }
 }
 
+//TODO: I REALLY do not think this should use any defaults ever and should always require params.
+// It takes more effort to constantly have to go back to remember what the defaults are before
+// opting for using the default than just typing it with opts by default.
 /// Represents what part of a construct to use the identifier of
 ///
 /// For example, `front->` defined types have an outer identifier and inner type identifier.

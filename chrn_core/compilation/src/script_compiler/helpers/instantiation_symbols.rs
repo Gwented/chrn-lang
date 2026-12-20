@@ -2,7 +2,7 @@
 //! the `Symbol` type.
 //!
 //! These mainly exist to allow for `script_compiler.rs` to procedurally instantiate types.
-use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, TypeId, id_tags::TaggedId};
+use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, id_tags::TaggedId};
 use dashu_float::DBig;
 use dashu_int::IBig;
 use lang::types::{
@@ -10,13 +10,16 @@ use lang::types::{
 };
 
 use crate::{
-    id_tag_decls::FuncTag,
+    id_tag_decls::FuncDefTag,
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
-        hir::hir_symbols::{
-            BuiltinFuncKind, FuncDef, Symbol, SymbolKind, SymbolOrigin,
-            hir_funcs::{FuncArg, FuncArgConstraint, FuncArgLayout, HigherFuncArgConstraint},
+        hir::{
+            hir_impls::FuncSpecificType,
+            hir_symbols::{
+                BuiltinFuncKind, FuncDef, FuncDefKind, Symbol, SymbolKind, SymbolOrigin,
+                hir_funcs::{FuncArg, FuncArgConstraint, FuncArgLayout, HigherFuncArgConstraint},
+            },
         },
         values::Value,
     },
@@ -157,8 +160,7 @@ pub struct InstantiationFunc {
     pub kind: BuiltinFuncKind,
     pub type_constraints: TypeBoundaryFlags,
     pub affects_type_constraint: bool,
-    pub arg_constraints: &'static [InstantiationFuncArgLayout],
-    pub ret_type: &'static InstantiationType,
+    pub arg_layout: InstantiationFuncArgLayout,
 }
 
 impl InstantiationFunc {
@@ -166,43 +168,41 @@ impl InstantiationFunc {
         kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
         affects_type_constraint: bool,
-        arg_constraints: &'static [InstantiationFuncArgLayout],
-        ret_type: &'static InstantiationType,
+        arg_layout: InstantiationFuncArgLayout,
     ) -> Self {
         Self {
             kind,
             type_constraints,
             affects_type_constraint,
-            arg_constraints,
-            ret_type,
+            arg_layout,
         }
     }
 
     pub fn to_func_def(
         &self,
-        sym_id: TaggedId<SymbolId, FuncTag>,
+        sym_id: TaggedId<SymbolId, FuncDefTag>,
         name_id: InternedIdUTF8,
-        ret_type_id: TypeId,
     ) -> FuncDef {
-        let arg_layout = self
-            .arg_constraints
-            .iter()
-            .map(InstantiationFuncArgLayout::to_arg_layout)
-            .collect();
         FuncDef::new(
             sym_id,
             name_id,
             self.kind,
             self.type_constraints,
-            arg_layout,
+            self.arg_layout.to_arg_layout(),
             self.affects_type_constraint,
-            ret_type_id,
+            Vec::new(),
         )
     }
 }
 
+/// Compile-time schema for `FuncDefKind`
+#[derive(Debug, Clone)]
+pub enum InstantiationFuncDefKind {
+    Instances,
+}
+
 /// Compile-time schema for `FuncArgLayout`
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct InstantiationFuncArgLayout {
     pub args: &'static [InstantiationFuncArg],
     pub higher_arg_constraints: &'static [HigherFuncArgConstraint],

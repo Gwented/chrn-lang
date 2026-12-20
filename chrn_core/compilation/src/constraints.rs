@@ -1,9 +1,10 @@
-use std::fmt::Display;
-
 use dashu_float::DBig;
 use dashu_int::IBig;
 
-use chrn_utils::{id_types::TypeId, source_utils::source_span::SourceSpan};
+use chrn_utils::{
+    id_types::{ExprId, SymbolId, TypeId, ValueId, id_tags::TaggedId},
+    source_utils::source_span::SourceSpan,
+};
 use lang::{
     chrn_classifier::ChrnClassifiable,
     types::{
@@ -13,10 +14,14 @@ use lang::{
 };
 
 use crate::{
+    id_tag_decls::FuncDefTag,
     script_compiler::ScriptCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
-        hir::hir_concepts::Type,
+        hir::{
+            hir_concepts::Type,
+            hir_impls::{FuncInstanceKey, FuncSpecificType},
+        },
         preset_reporter::preset_err::PresetErr,
         type_metadata::TypeMetadataKind,
         values::Value,
@@ -237,6 +242,31 @@ pub(super) fn check_type_constraint(
         // Type::Unknown => todo!(),
         _ => unreachable!("Unreachable I think?"),
     }
+}
+
+#[derive(Debug)]
+pub enum MakeFuncInstanceKeyError {
+    /// Attempted to create `FuncInstanceType` but conversion was invalid
+    CouldNotCreateInstanceType(usize),
+}
+
+/// Attempts to construct `FuncInstanceKey`
+pub fn make_func_instance_key(
+    compiler: &ScriptCompiler,
+    parent_id: TaggedId<SymbolId, FuncDefTag>,
+    arg_expr_ids: &[ExprId],
+) -> Result<FuncInstanceKey, MakeFuncInstanceKeyError> {
+    let mut param_types = Vec::with_capacity(arg_expr_ids.len());
+    for (i, arg_expr_id) in arg_expr_ids.iter().copied().enumerate() {
+        let expr = &compiler.exprs[arg_expr_id];
+        let Some(func_specific_ty) = FuncSpecificType::from_type_id(&compiler.types, expr.type_id)
+        else {
+            return Err(MakeFuncInstanceKeyError::CouldNotCreateInstanceType(i));
+        };
+        param_types.push(func_specific_ty);
+    }
+
+    Ok(FuncInstanceKey::new(parent_id, param_types))
 }
 
 pub fn get_type_constraints(

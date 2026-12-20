@@ -19,12 +19,13 @@ use crate::{
     },
     script_compiler::{
         ScriptCompiler,
-        compiler_consts::{CORE_BOOL, CORE_UNKNOWN, builtin_ty_to_id},
+        compiler_consts::{CORE_UNKNOWN, builtin_ty_to_id},
         helpers::{
             compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET,
             core_helpers::core_helpers_dataset::{
                 BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, CORE_NAMESPACE, FUNCS_NAMESPACE,
-                TYPES_NAMESPACE, core_instantiation_reservations, count_instantiation_bases,
+                MATH_NAMESPACE, TYPES_NAMESPACE, core_instantiation_reservations,
+                count_instantiation_bases,
             },
             instantiation_symbols::{
                 InstantiationFunc, InstantiationNamespace, InstantiationSymbolBase,
@@ -37,7 +38,10 @@ use crate::{
     semantic::hir::{
         hir_concepts::{Type, TypeInfo},
         hir_exprs::{ExprHir, ResolvedExpr, ResolvedExprMetadata},
-        hir_symbols::{Symbol, SymbolKind, SymbolOrigin, VarDef, VariableMetadata, VariableState},
+        hir_impls::FuncSpecificType,
+        hir_symbols::{
+            RetTypeBehavior, Symbol, SymbolKind, SymbolOrigin, VarDef, VariableMetadata, VariableState,
+        },
     },
     semantic::values::{Value, ValueInfo},
 };
@@ -380,10 +384,10 @@ fn core_funcs_follow_boundaries() {
             panic!("expected func type at {type_id:?}, got {:?}", type_info.ty);
         };
 
-        assert_eq!(func_def.kind, core_func.kind, "kind at {type_id:?}");
+        assert_eq!(func_def.builtin_kind, core_func.kind, "kind at {type_id:?}");
         assert_eq!(func_def.name_id, base.name_id, "name at {type_id:?}");
         assert_eq!(
-            func_def.kind.form().is_callable(),
+            func_def.builtin_kind.form().is_callable(),
             core_func.kind.form().is_callable(),
             "is_callable at {type_id:?}"
         );
@@ -395,40 +399,27 @@ fn core_funcs_follow_boundaries() {
             func_def.type_constraints, core_func.type_constraints,
             "type_constraints at {type_id:?}"
         );
+        let layout = &func_def.arg_layout;
+        let core_layout = &core_func.arg_layout;
         assert_eq!(
-            func_def.arg_layout.len(),
-            core_func.arg_constraints.len(),
-            "layout count at {type_id:?}"
+            layout.higher_arg_constraints, core_layout.higher_arg_constraints,
+            "higher argument constraints at {type_id:?}"
         );
-        for (layout_idx, (layout, core_layout)) in func_def
-            .arg_layout
-            .iter()
-            .zip(core_func.arg_constraints)
-            .enumerate()
-        {
-            assert_eq!(
-                layout.higher_arg_constraints, core_layout.higher_arg_constraints,
-                "higher argument constraints in layout {layout_idx} at {type_id:?}"
-            );
-            assert_eq!(
-                layout.args.len(),
-                core_layout.args.len(),
-                "argument count in layout {layout_idx} at {type_id:?}"
-            );
-            for (arg_idx, (arg, core_arg)) in layout.args.iter().zip(core_layout.args).enumerate() {
-                assert_eq!(
-                    arg.constraints, core_arg.constraints,
-                    "constraints for argument {arg_idx} in layout {layout_idx} at {type_id:?}"
-                );
-            }
-        }
-        let InstantiationTypeKind::BuiltinType(ret_type) = &core_func.ret_type.kind else {
-            panic!("expected a built-in return type for {:?}", core_func.kind);
-        };
         assert_eq!(
-            func_def.ret_type,
-            TypeId::new(builtin_ty_to_id(ret_type.kind())),
-            "ret_type at {type_id:?}"
+            layout.args.len(),
+            core_layout.args.len(),
+            "argument count at {type_id:?}"
+        );
+        for (arg_idx, (arg, core_arg)) in layout.args.iter().zip(core_layout.args).enumerate() {
+            assert_eq!(
+                arg.constraints, core_arg.constraints,
+                "constraints for argument {arg_idx} at {type_id:?}"
+            );
+        }
+        assert!(
+            func_def.instances.is_empty(),
+            "expected no instances at startup for {:?}",
+            core_func.kind
         );
     }
 }
@@ -494,30 +485,54 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
 }
 
 #[test]
-fn core_func_return_types_are_loaded() {
+fn core_predicates_have_fixed_bool_return_types() {
     let compiler = core_only_compiler();
+    let first = first_core_func_type_id();
 
-    // Return types are indexes into types loaded before the funcs themselves
-    for base in &FUNCS_NAMESPACE {
-        let core_func = expect_core_func(base);
-        let InstantiationTypeKind::BuiltinType(ret_type) = &core_func.ret_type.kind else {
-            panic!("expected a built-in return type for {:?}", core_func.kind);
+    for idx in 0..FUNCS_NAMESPACE.len() {
+        let type_id = TypeId::new(first + idx as u32);
+        let Type::Func(func_def) = &compiler.types[type_id].ty else {
+            panic!("expected func type at {type_id:?}");
         };
-        let ret_kind = ret_type.kind();
-        let ret_type_id = builtin_ty_to_id(ret_kind);
-        assert!(
-            ret_type_id < first_core_func_type_id(),
-            "return type of {:?} is not loaded before the funcs",
-            core_func.kind
-        );
 
-        let type_info = &compiler.types[TypeId::new(ret_type_id)];
         assert!(
-            matches!(&type_info.ty, Type::BuiltinTypeInfo(info) if info.ty.kind() == ret_kind),
-            "expected {:?} as the return type of {:?}, got {:?}",
-            ret_kind,
-            core_func.kind,
-            type_info.ty
+            matches!(
+                func_def.builtin_kind.ret_type_behavior(),
+                RetTypeBehavior::Only(FuncSpecificType::Bool)
+            ),
+            "expected a fixed bool return type for {:?}",
+            func_def.builtin_kind
+        );
+    }
+}
+
+#[test]
+fn core_add_starts_without_instances_and_derives_its_return_type() {
+    let compiler = core_only_compiler();
+    let core_mod_id = compiler.intrinsic_registry.core_mod_id;
+    let core_scope_id = compiler.extract_scope_id(ScopeType::Core, core_mod_id);
+    let math_name_id = intern::INTERNED_MATH.into_tagged::<UTF8Tag>();
+    let math_sym_id = compiler.scopes[core_scope_id].scope.table.interned_to_sym[&math_name_id];
+    let Some(AssociatedScopeKind::Scope(math_scope_id)) =
+        compiler.syms[math_sym_id].associated_scope
+    else {
+        panic!("core::math must own a scope");
+    };
+
+    let add_name_id = intern::INTERNED_ADD.into_tagged::<UTF8Tag>();
+    let sym_id = compiler.scopes[math_scope_id].scope.table.interned_to_sym[&add_name_id];
+    let SymbolKind::Type(type_id) = compiler.syms[sym_id].kind else {
+        panic!("expected core::math::Add to point to a type");
+    };
+    let Type::Func(func_def) = &compiler.types[type_id].ty else {
+        panic!("expected func type at {type_id:?}");
+    };
+    assert!(func_def.instances.is_empty());
+    for param_type in [FuncSpecificType::Integer, FuncSpecificType::Float] {
+        assert_eq!(
+            FuncSpecificType::from_builtin_func_kind(func_def.builtin_kind, &[param_type; 2]),
+            param_type,
+            "Add should return the same type as its arguments for {param_type:?}"
         );
     }
 }
@@ -527,7 +542,8 @@ fn startup_reservations_match_loaded_data() {
     let compiler = core_only_compiler();
     let ns_counts = core_instantiation_reservations();
 
-    let expected_type_count = TYPES_NAMESPACE.len() + FUNCS_NAMESPACE.len() + 1;
+    let expected_type_count =
+        TYPES_NAMESPACE.len() + FUNCS_NAMESPACE.len() + MATH_NAMESPACE.len() + 1;
     assert_eq!(compiler.types.len(), expected_type_count);
     assert_eq!(compiler.types.capacity(), expected_type_count);
 
@@ -554,6 +570,7 @@ fn startup_reservations_match_loaded_data() {
         .sum();
     let expected_symbol_count = TYPES_NAMESPACE.len()
         + FUNCS_NAMESPACE.len()
+        + MATH_NAMESPACE.len()
         + expected_module_symbol_count
         + ns_counts.symbols;
     assert_eq!(compiler.syms.len(), expected_symbol_count);
@@ -625,6 +642,7 @@ fn startup_reservations_include_user_module_symbols() {
         .sum();
     let expected_symbol_count = TYPES_NAMESPACE.len()
         + FUNCS_NAMESPACE.len()
+        + MATH_NAMESPACE.len()
         + expected_module_symbol_count
         + ns_counts.symbols;
 

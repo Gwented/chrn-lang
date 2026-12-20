@@ -411,7 +411,7 @@ fn type_symbol_hover(
         Type::BuiltinTypeInfo(builtin_info) => {
             Document::builtin_type_docs(builtin_info.ty.kind()).compose()
         }
-        Type::Func(func_def) => Document::func_docs(func_def.kind).compose(),
+        Type::Func(func_def) => Document::func_docs(func_def.builtin_kind).compose(),
         _ => {
             let t = format_type_declaration(compiler, interner, type_id);
             let is_named_decl =

@@ -542,11 +542,11 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub fn is_integer(&self) -> bool {
+    pub const fn is_integer(&self) -> bool {
         self.is_signed_integer() || self.is_unsigned_integer()
     }
 
-    pub fn is_signed_integer(&self) -> bool {
+    pub const fn is_signed_integer(&self) -> bool {
         match self {
             BuiltinTypeKind::I8
             | BuiltinTypeKind::I16
@@ -559,7 +559,7 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub fn is_unsigned_integer(&self) -> bool {
+    pub const fn is_unsigned_integer(&self) -> bool {
         match self {
             BuiltinTypeKind::U8
             | BuiltinTypeKind::U16
@@ -636,7 +636,7 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub fn is_float(&self) -> bool {
+    pub const fn is_float(&self) -> bool {
         match self {
             BuiltinTypeKind::F16
             | BuiltinTypeKind::F32
