@@ -12,8 +12,7 @@ use crate::{
     semantic::{
         hir::{
             hir_directives::{
-                Directive, DirectivePreprocessSchema, DirectivePreprocessSchemaKind,
-                DirectivePreprocessValueSource, DirectiveUnparameterized,
+                Directive, DirectivePreprocessSchemaKind, DirectiveUnparameterized,
                 directive_preprocess_args::DirectivePreprocessConstraintErrorKind,
             },
             hir_symbols::{
@@ -21,9 +20,33 @@ use crate::{
                 hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
             },
         },
-        values::{Value, ValueKind},
+        values::ValueKind,
     },
 };
+
+/// Preset diagnostics from an operation that can produce different numbers of errors.
+#[derive(Debug)]
+pub enum PresetErrReturn {
+    None,
+    One(PresetErr),
+    Many(Vec<PresetErr>),
+}
+
+impl From<PresetErr> for PresetErrReturn {
+    fn from(preset_err: PresetErr) -> Self {
+        Self::One(preset_err)
+    }
+}
+
+impl From<Vec<PresetErr>> for PresetErrReturn {
+    fn from(mut preset_errs: Vec<PresetErr>) -> Self {
+        match preset_errs.len() {
+            0 => Self::None,
+            1 => Self::One(preset_errs.pop().expect("Just checked")),
+            _ => Self::Many(preset_errs),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub enum PresetErr {

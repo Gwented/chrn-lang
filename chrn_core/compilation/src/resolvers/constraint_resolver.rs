@@ -48,7 +48,7 @@ use crate::{
         },
         preset_reporter::{
             self,
-            preset_err::{DirectiveError, PresetErr},
+            preset_err::{DirectiveError, PresetErr, PresetErrReturn},
         },
         values::{CONST_VALUE_EXPECTED, Value},
     },
@@ -807,7 +807,7 @@ impl<'a> ConstraintResolver<'a> {
                 _ => (),
             }
 
-            if let Err(Some(preset_err)) = self.check_directive(
+            if let Err(preset_err) = self.check_directive(
                 type_def.type_id,
                 abs_typedef.name_span,
                 ty_span,
@@ -815,7 +815,7 @@ impl<'a> ConstraintResolver<'a> {
                 &mut Vec::new(),
                 env,
             ) {
-                preset_reporter::report_preset(
+                preset_reporter::report_preset_return(
                     &self.compiler,
                     &mut self.summary,
                     preset_err,
@@ -1178,7 +1178,7 @@ impl<'a> ConstraintResolver<'a> {
                 else {
                     unreachable!()
                 };
-                if let Err(Some(preset_err)) = self.check_directive(
+                if let Err(preset_err) = self.check_directive(
                     field.type_id,
                     abs_struct.name_span,
                     ty_span,
@@ -1186,7 +1186,7 @@ impl<'a> ConstraintResolver<'a> {
                     &mut vec![],
                     env,
                 ) {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         &self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -1206,7 +1206,7 @@ impl<'a> ConstraintResolver<'a> {
 
             for sp_directive in &field.directives {
                 let directive = &self.compiler.directives[sp_directive.inner];
-                if let Err(Some(preset_err)) = self.check_directive(
+                if let Err(preset_err) = self.check_directive(
                     field.type_id,
                     abs_struct.name_span,
                     *field_ty_span,
@@ -1215,7 +1215,7 @@ impl<'a> ConstraintResolver<'a> {
                     &mut vec![],
                     env,
                 ) {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         &self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -1301,7 +1301,7 @@ impl<'a> ConstraintResolver<'a> {
 
                 for sp_directive in &enum_def.glob_directives {
                     let directive = &self.compiler.directives[sp_directive.inner];
-                    if let Err(Some(preset_err)) = self.check_directive(
+                    if let Err(preset_err) = self.check_directive(
                         inner_id,
                         abs_enum.name_span,
                         ty_span,
@@ -1310,7 +1310,7 @@ impl<'a> ConstraintResolver<'a> {
                         &mut vec![],
                         env,
                     ) {
-                        preset_reporter::report_preset(
+                        preset_reporter::report_preset_return(
                             &self.compiler,
                             &mut self.summary,
                             preset_err,
@@ -1336,7 +1336,7 @@ impl<'a> ConstraintResolver<'a> {
 
                 for sp_directive in &variant.directives {
                     let directive = &self.compiler.directives[sp_directive.inner];
-                    if let Err(Some(preset_err)) = self.check_directive(
+                    if let Err(preset_err) = self.check_directive(
                         inner_id,
                         abs_enum.name_span,
                         variant_ty_span,
@@ -1345,7 +1345,7 @@ impl<'a> ConstraintResolver<'a> {
                         &mut vec![],
                         env,
                     ) {
-                        preset_reporter::report_preset(
+                        preset_reporter::report_preset_return(
                             &self.compiler,
                             &mut self.summary,
                             preset_err,
@@ -1610,7 +1610,7 @@ impl<'a> ConstraintResolver<'a> {
         env: &ResolverEnv,
         // Making this vec makes error messages painful depending on which message failed, so it
         // needs some signal to say to stop going.
-    ) -> Result<(), Option<PresetErr>> {
+    ) -> Result<(), PresetErrReturn> {
         match &self.compiler.types[type_id].ty {
             Type::Struct(struct_def) => {
                 visited.push(type_id);
@@ -1623,7 +1623,7 @@ impl<'a> ConstraintResolver<'a> {
                     // struct.
                     if visited.contains(&field.type_id) {
                         if spanned_directive.inner.has_restrictions() {
-                            return Err(Some(PresetErr::CircularDirective {
+                            return Err(PresetErrReturn::One(PresetErr::CircularDirective {
                                 sp_classified_parent: SpannedContainer::new(
                                     ChrnClassified::Struct,
                                     struct_def.name_span,
@@ -1665,7 +1665,7 @@ impl<'a> ConstraintResolver<'a> {
                         // different context.
                         if visited.contains(&inner) {
                             if spanned_directive.inner.has_restrictions() {
-                                return Err(Some(PresetErr::CircularDirective {
+                                return Err(PresetErrReturn::One(PresetErr::CircularDirective {
                                     sp_classified_parent: SpannedContainer::new(
                                         ChrnClassified::Enum,
                                         enum_def.name_span,
@@ -1730,14 +1730,16 @@ impl<'a> ConstraintResolver<'a> {
                         for element in elements {
                             if visited.contains(&*element) {
                                 if spanned_directive.inner.has_restrictions() {
-                                    return Err(Some(PresetErr::CircularDirective {
-                                        sp_classified_parent: SpannedContainer::new(
-                                            ChrnClassified::Tuple,
-                                            parent_span,
-                                        ),
-                                        sp_directive: spanned_directive.into_owned(),
-                                        err_ty_span: active_span,
-                                    }));
+                                    return Err(PresetErrReturn::One(
+                                        PresetErr::CircularDirective {
+                                            sp_classified_parent: SpannedContainer::new(
+                                                ChrnClassified::Tuple,
+                                                parent_span,
+                                            ),
+                                            sp_directive: spanned_directive.into_owned(),
+                                            err_ty_span: active_span,
+                                        },
+                                    ));
                                 }
                             }
 
@@ -1765,7 +1767,7 @@ impl<'a> ConstraintResolver<'a> {
                         let ty_boundaries = builtin_ty.kind().boundaries();
                         let directive_boundaries = spanned_directive.inner.boundaries();
                         if !directive_boundaries.overlaps(ty_boundaries) {
-                            return Err(Some(PresetErr::UnsupportedDirective {
+                            return Err(PresetErrReturn::One(PresetErr::UnsupportedDirective {
                                 sp_directive: SpannedContainer::new(
                                     spanned_directive.inner.clone().into(),
                                     spanned_directive.span,
@@ -1784,7 +1786,7 @@ impl<'a> ConstraintResolver<'a> {
                 let arg_constraints = spanned_directive.inner.boundaries();
 
                 if !arg_constraints.overlaps(alias_constraints) {
-                    return Err(Some(PresetErr::TypeBoundaryBoundConflict {
+                    return Err(PresetErrReturn::One(PresetErr::TypeBoundaryBoundConflict {
                         inferred: alias_constraints,
                         conflicting: arg_constraints,
                         spans: vec![spanned_directive.span, active_span],
@@ -1794,7 +1796,7 @@ impl<'a> ConstraintResolver<'a> {
                 Ok(())
             }
             // I kinda would rather it just did nothing rather than report
-            Type::Unknown => Err(None),
+            Type::Unknown => Err(PresetErrReturn::None),
             Type::Func(_) => {
                 let core_msg = "functions can only be in condition blocks".to_string();
 
@@ -1806,7 +1808,7 @@ impl<'a> ConstraintResolver<'a> {
                     env.region.src_id,
                     active_span,
                 );
-                Err(Some(PresetErr::General(src_diag)))
+                Err(PresetErrReturn::One(PresetErr::General(src_diag)))
             }
             // Function.
             Type::TypeDef(_) => {
@@ -1824,7 +1826,7 @@ impl<'a> ConstraintResolver<'a> {
                 let directive_boundaries = spanned_directive.inner.boundaries();
 
                 if !directive_boundaries.overlaps(*current_boundaries) {
-                    return Err(Some(PresetErr::TypeBoundaryBoundConflict {
+                    return Err(PresetErrReturn::One(PresetErr::TypeBoundaryBoundConflict {
                         inferred: *current_boundaries,
                         conflicting: directive_boundaries,
                         spans: vec![spanned_directive.span, active_span],

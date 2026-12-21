@@ -21,6 +21,7 @@ use crate::semantic::preset_reporter::engine_concepts::{
 };
 use crate::semantic::preset_reporter::preset_err::{
     DirectiveError, FuncError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
+    PresetErrReturn,
 };
 use crate::semantic::resolution::resolution_concepts::{StaticAccessResult, TypeExprResult};
 use crate::semantic::values::ValueKind;
@@ -59,24 +60,25 @@ pub(crate) fn report_preset<S: SourceDiagnosticSink>(
     sink.push_diag(diag_builder.build());
 }
 
-// The s is like that on purpose
-/// Takes an array of directives and evaluates as many as possible.
-///
-/// If any of the directives given are invalid, they will be skipped, and a diagnostic will be
-/// created.
-///
-/// Returns a tuple of any directives and diagnostics found
-pub(crate) fn report_preset_vec<S: SourceDiagnosticSink>(
+/// Reports every preset diagnostic in the returned order.
+pub(crate) fn report_preset_return<S: SourceDiagnosticSink>(
     compiler: &ScriptCompiler,
     sink: &mut S,
-    preset_errs: Vec<PresetErr>,
+    preset_err_return: PresetErrReturn,
     region: &SourceRegion,
     cfg: &ChrnConfig,
     interner: &Intern,
 ) {
-    for preset in preset_errs {
-        let diag_builder = create_diag_builder_preset(compiler, preset, region, cfg, interner);
-        sink.push_diag(diag_builder.build());
+    match preset_err_return {
+        PresetErrReturn::None => {}
+        PresetErrReturn::One(preset_err) => {
+            report_preset(compiler, sink, preset_err, region, cfg, interner);
+        }
+        PresetErrReturn::Many(preset_errs) => {
+            for preset_err in preset_errs {
+                report_preset(compiler, sink, preset_err, region, cfg, interner);
+            }
+        }
     }
 }
 

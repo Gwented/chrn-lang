@@ -85,7 +85,7 @@ use crate::semantic::hir::hir_symbols::{
     VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    FuncError, IndexError, LookupError, NumericLimitSpans, PresetErr,
+    FuncError, IndexError, LookupError, NumericLimitSpans, PresetErr, PresetErrReturn,
 };
 use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
 use crate::semantic::resolution::resolution_helpers;
@@ -509,7 +509,7 @@ impl<'res> TypeResolver<'res> {
             ) {
                 Ok(id) => id,
                 Err(preset_err) => {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -585,7 +585,7 @@ impl<'res> TypeResolver<'res> {
         ) {
             Ok(expr_id) => expr_id,
             Err(preset_err) => {
-                preset_reporter::report_preset(
+                preset_reporter::report_preset_return(
                     &self.compiler,
                     &mut self.summary,
                     preset_err,
@@ -702,7 +702,7 @@ impl<'res> TypeResolver<'res> {
                 // unfinished upon singular errors
                 Ok(c) => conds.push(c),
                 Err(preset_err) => {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         &self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -716,7 +716,7 @@ impl<'res> TypeResolver<'res> {
 
         let (directives, preset_errs) =
             self.handle_unparameterized_directives(&abs_typedef.directives, env);
-        preset_reporter::report_preset_vec(
+        preset_reporter::report_preset_return(
             &self.compiler,
             &mut self.summary,
             preset_errs,
@@ -770,7 +770,7 @@ impl<'res> TypeResolver<'res> {
                 ) {
                     Ok(c) => conds.push(c),
                     Err(preset_err) => {
-                        preset_reporter::report_preset(
+                        preset_reporter::report_preset_return(
                             &self.compiler,
                             &mut self.summary,
                             preset_err,
@@ -784,7 +784,7 @@ impl<'res> TypeResolver<'res> {
 
             let (directives, preset_errs) =
                 self.handle_unparameterized_directives(&abs_field.directives, env);
-            preset_reporter::report_preset_vec(
+            preset_reporter::report_preset_return(
                 &self.compiler,
                 &mut self.summary,
                 preset_errs,
@@ -816,7 +816,7 @@ impl<'res> TypeResolver<'res> {
             ) {
                 Ok(c) => glob_conds.push(c),
                 Err(preset_err) => {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         &self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -831,7 +831,7 @@ impl<'res> TypeResolver<'res> {
         let (glob_directives, preset_errs) =
             self.handle_unparameterized_directives(&abs_struct.glob_directives, env);
 
-        preset_reporter::report_preset_vec(
+        preset_reporter::report_preset_return(
             &self.compiler,
             &mut self.summary,
             preset_errs,
@@ -877,7 +877,7 @@ impl<'res> TypeResolver<'res> {
                 ) {
                     Ok(c) => Some(c),
                     Err(preset_err) => {
-                        preset_reporter::report_preset(
+                        preset_reporter::report_preset_return(
                             &self.compiler,
                             &mut self.summary,
                             preset_err,
@@ -896,7 +896,7 @@ impl<'res> TypeResolver<'res> {
 
             let (directives, preset_errs) =
                 self.handle_unparameterized_directives(&abs_variant.directives, env);
-            preset_reporter::report_preset_vec(
+            preset_reporter::report_preset_return(
                 &self.compiler,
                 &mut self.summary,
                 preset_errs,
@@ -927,7 +927,7 @@ impl<'res> TypeResolver<'res> {
             ) {
                 Ok(c) => Some(c),
                 Err(preset_err) => {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         &self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -946,7 +946,7 @@ impl<'res> TypeResolver<'res> {
 
         let (glob_directives, preset_errs) =
             self.handle_unparameterized_directives(&abs_enum.glob_directives, env);
-        preset_reporter::report_preset_vec(
+        preset_reporter::report_preset_return(
             &self.compiler,
             &mut self.summary,
             preset_errs,
@@ -1097,7 +1097,7 @@ impl<'res> TypeResolver<'res> {
             ) {
                 Ok(c) => Some(c),
                 Err(preset_err) => {
-                    preset_reporter::report_preset(
+                    preset_reporter::report_preset_return(
                         &self.compiler,
                         &mut self.summary,
                         preset_err,
@@ -1116,7 +1116,7 @@ impl<'res> TypeResolver<'res> {
 
         let (directives, preset_errs) =
             self.handle_unparameterized_directives(&abs_alias.directives, env);
-        preset_reporter::report_preset_vec(
+        preset_reporter::report_preset_return(
             &self.compiler,
             &mut self.summary,
             preset_errs,
@@ -1325,7 +1325,7 @@ impl<'res> TypeResolver<'res> {
                     ) {
                         Ok(expr_id) => expr_id,
                         Err(preset_err) => {
-                            preset_reporter::report_preset(
+                            preset_reporter::report_preset_return(
                                 &self.compiler,
                                 &mut self.summary,
                                 preset_err,
@@ -1939,7 +1939,7 @@ impl<'res> TypeResolver<'res> {
                     ) {
                         Ok(expr_id) => expr_id,
                         Err(preset_err) => {
-                            preset_reporter::report_preset(
+                            preset_reporter::report_preset_return(
                                 &self.compiler,
                                 &mut self.summary,
                                 preset_err,
@@ -2887,7 +2887,7 @@ impl<'res> TypeResolver<'res> {
                         // attached to the expression upon it's creation
                         // TODO: Maybe mark the parent as error?
 
-                        preset_reporter::report_preset(
+                        preset_reporter::report_preset_return(
                             &pending_env.compiler,
                             pending_env.summary,
                             preset_err,
@@ -2983,7 +2983,7 @@ impl<'res> TypeResolver<'res> {
         pending_env: &mut PendingEnv,
         res_env: &ResolverEnv,
         current_expr_id: ExprId,
-    ) -> Result<(bool, bool), PresetErr> {
+    ) -> Result<(bool, bool), PresetErrReturn> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
         let val_info = &pending_env.compiler.val_infos[expr.val_info_id];
 
@@ -3022,16 +3022,18 @@ impl<'res> TypeResolver<'res> {
                     ) {
                         UnaryOpResult::Output(val) => Some(val),
                         res @ UnaryOpResult::NumericLimitExceeded => {
-                            return Err(res.to_numeric_limit_exceeded(
-                                operand_span,
-                                pending_env.cfg.max_numeric_bits(),
-                            ));
+                            return Err(res
+                                .to_numeric_limit_exceeded(
+                                    operand_span,
+                                    pending_env.cfg.max_numeric_bits(),
+                                )
+                                .into());
                         }
                         res @ UnaryOpResult::Invalid => {
                             let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
                             let err =
                                 res.to_unary_op_mismatch(sp_operand, operand_expr.type_id, *op);
-                            return Err(err.into());
+                            return Err(PresetErr::from(err).into());
                         }
                     }
                 } else {
@@ -3107,17 +3109,21 @@ impl<'res> TypeResolver<'res> {
                         ) {
                             BinaryOpResult::Output(val) => Some(val),
                             res @ BinaryOpResult::DivideByZero => {
-                                return Err(res.to_divide_by_zero(lhs_span, rhs_span).into());
+                                let err = res.to_divide_by_zero(lhs_span, rhs_span);
+                                return Err(PresetErr::from(err).into());
                             }
                             res @ BinaryOpResult::InvalidShift => {
-                                return Err(res.to_invalid_shift(lhs_span, rhs_span).into());
+                                let err = res.to_invalid_shift(lhs_span, rhs_span);
+                                return Err(PresetErr::from(err).into());
                             }
                             res @ BinaryOpResult::NumericLimitExceeded => {
-                                return Err(res.to_numeric_limit_exceeded(
-                                    lhs_span,
-                                    rhs_span,
-                                    pending_env.cfg.max_numeric_bits(),
-                                ));
+                                return Err(res
+                                    .to_numeric_limit_exceeded(
+                                        lhs_span,
+                                        rhs_span,
+                                        pending_env.cfg.max_numeric_bits(),
+                                    )
+                                    .into());
                             }
                             res @ BinaryOpResult::Invalid => {
                                 let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
@@ -3129,7 +3135,7 @@ impl<'res> TypeResolver<'res> {
                                     rhs_expr.type_id,
                                     *op,
                                 );
-                                return Err(err.into());
+                                return Err(PresetErr::from(err).into());
                             }
                         }
                     }
@@ -3168,16 +3174,14 @@ impl<'res> TypeResolver<'res> {
                     None
                 };
             }
-            ExprHir::Call { caller, args } => {
-                dbg!("second");
+            ExprHir::Call { .. } => {
                 Self::resolve_call(
                     pending_env.compiler,
                     pending_env.cfg,
                     pending_env.interner,
                     res_env,
-                    pending_env.summary,
                     current_expr_id,
-                );
+                )?;
                 todo!("Gow");
             }
             ExprHir::Tuple(_) => {
@@ -3224,7 +3228,8 @@ impl<'res> TypeResolver<'res> {
                                     expr.type_id,
                                     expr.meta.expect_user().span,
                                 ),
-                            });
+                            }
+                            .into());
                         }
                     }
 
@@ -3553,7 +3558,7 @@ impl<'res> TypeResolver<'res> {
         lookup_pat: ScopeLookupPattern,
         scope_type: ScopeType,
         env: &ResolverEnv,
-    ) -> Result<ExprId, PresetErr> {
+    ) -> Result<ExprId, PresetErrReturn> {
         let lookup_pref =
             ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into());
         match &spanned_expr.inner {
@@ -3674,7 +3679,7 @@ impl<'res> TypeResolver<'res> {
                                         None,
                                     );
 
-                                    return Err(PresetErr::General(src_diag));
+                                    return Err(PresetErr::General(src_diag).into());
                                 }
                                 Type::Deferred(_) => unreachable!(
                                     "A deferred type is an internal concept. Not user selected."
@@ -3779,7 +3784,7 @@ impl<'res> TypeResolver<'res> {
                                 None,
                             );
 
-                            return Err(PresetErr::General(src_diag));
+                            return Err(PresetErr::General(src_diag).into());
                         }
                         // NOTE: Symbols can't resolve to an extern type, it's something built-in
                         // to.
@@ -3818,7 +3823,7 @@ impl<'res> TypeResolver<'res> {
                         None,
                     );
 
-                    Err(PresetErr::General(src_diag))
+                    Err(PresetErr::General(src_diag).into())
                 }
             }
             AstExpr::Integer(name_id, notation) => {
@@ -3840,13 +3845,15 @@ impl<'res> TypeResolver<'res> {
                             return Err(PresetErr::NumericLimitExceeded {
                                 spans: NumericLimitSpans::Unary(spanned_expr.span),
                                 max_bits: self.cfg.max_numeric_bits(),
-                            });
+                            }
+                            .into());
                         }
                         NumericIntParseError::Invalid => {
                             return Err(PresetErr::NumericParseError {
                                 sp_num: SpannedContainer::new(*name_id, spanned_expr.span),
                                 classified_ty: ChrnClassified::Integer,
-                            });
+                            }
+                            .into());
                         }
                     },
                 };
@@ -3888,13 +3895,15 @@ impl<'res> TypeResolver<'res> {
                             return Err(PresetErr::NumericLimitExceeded {
                                 spans: NumericLimitSpans::Unary(spanned_expr.span),
                                 max_bits: self.cfg.max_numeric_bits(),
-                            });
+                            }
+                            .into());
                         }
                         NumericFloatParseError::Invalid => {
                             return Err(PresetErr::NumericParseError {
                                 sp_num: SpannedContainer::new(*name_id, spanned_expr.span),
                                 classified_ty: ChrnClassified::Float,
-                            });
+                            }
+                            .into());
                         }
                     },
                 };
@@ -3973,17 +3982,21 @@ impl<'res> TypeResolver<'res> {
                         ) {
                             BinaryOpResult::Output(val) => Some(val),
                             res @ BinaryOpResult::DivideByZero => {
-                                return Err(res.to_divide_by_zero(lhs_span, rhs_span).into());
+                                let err = res.to_divide_by_zero(lhs_span, rhs_span);
+                                return Err(PresetErr::from(err).into());
                             }
                             res @ BinaryOpResult::InvalidShift => {
-                                return Err(res.to_invalid_shift(lhs_span, rhs_span).into());
+                                let err = res.to_invalid_shift(lhs_span, rhs_span);
+                                return Err(PresetErr::from(err).into());
                             }
                             res @ BinaryOpResult::NumericLimitExceeded => {
-                                return Err(res.to_numeric_limit_exceeded(
-                                    lhs_span,
-                                    rhs_span,
-                                    self.cfg.max_numeric_bits(),
-                                ));
+                                return Err(res
+                                    .to_numeric_limit_exceeded(
+                                        lhs_span,
+                                        rhs_span,
+                                        self.cfg.max_numeric_bits(),
+                                    )
+                                    .into());
                             }
                             // If either are unknown then that would mean it can't confidentally
                             // say the resolution failed since neither have definitive values yet.
@@ -3997,7 +4010,7 @@ impl<'res> TypeResolver<'res> {
                                     rhs_expr.type_id,
                                     *op,
                                 );
-                                return Err(err.into());
+                                return Err(PresetErr::from(err).into());
                             }
                             _ => None,
                         }
@@ -4147,10 +4160,12 @@ impl<'res> TypeResolver<'res> {
                     ) {
                         UnaryOpResult::Output(val) => Some(val),
                         res @ UnaryOpResult::NumericLimitExceeded => {
-                            return Err(res.to_numeric_limit_exceeded(
-                                operand_span,
-                                self.cfg.max_numeric_bits(),
-                            ));
+                            return Err(res
+                                .to_numeric_limit_exceeded(
+                                    operand_span,
+                                    self.cfg.max_numeric_bits(),
+                                )
+                                .into());
                         }
                         res @ UnaryOpResult::Invalid if !is_unknown => {
                             let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
@@ -4159,7 +4174,7 @@ impl<'res> TypeResolver<'res> {
                                 operand_expr.type_id,
                                 unary.op,
                             );
-                            return Err(err.into());
+                            return Err(PresetErr::from(err).into());
                         }
                         _ => None,
                     }
@@ -4316,7 +4331,6 @@ impl<'res> TypeResolver<'res> {
                     self.cfg,
                     self.interner,
                     env,
-                    &mut self.summary,
                     final_expr_id,
                 )?;
 
@@ -4442,7 +4456,7 @@ impl<'res> TypeResolver<'res> {
                             None,
                         );
 
-                        return Err(PresetErr::General(src_diag));
+                        return Err(PresetErr::General(src_diag).into());
                     }
                 };
 
@@ -4717,10 +4731,9 @@ impl<'res> TypeResolver<'res> {
         cfg: &ChrnConfig,
         interner: &mut Intern,
         env: &ResolverEnv,
-        summary: &mut SourceDiagnosticSummary,
         call_expr_id: ExprId,
         //FIX: Return rigth thing
-    ) -> Result<Option<(bool, Option<ValueId>)>, PresetErr> {
+    ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErrReturn> {
         if typechecker::has_any_unknown(compiler, call_expr_id) {
             return Ok(None);
         }
@@ -4750,7 +4763,7 @@ impl<'res> TypeResolver<'res> {
                 expected_kind: ExpectedKindType::Callable,
                 sp_found_type_id: SpannedContainer::new(caller_type_id, span),
             };
-            return Err(preset_err);
+            return Err(preset_err.into());
         }
 
         let Type::Func(func_def) = &compiler.types[caller_type_id].ty else {
@@ -4758,12 +4771,7 @@ impl<'res> TypeResolver<'res> {
         };
 
         if !has_resolved_ty {
-            // Since there isn't a specific convention for return types where preset error returns
-            // may be omitted, need to just report the last preset error so that we can actually
-            // terminate eventually.
-            // TODO: Should probably fix this by doing Option<PresetErr> for all or
-            // maybe something more conventional
-            let mut prev_preset_err: Option<PresetErr> = None;
+            let mut preset_errs = Vec::new();
 
             let arg_layout = &func_def.arg_layout;
             if arg_layout.args.len() != args.len() {
@@ -4787,7 +4795,7 @@ impl<'res> TypeResolver<'res> {
                     found: args.len() as u32,
                     span,
                 };
-                prev_preset_err = Some(preset_err);
+                preset_errs.push(preset_err);
             }
 
             // So that later computations aren't repeated
@@ -4802,19 +4810,13 @@ impl<'res> TypeResolver<'res> {
                     match constraint {
                         FuncArgConstraint::ExpectedType(expected) => {
                             if !typechecker::is_expected_ty(compiler, *expected, val_info.type_id) {
-                                if let Some(prev) = prev_preset_err {
-                                    preset_reporter::report_preset(
-                                        compiler, summary, prev, env.region, cfg, interner,
-                                    );
-                                }
-
                                 let span = call_arg_expr.meta.expect_user().span;
                                 // Emits `Expected `
                                 let preset_err = PresetErr::TypeMismatch {
                                     expected_kind: *expected,
                                     sp_found_type_id: SpannedContainer::new(val_info.type_id, span),
                                 };
-                                prev_preset_err = Some(preset_err);
+                                preset_errs.push(preset_err);
                                 continue;
                             }
                         }
@@ -4827,12 +4829,6 @@ impl<'res> TypeResolver<'res> {
                 let Some(current_func_ty) =
                     FuncSpecificType::from_type_id(&compiler.types, call_arg_expr.type_id)
                 else {
-                    if let Some(prev) = prev_preset_err {
-                        preset_reporter::report_preset(
-                            compiler, summary, prev, env.region, cfg, interner,
-                        );
-                    }
-
                     let arg_span = call_arg_expr.meta.expect_user().span;
                     let opts =
                         CanonicalRepreOptions::only_general_ident_opt(GeneralIdentOption::General);
@@ -4850,7 +4846,7 @@ impl<'res> TypeResolver<'res> {
                     )
                     .add_annotation(arg_span, AnnotationKind::Primary, None);
                     let preset_err = PresetErr::General(builder);
-                    prev_preset_err = Some(preset_err);
+                    preset_errs.push(preset_err);
                     continue;
                 };
 
@@ -4866,12 +4862,6 @@ impl<'res> TypeResolver<'res> {
                     // case? Would be extremely inexpensive sooooooooo?
                     HigherFuncArgConstraint::AllSameFuncType => {
                         if !all_same_func_ty {
-                            if let Some(prev) = prev_preset_err {
-                                preset_reporter::report_preset(
-                                    compiler, summary, prev, env.region, cfg, interner,
-                                );
-                            }
-
                             let caller_span = caller_expr.meta.expect_user().span;
                             // Should give full arg span
                             let func_err = FuncError::FailedHigherConstraint {
@@ -4879,14 +4869,14 @@ impl<'res> TypeResolver<'res> {
                                 func_kind: func_def.builtin_kind,
                                 args_span: caller_span,
                             };
-                            prev_preset_err = Some(func_err.into());
+                            preset_errs.push(func_err.into());
                         }
                     }
                 }
             }
 
-            if let Some(prev) = prev_preset_err {
-                return Err(prev);
+            if !preset_errs.is_empty() {
+                return Err(preset_errs.into());
             }
         }
 
@@ -4921,28 +4911,29 @@ impl<'res> TypeResolver<'res> {
             ret_ty
         };
 
-        let new_type_id = inference::infer_type_from_func_specifc(ret_ty);
+        let inferred_type_id = inference::infer_type_from_func_specifc(ret_ty);
 
+        todo!("BAN ALL FORMS OF MUTATIVONION");
         // Maybe don't mutate here so we stay PURE. We are still adding a key above though so maybe
         // not necessary.
         //
         // Only assigning inferred type
-        let outer_call_expr = &mut compiler.exprs[call_expr_id];
-        outer_call_expr.type_id = new_type_id;
-        let val_info = &mut compiler.val_infos[outer_call_expr.val_info_id];
-        val_info.type_id = new_type_id;
+        // let outer_call_expr = &mut compiler.exprs[call_expr_id];
+        // outer_call_expr.type_id = inferred_type_id;
+        // let val_info = &mut compiler.val_infos[outer_call_expr.val_info_id];
+        // val_info.type_id = inferred_type_id;
 
-        let outer_call_expr = &compiler.exprs[call_expr_id];
-        let ExprHir::Call { args, .. } = &outer_call_expr.expr_hir else {
-            unreachable!("See me after class >:[")
-        };
+        // let outer_call_expr = &compiler.exprs[call_expr_id];
+        // let ExprHir::Call { args, .. } = &outer_call_expr.expr_hir else {
+        //     unreachable!("See me after class >:[")
+        // };
 
         // -- Separaet efunction -- e
         for expr_id in args.iter().copied() {
             let expr = &compiler.exprs[expr_id];
             let val_info = &compiler.val_infos[expr.val_info_id];
             let Some(const_val_id) = val_info.const_val_id else {
-                return Ok(Some((true, None)));
+                return Ok(Some((inferred_type_id, None)));
             };
         }
         //TODO: evaluator_helpers & helper for this that uses those helpers
@@ -4956,12 +4947,11 @@ impl<'res> TypeResolver<'res> {
             interner,
             cfg,
         )?;
-        // Are we ok with this? We also need to mutate though. Maybe we REALLY SHould not be
-        // mutating above. Need to get the actual type from the value produced.
+        let final_type_id = inference::infer_type_from_val(compiler, &val);
+        // Are we ok with this mutation?
         let val_id = compiler.vals.push(val);
 
-        todo!();
-        Ok(Some((true, Some(val_id))))
+        Ok(Some((final_type_id, Some(val_id))))
     }
 
     // Umm...
@@ -5099,7 +5089,7 @@ impl<'res> TypeResolver<'res> {
         &self,
         abs_directives: &[AbstractDirectiveUnparameterized],
         env: &ResolverEnv,
-    ) -> (Vec<SpannedContainer<DirectiveId>>, Vec<PresetErr>) {
+    ) -> (Vec<SpannedContainer<DirectiveId>>, PresetErrReturn) {
         let mut directive_ids = Vec::with_capacity(abs_directives.len());
         let mut preset_errs = Vec::new();
 
@@ -5118,6 +5108,6 @@ impl<'res> TypeResolver<'res> {
             }
         }
 
-        (directive_ids, preset_errs)
+        (directive_ids, preset_errs.into())
     }
 }
