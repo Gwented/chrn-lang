@@ -800,12 +800,12 @@ impl AbstractMemberAccess {
 #[derive(Debug)]
 pub struct Unary {
     pub op: UnaryOp,
-    pub spanned_expr: Box<SpannedContainer<AstExpr>>,
+    pub sp_expr: Box<SpannedContainer<AstExpr>>,
 }
 
 impl Unary {
-    pub fn new(op: UnaryOp, spanned_expr: Box<SpannedContainer<AstExpr>>) -> Unary {
-        Unary { op, spanned_expr }
+    pub fn new(op: UnaryOp, sp_expr: Box<SpannedContainer<AstExpr>>) -> Unary {
+        Unary { op, sp_expr }
     }
 }
 

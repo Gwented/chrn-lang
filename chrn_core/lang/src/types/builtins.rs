@@ -748,8 +748,6 @@ pub enum IntegerMetadataValue {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FloatMetadataValue {
     F64(f64),
-    // What if we instead used just an internal F128?
-    // sign, exp, fract, exponent bias
     /// Exact value significand * 2^exp
     Binary {
         significand: i128,

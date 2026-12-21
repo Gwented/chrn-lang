@@ -16,7 +16,10 @@ use crate::{
                 DirectivePreprocessValueSource, DirectiveUnparameterized,
                 directive_preprocess_args::DirectivePreprocessConstraintErrorKind,
             },
-            hir_symbols::{BuiltinFuncKind, SymbolKindFlat, hir_funcs::FuncArgConstraint},
+            hir_symbols::{
+                BuiltinFuncKind, SymbolKindFlat,
+                hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
+            },
         },
         values::{Value, ValueKind},
     },
@@ -33,6 +36,8 @@ pub enum PresetErr {
         expected_kind: SymbolKindFlat,
         sp_found_sym_id: SpannedContainer<SymbolId>,
     },
+    // Not with `LookupError` because this originated from `typechecker.rs`
+    // Maybe make that a category :)
     TypeMismatch {
         expected_kind: ExpectedKindType,
         sp_found_type_id: SpannedContainer<TypeId>,
@@ -44,9 +49,10 @@ pub enum PresetErr {
         spans: Vec<SourceSpan>,
     },
     // maybe have this be general at some point
+    // CallError?
     ArgCountMismatch {
-        expected: u16,
-        found: u16,
+        expected: u32,
+        found: u32,
         span: SourceSpan,
     },
     /// Spanned unknown identifier that was expeceted to be a directive
@@ -66,6 +72,7 @@ pub enum PresetErr {
         found_ty: ChrnClassified,
         spans: Vec<SourceSpan>,
     },
+    Func(FuncError),
     /// Duplicate identiiers were found
     DuplicateIdents {
         /// Original identifier
@@ -242,6 +249,15 @@ pub enum DirectiveError {
 }
 
 #[derive(Debug)]
+pub enum FuncError {
+    FailedHigherConstraint {
+        func_kind: BuiltinFuncKind,
+        failed_constraint: HigherFuncArgConstraint,
+        args_span: SourceSpan,
+    },
+}
+
+#[derive(Debug)]
 pub enum FuncConstraints {
     /// Constraint, found type, function kind, spans
     FuncConstraintMismatch {
@@ -268,6 +284,12 @@ impl From<DirectiveError> for PresetErr {
 impl From<MathError> for PresetErr {
     fn from(math_err: MathError) -> Self {
         PresetErr::Math(math_err)
+    }
+}
+
+impl From<FuncError> for PresetErr {
+    fn from(func_err: FuncError) -> Self {
+        PresetErr::Func(func_err)
     }
 }
 

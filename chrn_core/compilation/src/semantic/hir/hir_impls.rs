@@ -53,6 +53,8 @@ impl FuncInstanceKey {
 pub enum FuncSpecificType {
     Integer,
     Float,
+    Char,
+    Str,
     Bool,
 }
 
@@ -82,10 +84,12 @@ impl FuncSpecificType {
         ty: &BuiltinType,
     ) -> Option<Self> {
         let kind = ty.kind();
-        let ty = match kind {
-            kind if kind.is_integer() => FuncSpecificType::Integer,
-            kind if kind.is_float() => FuncSpecificType::Float,
-            BuiltinTypeKind::Bool => FuncSpecificType::Bool,
+        let ty = match ty {
+            _ if kind.is_integer() => FuncSpecificType::Integer,
+            _ if kind.is_float() => FuncSpecificType::Float,
+            BuiltinType::Str => FuncSpecificType::Str,
+            BuiltinType::Char => FuncSpecificType::Char,
+            BuiltinType::Bool => FuncSpecificType::Bool,
             _ => return None,
         };
         Some(ty)

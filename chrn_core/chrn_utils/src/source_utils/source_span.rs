@@ -15,8 +15,12 @@ pub struct SourceSpan {
 }
 
 impl SourceSpan {
-    pub const fn new(region_id: SourceRegionId, start: u32, end: u32) -> SourceSpan {
-        SourceSpan {
+    pub const fn empty(region_id: SourceRegionId) -> Self {
+        Self::new(region_id, 0, 0)
+    }
+
+    pub const fn new(region_id: SourceRegionId, start: u32, end: u32) -> Self {
+        Self {
             region_id,
             start,
             end,
@@ -47,7 +51,7 @@ impl SourceSpan {
     }
 
     /// Creates span that contains the min start and max end of two spans
-    pub const fn merge(&self, other: &SourceSpan) -> SourceSpan {
+    pub const fn merge(&self, other: &Self) -> Self {
         // Not sure about this entirely, but if this is used wrongly then it should probably be a
         // hard error since it means something internally went wrong, which would be good to know
         //
@@ -56,7 +60,6 @@ impl SourceSpan {
         //     panic!("`self` path_id == `other` path_id in call to `SourceSpan::merge`");
         // }
 
-        // using min and max prevents const so just using ifs here
         let start = if self.start > other.start {
             other.start
         } else {

@@ -7,7 +7,7 @@ use chrn_utils::{
 };
 use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
 use dashu_int::IBig;
-use lang::chrn_classified::ChrnClassifiable;
+use lang::chrn_classified::{ChrnClassifiable, ChrnClassified};
 use lang::types::{
     boundaries::TypeBoundaryFlags,
     builtins::{BuiltinType, BuiltinTypeKind},
@@ -529,25 +529,29 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
             intern::INTERNED_ADD,
             BuiltinFuncKind::Add,
             TypeBoundaryFlags::ADD,
+            ChrnClassified::Plus,
         ),
         (
             intern::INTERNED_SUB,
             BuiltinFuncKind::Sub,
             TypeBoundaryFlags::SUB,
+            ChrnClassified::Hyphen,
         ),
         (
             intern::INTERNED_MULT,
             BuiltinFuncKind::Mult,
             TypeBoundaryFlags::MULT,
+            ChrnClassified::Asterisk,
         ),
         (
             intern::INTERNED_DIV,
             BuiltinFuncKind::Div,
             TypeBoundaryFlags::DIV,
+            ChrnClassified::Slash,
         ),
     ];
 
-    for (name_id, kind, boundary) in cases {
+    for (name_id, kind, boundary, operator) in cases {
         let name_id = name_id.into_tagged::<UTF8Tag>();
         let sym_id = compiler.scopes[math_scope_id].scope.table.interned_to_sym[&name_id];
         let SymbolKind::Type(type_id) = compiler.syms[sym_id].kind else {
@@ -558,7 +562,8 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
         };
 
         assert_eq!(func_def.builtin_kind, kind);
-        assert_eq!(kind.to_classified(), boundary.to_fmt_lowest(), "{kind:?}");
+        assert_eq!(kind.to_classified(), operator, "{kind:?}");
+        assert_eq!(kind.name_id(), name_id, "{kind:?}");
         assert!(func_def.builtin_kind.form().is_callable(), "{kind:?}");
         assert!(func_def.instances.is_empty(), "{kind:?}");
         let layout = &func_def.arg_layout;
@@ -570,7 +575,7 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
         }
         assert_eq!(
             layout.higher_arg_constraints,
-            [HigherFuncArgConstraint::AllSameInstanceType],
+            [HigherFuncArgConstraint::AllSameFuncType],
             "{kind:?}"
         );
         for param_type in [FuncSpecificType::Integer, FuncSpecificType::Float] {
@@ -1000,12 +1005,8 @@ fn representative_core_namespace_values_are_registered() {
             .map(builtin_type_entry)
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == owner_kind)
             .unwrap();
-        let scope_id = builtin_ns_scope(
-            &compiler,
-            builtin_ty_to_id(owner_kind),
-            namespace,
-        )
-        .unwrap();
+        let scope_id =
+            builtin_ns_scope(&compiler, builtin_ty_to_id(owner_kind), namespace).unwrap();
         let found = registered_constant(&compiler, scope_id, name.into_tagged::<UTF8Tag>());
 
         assert_eq!(found.sym.name_id, name.into_tagged::<UTF8Tag>());
@@ -1220,10 +1221,7 @@ fn representative_float_math_constants_are_loaded() {
 
     for (name_id, expected_val) in expected_f16 {
         let rc = registered_constant(&compiler, f16_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(
-            rc.val.type_id,
-            builtin_ty_to_id(BuiltinTypeKind::F64)
-        );
+        assert_eq!(rc.val.type_id, builtin_ty_to_id(BuiltinTypeKind::F64));
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected_val))
@@ -1244,10 +1242,7 @@ fn representative_float_math_constants_are_loaded() {
 
     for (name_id, expected_val) in expected_f32 {
         let rc = registered_constant(&compiler, f32_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(
-            rc.val.type_id,
-            builtin_ty_to_id(BuiltinTypeKind::F64)
-        );
+        assert_eq!(rc.val.type_id, builtin_ty_to_id(BuiltinTypeKind::F64));
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected_val))
@@ -1268,10 +1263,7 @@ fn representative_float_math_constants_are_loaded() {
 
     for (name_id, expected_val) in expected_f64 {
         let rc = registered_constant(&compiler, f64_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(
-            rc.val.type_id,
-            builtin_ty_to_id(BuiltinTypeKind::F64)
-        );
+        assert_eq!(rc.val.type_id, builtin_ty_to_id(BuiltinTypeKind::F64));
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected_val))
@@ -1340,8 +1332,7 @@ fn float_namespace_declares_radix_but_integer_namespace_does_not() {
             .map(builtin_type_entry)
             .find(|(_, builtin_ty, _)| builtin_ty.kind() == kind)
             .unwrap();
-        let scope_id =
-            builtin_ns_scope(&compiler, builtin_ty_to_id(kind), namespace).unwrap();
+        let scope_id = builtin_ns_scope(&compiler, builtin_ty_to_id(kind), namespace).unwrap();
         let has_radix = compiler.scopes[scope_id]
             .scope
             .table
@@ -1392,12 +1383,8 @@ fn representative_char_and_str_constants_are_loaded() {
     };
 
     let char_ns = entry(BuiltinTypeKind::Char).2;
-    let char_scope = builtin_ns_scope(
-        &compiler,
-        builtin_ty_to_id(BuiltinTypeKind::Char),
-        char_ns,
-    )
-    .unwrap();
+    let char_scope =
+        builtin_ns_scope(&compiler, builtin_ty_to_id(BuiltinTypeKind::Char), char_ns).unwrap();
     for (name_id, expected) in [
         (intern::INTERNED_NUL, '\0'),
         (
@@ -1415,12 +1402,8 @@ fn representative_char_and_str_constants_are_loaded() {
     check_i64(char_scope, intern::INTERNED_UTF16_MAX_CODE_UNITS, 2);
 
     let str_ns = entry(BuiltinTypeKind::Str).2;
-    let str_scope = builtin_ns_scope(
-        &compiler,
-        builtin_ty_to_id(BuiltinTypeKind::Str),
-        str_ns,
-    )
-    .unwrap();
+    let str_scope =
+        builtin_ns_scope(&compiler, builtin_ty_to_id(BuiltinTypeKind::Str), str_ns).unwrap();
     let newline_name = interner
         .get_interned_id_from_str("NEWLINE")
         .expect("NEWLINE should be a compiler-known identifier");

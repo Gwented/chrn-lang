@@ -18,7 +18,7 @@ use crate::semantic::preset_reporter::engine_concepts::{
     AvailableKind, EngineOption, EngineOptionBase, ListAvailable,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    DirectiveError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
+    DirectiveError, FuncError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::{StaticAccessResult, TypeExprResult};
 use crate::semantic::values::ValueKind;
@@ -527,6 +527,23 @@ pub(crate) fn create_diag_builder_preset(
                     .add_annotation(rhs_span, AnnotationKind::Primary, None)
             }
         },
+        PresetErr::Func(func_err) => match func_err {
+            FuncError::FailedHigherConstraint {
+                failed_constraint,
+                func_kind,
+                args_span,
+            } => {
+                //TODO: NEeds to do something siilar to directives where we need to route to
+                //specific framing dependingo n variant.
+                let ident = interner.extract_utf8_str(func_kind.name_id());
+                let core_msg = format!(
+                    "`{ident}` expects constraint `{failed_constraint:?}` to be satisfied",
+                );
+
+                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
+                    .add_annotation(args_span, AnnotationKind::Primary, None)
+            }
+        },
         PresetErr::Directive(directive_err) => match directive_err {
             DirectiveError::ParameterMismatch {
                 direct_schema_kind,
@@ -604,13 +621,13 @@ pub(crate) fn create_diag_builder_preset(
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_found_sym_id.span, AnnotationKind::Primary, None)
         }
-        //TODO: The expected should be a canonical OR expectedkind, maybe
+        //TODO: Should emit a different style message depending on the type given. Boundaries look
+        //bad right now, should be more lik`  Expected ...boundaries... to be satisfied, found `
+        //rather than just expected and found since it looks weird.
         PresetErr::TypeMismatch {
             expected_kind,
             sp_found_type_id,
         } => {
-            // What if there was a formatter that understood that any builtin does not want
-            // back-quotes and. Maybe not.
             let core_msg = format!(
                 "expected `{}`, found `{}`",
                 expected_kind.to_string(),

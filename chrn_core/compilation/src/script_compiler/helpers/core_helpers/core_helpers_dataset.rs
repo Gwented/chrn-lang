@@ -1210,7 +1210,7 @@ const fn new_core_math_func(
         kind,
         TypeBoundaryFlags::all(),
         false,
-        InstantiationFuncArgLayout::new(args, &[HigherFuncArgConstraint::AllSameInstanceType]),
+        InstantiationFuncArgLayout::new(args, &[HigherFuncArgConstraint::AllSameFuncType]),
     )
 }
 
@@ -1318,7 +1318,7 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 7] = [
         true, // affects_type_constraint
         InstantiationFuncArgLayout::new(
             &[RANGE_ARG, RANGE_ARG],
-            &[HigherFuncArgConstraint::AllSameInstanceType],
+            &[HigherFuncArgConstraint::AllSameFuncType],
         ),
     ),
     new_core_func(

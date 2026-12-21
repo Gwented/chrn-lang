@@ -132,8 +132,8 @@ impl<'a> ConstraintResolver<'a> {
                 // Does not return as to not lose the more granular arg diagnostics
                 if sp_args.inner.len() != schema.arg_layout.arg_len() {
                     let preset_err = PresetErr::ArgCountMismatch {
-                        expected: schema.arg_layout.arg_len() as u16,
-                        found: sp_args.inner.len() as u16,
+                        expected: schema.arg_layout.arg_len() as u32,
+                        found: sp_args.inner.len() as u32,
                         span: sp_args.span,
                     };
                     preset_reporter::report_preset(

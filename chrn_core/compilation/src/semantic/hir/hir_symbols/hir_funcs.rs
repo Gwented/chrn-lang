@@ -50,7 +50,7 @@ impl FuncArg {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HigherFuncArgConstraint {
     /// All `InstanceType`s are the same
-    AllSameInstanceType,
+    AllSameFuncType,
     // Ordering(OrderingType),
 }
 

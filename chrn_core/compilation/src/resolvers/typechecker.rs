@@ -384,6 +384,10 @@ where
             };
             boundaries.overlaps(expected_boundaries)
         }
+        ExpectedKindType::Callable => {
+            let given_kind = Type::to_kind(compiler, type_id);
+            given_kind == TypeKind::Func || given_kind == TypeKind::Alias
+        }
         ExpectedKindType::Kind(expected_ty) => Type::to_kind(compiler, type_id) == expected_ty,
     }
 }
@@ -465,7 +469,7 @@ pub fn check_cfg_memb_complex(compiler: &ScriptCompiler, sym_id: SymbolId) -> bo
     }
 }
 
-/// Returns `true` if anything within the given `expr_id` == `Type::Unknown`
+/// Returns `true` if anything within the given `expr_id` is `Type::Unknown`
 pub fn has_any_unknown(compiler: &ScriptCompiler, expr_id: ExprId) -> bool {
     has_unknown_expr(compiler, expr_id, false)
 }

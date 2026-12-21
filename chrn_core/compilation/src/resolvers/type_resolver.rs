@@ -62,6 +62,7 @@ use crate::script_compiler::{self, ScriptCompiler, compiler_consts};
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, ArbitraryIntKind, NumericFloatParseError, NumericIntParseError,
 };
+use crate::semantic::canonical_repre::{CanonicalRepreOptions, GeneralIdentOption};
 use crate::semantic::checker_helpers::{DuplicateIdentResult, DuplicateTracker};
 use crate::semantic::compilation_unit::CompilationUnit;
 use crate::semantic::evaluator::{BinaryOpResult, UnaryOpResult};
@@ -84,7 +85,7 @@ use crate::semantic::hir::hir_symbols::{
     VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
+    FuncError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
 use crate::semantic::resolution::resolution_helpers;
@@ -2823,7 +2824,7 @@ impl<'res> TypeResolver<'res> {
                 // on the more subject to error parts like the children notifying parents.
                 //
                 // WARN: Check if I work please
-                match Self::traverse_expr(&mut pending_env, user) {
+                match Self::traverse_expr(&mut pending_env, res_env, user) {
                     Ok((has_resolved_ty, has_const_val)) => {
                         let pending_expr = &mut pending_sym.pending_exprs[i];
 
@@ -2980,6 +2981,7 @@ impl<'res> TypeResolver<'res> {
     /// This works as root -> user -> user -> ... -> None
     fn traverse_expr(
         pending_env: &mut PendingEnv,
+        res_env: &ResolverEnv,
         current_expr_id: ExprId,
     ) -> Result<(bool, bool), PresetErr> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
@@ -3169,6 +3171,8 @@ impl<'res> TypeResolver<'res> {
                     pending_env.compiler,
                     pending_env.cfg,
                     pending_env.interner,
+                    res_env,
+                    pending_env.summary,
                     current_expr_id,
                 );
                 todo!("Gow");
@@ -3317,7 +3321,7 @@ impl<'res> TypeResolver<'res> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
         //WARN: Seems to be working
         if let Some(user) = expr.user {
-            return Self::traverse_expr(pending_env, user);
+            return Self::traverse_expr(pending_env, res_env, user);
         }
 
         Ok((has_resolved_ty, has_const_val))
@@ -4110,7 +4114,7 @@ impl<'res> TypeResolver<'res> {
             AstExpr::Unary(unary) => {
                 let operand_id = self.register_expr(
                     parent_sym_id_opt,
-                    &unary.spanned_expr,
+                    &unary.sp_expr,
                     local_scope_id,
                     associated_scope,
                     lookup_pat,
@@ -4195,6 +4199,8 @@ impl<'res> TypeResolver<'res> {
                 let val_info = ValueInfo::new(type_id, unary_expr_id, const_val_id);
                 self.compiler.val_infos.push(val_info);
 
+                // Self::resolve_unary(self.compiler, self.cfg, self.interner, unary_expr_id);
+
                 Ok(unary_expr_id)
             }
             // What were we doing here?????
@@ -4260,8 +4266,6 @@ impl<'res> TypeResolver<'res> {
                     call_arg_ids.push(arg);
                 }
 
-                //-- Could be fn
-
                 let type_id = self
                     .compiler
                     .push_ty(TypeInfo::new(Type::Unknown, env.current_mod));
@@ -4282,6 +4286,8 @@ impl<'res> TypeResolver<'res> {
                     args: call_arg_ids,
                 };
                 // Are the arguments inputs if they are the expression itself?
+                // Are these actually inputs though? If we do add(3, 4) the value was still
+                // conttributed to by the args so it probably makes sense
                 let resolved_expr = ResolvedExpr::new(
                     type_id,
                     expr_hir,
@@ -4294,8 +4300,15 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.val_infos.push(val_info);
 
-                // Checks after so that the function may be re-used for `traverse_expr`
-                Self::resolve_call(self.compiler, self.cfg, self.interner, final_expr_id)?;
+                // Checks after so that the function can be re-used for `traverse_expr`
+                Self::resolve_call(
+                    self.compiler,
+                    self.cfg,
+                    self.interner,
+                    env,
+                    &mut self.summary,
+                    final_expr_id,
+                )?;
 
                 Ok(final_expr_id)
             }
@@ -4634,6 +4647,52 @@ impl<'res> TypeResolver<'res> {
         }
     }
 
+    // fn resolve_unary(
+    //     compiler: &mut ScriptCompiler,
+    //     cfg: &ChrnConfig,
+    //     interner: &mut Intern,
+    //     unary_expr_id: ExprId,
+    // ) -> Result<Value, PresetErr> {
+    //     let ExprHir::Unary(unary) = compiler.exprs[unary_expr_id].expr_hir else {
+    //         unreachable!("See me after class >:[");
+    //     };
+    //     let operand_expr = &compiler.exprs[operand_id];
+    //
+    //     let is_unknown = compiler.check_unknown(operand_expr.type_id);
+    //
+    //     let operand_val_info = compiler.val_infos[operand_expr.val_info_id];
+    //
+    //     let const_val_opt = if let Some(const_val_id) = operand_val_info.const_val_id {
+    //         let const_val = compiler.vals[const_val_id];
+    //         let operand_span = operand_expr.meta.expect_user().span;
+    //
+    //         match evaluator::apply_unary_op_with_limit(
+    //             unary.op,
+    //             const_val,
+    //             self.cfg.max_numeric_bits() as u64,
+    //         ) {
+    //             UnaryOpResult::Output(val) => Some(val),
+    //             UnaryOpResult::NumericLimitExceeded => {
+    //                 return Err(PresetErr::NumericLimitExceeded {
+    //                     spans: NumericLimitSpans::Unary(operand_span),
+    //                     max_bits: self.cfg.max_numeric_bits(),
+    //                 });
+    //             }
+    //             UnaryOpResult::Invalid if !is_unknown => {
+    //                 return Err(MathError::UnaryOpMismatch {
+    //                     sp_operand: SpannedContainer::new(const_val.kind(), operand_span),
+    //                     operand_type_id: operand_expr.type_id,
+    //                     op: unary.op,
+    //                 })?;
+    //             }
+    //             _ => None,
+    //         }
+    //     } else {
+    //         None
+    //     };
+    //     todo!()
+    // }
+
     //TODO: Maybe
     // enum ResolutionOutput {
     //     Nothing,
@@ -4647,92 +4706,191 @@ impl<'res> TypeResolver<'res> {
         compiler: &mut ScriptCompiler,
         cfg: &ChrnConfig,
         interner: &mut Intern,
+        env: &ResolverEnv,
+        summary: &mut SourceDiagnosticSummary,
         call_expr_id: ExprId,
         //FIX: Return rigth thing
-    ) -> Result<bool, PresetErr> {
+    ) -> Result<Option<(bool, Option<ValueId>)>, PresetErr> {
         if typechecker::has_any_unknown(compiler, call_expr_id) {
-            return Ok(false);
+            return Ok(None);
         }
 
-        //NOTE: Callers that are correct cannot have a const val since function defininitons cannot have
-        // const values
+        //NOTE: Callers that are correct cannot have a const val since function defininitons cannot
+        //have const values
         let outer_call_expr = &compiler.exprs[call_expr_id];
+
+        // TODO: Maybe make outer check this since it doesn't seem appropriate in here.
+        // if compiler.val_infos[outer_call_expr.val_info_id].const_val_id.is_some() {
+        //     return Ok(());
+        // }
+
+        let has_resolved_ty = !compiler.check_unknown(outer_call_expr.type_id);
+
         let ExprHir::Call { caller, args } = &outer_call_expr.expr_hir else {
             unreachable!("See me after class >:[")
         };
         let caller_expr = &compiler.exprs[*caller];
         let caller_type_id = caller_expr.type_id;
 
-        if !typechecker::is_expected_ty(compiler, TypeKind::Func, caller_type_id) {
-            todo!("not function preset err");
+        // We need to handle aliases somehow here maybe turn to `Callable` being expected since
+        // aliases and funcs are call.
+        if !typechecker::is_expected_ty(compiler, ExpectedKindType::Callable, caller_type_id) {
+            let span = caller_expr.meta.expect_user().span;
+            let preset_err = PresetErr::TypeMismatch {
+                expected_kind: ExpectedKindType::Callable,
+                sp_found_type_id: SpannedContainer::new(caller_type_id, span),
+            };
+            return Err(preset_err);
         }
 
-        // Maybe just replace the is expected with this anyways :(
         let Type::Func(func_def) = &compiler.types[caller_type_id].ty else {
-            unreachable!("Eaten above")
+            unreachable!("Checked above")
         };
 
-        let arg_layout = &func_def.arg_layout;
-        if arg_layout.args.len() != args.len() {
-            todo!("Arity en mismatch should emoit error but um multple")
-        }
+        if !has_resolved_ty {
+            // Since there isn't a specific convention for return types where preset error returns
+            // may be omitted, need to just report the last preset error so that we can actually
+            // terminate eventually.
+            // TODO: Should probably fix this by doing Option<PresetErr> for all or
+            // maybe something more conventional
+            let mut prev_preset_err: Option<PresetErr> = None;
 
-        // So that later computations aren't repeated
-        let mut all_same_func_ty = true;
-        let mut prev_func_ty_opt: Option<FuncSpecificType> = None;
+            let arg_layout = &func_def.arg_layout;
+            if arg_layout.args.len() != args.len() {
+                //TODO: Report multiple, also maybe expand span
+                let span = if args.is_empty() {
+                    caller_expr.meta.expect_user().span
+                } else {
+                    let start_idx = if args.len() >= arg_layout.args.len() {
+                        arg_layout.args.len()
+                    } else {
+                        0
+                    };
+                    let start_span = compiler.exprs[args[start_idx]].meta.expect_user().span;
+                    args.iter()
+                        .skip(start_idx)
+                        .map(|e_id| compiler.exprs[*e_id].meta.expect_user().span)
+                        .fold(start_span, |acc, x| acc.merge(&x))
+                };
+                let preset_err = PresetErr::ArgCountMismatch {
+                    expected: arg_layout.args.len() as u32,
+                    found: args.len() as u32,
+                    span,
+                };
+                prev_preset_err = Some(preset_err);
+            }
 
-        // Maybe this should be a function in `constraints`
-        for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
-            let call_arg_expr = &compiler.exprs[call_arg_expr_id];
-            let val_info = &compiler.val_infos[call_arg_expr.val_info_id];
-            for constraint in &func_arg.constraints {
-                match constraint {
-                    FuncArgConstraint::ExpectedType(expected) => {
-                        // dbg!(expected);
-                        if !typechecker::is_expected_ty(compiler, *expected, val_info.type_id) {
-                            todo!("This is a lot")
+            // So that later computations aren't repeated
+            let mut all_same_func_ty = true;
+            let mut prev_func_ty_opt: Option<FuncSpecificType> = None;
+
+            // Maybe this should be a function in `constraints`
+            for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
+                let call_arg_expr = &compiler.exprs[call_arg_expr_id];
+                let val_info = &compiler.val_infos[call_arg_expr.val_info_id];
+                for constraint in &func_arg.constraints {
+                    match constraint {
+                        FuncArgConstraint::ExpectedType(expected) => {
+                            if !typechecker::is_expected_ty(compiler, *expected, val_info.type_id) {
+                                if let Some(prev) = prev_preset_err {
+                                    preset_reporter::report_preset(
+                                        compiler, summary, prev, env.region, cfg, interner,
+                                    );
+                                }
+
+                                let span = call_arg_expr.meta.expect_user().span;
+                                // Emits `Expected `
+                                let preset_err = PresetErr::TypeMismatch {
+                                    expected_kind: *expected,
+                                    sp_found_type_id: SpannedContainer::new(val_info.type_id, span),
+                                };
+                                prev_preset_err = Some(preset_err);
+                                continue;
+                            }
+                        }
+                        FuncArgConstraint::SameTypeAsSelf => todo!(),
+                    }
+                }
+
+                // Will probably not exist as a class of error since it should probably cover all
+                // argument types
+                let Some(current_func_ty) =
+                    FuncSpecificType::from_type_id(&compiler.types, call_arg_expr.type_id)
+                else {
+                    if let Some(prev) = prev_preset_err {
+                        preset_reporter::report_preset(
+                            compiler, summary, prev, env.region, cfg, interner,
+                        );
+                    }
+
+                    let arg_span = call_arg_expr.meta.expect_user().span;
+                    let opts =
+                        CanonicalRepreOptions::only_general_ident_opt(GeneralIdentOption::General);
+                    let ty_repre = Type::canonical_repre_with_opts(
+                        compiler,
+                        interner,
+                        call_arg_expr.type_id,
+                        opts,
+                    );
+                    let builder = SourceDiagnostic::builder(
+                        None,
+                        DiagnosticLevel::Error,
+                        format!("type `{ty_repre}` is not supported as a function argument",),
+                        env.region.src_id,
+                    )
+                    .add_annotation(arg_span, AnnotationKind::Primary, None);
+                    let preset_err = PresetErr::General(builder);
+                    prev_preset_err = Some(preset_err);
+                    continue;
+                };
+
+                if let Some(prev_func_ty) = prev_func_ty_opt {
+                    all_same_func_ty &= prev_func_ty == current_func_ty;
+                }
+                prev_func_ty_opt = Some(current_func_ty);
+            }
+
+            for higher_constraint in &arg_layout.higher_arg_constraints {
+                match higher_constraint {
+                    // What if during the above loop we collected info like if all were matching just in
+                    // case? Would be extremely inexpensive sooooooooo?
+                    HigherFuncArgConstraint::AllSameFuncType => {
+                        if !all_same_func_ty {
+                            if let Some(prev) = prev_preset_err {
+                                preset_reporter::report_preset(
+                                    compiler, summary, prev, env.region, cfg, interner,
+                                );
+                            }
+
+                            let caller_span = caller_expr.meta.expect_user().span;
+                            // Should give full arg span
+                            let func_err = FuncError::FailedHigherConstraint {
+                                failed_constraint: *higher_constraint,
+                                func_kind: func_def.builtin_kind,
+                                args_span: caller_span,
+                            };
+                            prev_preset_err = Some(func_err.into());
                         }
                     }
-                    FuncArgConstraint::SameTypeAsSelf => todo!(),
                 }
             }
 
-            let Some(current_func_ty) =
-                FuncSpecificType::from_type_id(&compiler.types, call_arg_expr.type_id)
-            else {
-                todo!("Not an instance type")
-            };
-
-            if let Some(prev_func_ty) = prev_func_ty_opt {
-                all_same_func_ty &= prev_func_ty == current_func_ty;
-            }
-            prev_func_ty_opt = Some(current_func_ty);
-        }
-
-        for higher_constraint in &arg_layout.higher_arg_constraints {
-            match higher_constraint {
-                // What if during the above loop we collected info like if all were matching just in
-                // case? Would be extremely inexpensive sooooooooo?
-                HigherFuncArgConstraint::AllSameInstanceType => {
-                    if !all_same_func_ty {
-                        todo!("WRonk")
-                    }
-                }
+            if let Some(prev) = prev_preset_err {
+                return Err(prev);
             }
         }
 
-        let key = match constraints::make_func_instance_key(compiler, func_def.self_id, args) {
-            Ok(k) => k,
-            Err(e) => todo!(),
-        };
+        // I don't think this can BE an error because !has_resolved_ty implies that very check was
+        // already ran on the call, which also implies everything was convertible to
+        // FuncSpecificType which is the only error in instance key.
+        let key = constraints::make_func_instance_key(compiler, func_def.self_id, args)
+            .expect("Above loop makes this infallible");
 
         // Having an existing instance removes the need to clone a new key and derive
         // the return type
-        if compiler
-            .func_instance_key_to_func_instance
-            .get(&key)
-            .is_none()
-        {
+        let ret_ty = if let Some(instance) = compiler.func_instance_key_to_func_instance.get(&key) {
+            instance.ret_ty
+        } else {
             //TODO: to get ret type we could have classifications for builtin functions where
             //`add` and `sub` would expect the
             //Woudl like to go for "(T) -> T" where whatever param corresponds to ret type
@@ -4750,7 +4908,23 @@ impl<'res> TypeResolver<'res> {
             compiler
                 .func_instance_key_to_func_instance
                 .insert(key, instance);
-        }
+            ret_ty
+        };
+
+        // IT really depends
+        // We can't give it a type id until we resolve the call but if it's something like a string
+        // or bool we can do it since that directly maps to specific type ids but we should be able
+        // ttod o teh same for this right? Maybe we infer just something like i64 where we change
+        // later ok col
+        //
+        // TODO: ASSIGN ME
+        let type_id = match ret_ty {
+            FuncSpecificType::Integer => compiler_consts::CORE_I64,
+            FuncSpecificType::Float => compiler_consts::CORE_F64,
+            FuncSpecificType::Char => compiler_consts::CORE_CHAR,
+            FuncSpecificType::Str => compiler_consts::CORE_STR,
+            FuncSpecificType::Bool => compiler_consts::CORE_BOOL,
+        };
 
         // -- Separaet efunction -- e
         let mut const_arg_ids = Vec::with_capacity(args.len());
@@ -4758,17 +4932,18 @@ impl<'res> TypeResolver<'res> {
             let expr = &compiler.exprs[expr_id];
             let val_info = &compiler.val_infos[expr.val_info_id];
             let Some(const_val_id) = val_info.const_val_id else {
-                todo!("Not fully const vals")
+                return Ok(Some((true, None)));
             };
             const_arg_ids.push(const_val_id);
         }
-        dbg!(resolution::resolve_func(
+        //TODO: evaluator_helpers & helper for this that uses those helpers
+        let res = resolution::resolve_func(
             compiler,
             func_def.builtin_kind,
             &const_arg_ids,
             interner,
             cfg,
-        ));
+        );
 
         todo!();
     }

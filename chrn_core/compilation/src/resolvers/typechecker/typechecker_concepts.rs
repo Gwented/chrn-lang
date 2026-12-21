@@ -15,6 +15,7 @@ pub enum ExpectedKind {
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum ExpectedKindType {
     AnyBuiltin,
+    Callable,
     Kind(TypeKind),
 }
 
@@ -51,6 +52,7 @@ impl ExpectedKindType {
             // Should this be `chrn type`?
             ExpectedKindType::AnyBuiltin => "builtin type".to_string(),
             ExpectedKindType::Kind(kind) => kind.to_classified().to_string(),
+            ExpectedKindType::Callable => "callable".to_string(),
         }
     }
 }

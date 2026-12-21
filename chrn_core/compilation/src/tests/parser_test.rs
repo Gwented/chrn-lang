@@ -859,7 +859,7 @@ fn parse_expr_unary_negate() {
     match &var.spanned_expr.inner {
         AstExpr::Unary(unary) => {
             assert_eq!(unary.op, UnaryOp::Negate);
-            match &unary.spanned_expr.inner {
+            match &unary.sp_expr.inner {
                 AstExpr::Integer(id, IntegerNotation::Decimal) => {
                     assert_eq!(interner.extract_utf8_str(*id), "42");
                 }
@@ -882,7 +882,7 @@ fn parse_expr_unary_not() {
     match &var.spanned_expr.inner {
         AstExpr::Unary(unary) => {
             assert_eq!(unary.op, UnaryOp::Not);
-            match &unary.spanned_expr.inner {
+            match &unary.sp_expr.inner {
                 AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "flag"),
                 other => panic!("expected Var, got {other:?}"),
             }
@@ -900,7 +900,7 @@ fn parse_expr_unary_bitnot() {
     match &var.spanned_expr.inner {
         AstExpr::Unary(unary) => {
             assert_eq!(unary.op, UnaryOp::BitNot);
-            match &unary.spanned_expr.inner {
+            match &unary.sp_expr.inner {
                 AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "bits"),
                 other => panic!("expected Var, got {other:?}"),
             }
@@ -929,7 +929,7 @@ fn postfix_expressions_bind_inside_unary_operators() {
         assert_eq!(var.spanned_expr.span.start, 8);
         assert_eq!(var.spanned_expr.span.end, 22);
 
-        let call_base = match &unary.spanned_expr.inner {
+        let call_base = match &unary.sp_expr.inner {
             AstExpr::Call { caller: base, args } => {
                 assert!(args.is_empty(), "expected no call arguments");
                 base
@@ -1106,8 +1106,8 @@ fn parse_predicate_call_preserves_conditions_and_following_declarations() {
         panic!("expected negated predicate, got {:?}", field.conds[1].inner);
     };
     assert_eq!(unary.op, UnaryOp::Not);
-    let AstExpr::Call { caller: func, args } = &unary.spanned_expr.inner else {
-        panic!("expected IsEmpty call, got {:?}", unary.spanned_expr.inner);
+    let AstExpr::Call { caller: func, args } = &unary.sp_expr.inner else {
+        panic!("expected IsEmpty call, got {:?}", unary.sp_expr.inner);
     };
     assert!(args.is_empty());
     let AstExpr::Var(id) = func.inner else {

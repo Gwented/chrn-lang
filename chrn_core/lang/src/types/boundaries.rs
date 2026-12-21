@@ -136,11 +136,10 @@ impl TypeDomainFlags {
             TypeDomainFlags::COLLECTION => ChrnClassified::Collection,
             TypeDomainFlags::ORDERED => ChrnClassified::Ordered,
             TypeDomainFlags::NIL => ChrnClassified::Nil,
-            // Should probably be plainly "Add" but we'll see
-            TypeDomainFlags::ADD => ChrnClassified::Plus,
-            TypeDomainFlags::SUB => ChrnClassified::Hyphen,
-            TypeDomainFlags::MULT => ChrnClassified::Asterisk,
-            TypeDomainFlags::DIV => ChrnClassified::Slash,
+            TypeDomainFlags::ADD => ChrnClassified::Add,
+            TypeDomainFlags::SUB => ChrnClassified::Sub,
+            TypeDomainFlags::MULT => ChrnClassified::Mult,
+            TypeDomainFlags::DIV => ChrnClassified::Div,
             // This is a bug
             _ => unreachable!("`not_a_bug`"),
         }
@@ -285,10 +284,10 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::COLLECTION => ChrnClassified::Collection,
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
-                TypeBoundaryFlags::ADD => ChrnClassified::Plus,
-                TypeBoundaryFlags::SUB => ChrnClassified::Hyphen,
-                TypeBoundaryFlags::MULT => ChrnClassified::Asterisk,
-                TypeBoundaryFlags::DIV => ChrnClassified::Slash,
+                TypeBoundaryFlags::ADD => ChrnClassified::Add,
+                TypeBoundaryFlags::SUB => ChrnClassified::Sub,
+                TypeBoundaryFlags::MULT => ChrnClassified::Mult,
+                TypeBoundaryFlags::DIV => ChrnClassified::Div,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .expect("`i_am_a_bug`")
@@ -320,10 +319,10 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::COLLECTION => ChrnClassified::Collection,
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
-                TypeBoundaryFlags::ADD => ChrnClassified::Plus,
-                TypeBoundaryFlags::SUB => ChrnClassified::Hyphen,
-                TypeBoundaryFlags::MULT => ChrnClassified::Asterisk,
-                TypeBoundaryFlags::DIV => ChrnClassified::Slash,
+                TypeBoundaryFlags::ADD => ChrnClassified::Add,
+                TypeBoundaryFlags::SUB => ChrnClassified::Sub,
+                TypeBoundaryFlags::MULT => ChrnClassified::Mult,
+                TypeBoundaryFlags::DIV => ChrnClassified::Div,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .expect("`i_am_a_bug`")
@@ -349,10 +348,10 @@ impl TypeBoundaryFlags {
                 TypeBoundaryFlags::COLLECTION => ChrnClassified::Collection,
                 TypeBoundaryFlags::ORDERED => ChrnClassified::Ordered,
                 TypeBoundaryFlags::NIL => ChrnClassified::Nil,
-                TypeBoundaryFlags::ADD => ChrnClassified::Plus,
-                TypeBoundaryFlags::SUB => ChrnClassified::Hyphen,
-                TypeBoundaryFlags::MULT => ChrnClassified::Asterisk,
-                TypeBoundaryFlags::DIV => ChrnClassified::Slash,
+                TypeBoundaryFlags::ADD => ChrnClassified::Add,
+                TypeBoundaryFlags::SUB => ChrnClassified::Sub,
+                TypeBoundaryFlags::MULT => ChrnClassified::Mult,
+                TypeBoundaryFlags::DIV => ChrnClassified::Div,
                 _ => unreachable!("`i_am_a_bug`"),
             })
             .collect()

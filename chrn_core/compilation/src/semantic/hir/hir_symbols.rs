@@ -3,6 +3,7 @@ use chrn_utils::{
         AstId, DirectiveId, ExprId, ImplMemberId, InternedIdUTF8, MemberId, ModuleId, ScopeId,
         SymbolId, TypeId, ValueInfoId, VariableId, id_tags::TaggedId,
     },
+    intern::{self, UTF8Tag},
     source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
 };
@@ -625,6 +626,24 @@ pub enum FuncForm {
 }
 
 impl BuiltinFuncKind {
+    /// Returns the `InternedIdUTF8` associated with `Self`
+    pub const fn name_id(self) -> InternedIdUTF8 {
+        let id = match self {
+            BuiltinFuncKind::IsEmpty => intern::INTERNED_IS_EMPTY,
+            BuiltinFuncKind::IsWhitespace => intern::INTERNED_IS_WHITESPACE,
+            BuiltinFuncKind::Contains => intern::INTERNED_CONTAINS,
+            BuiltinFuncKind::Range => intern::INTERNED_RANGE,
+            BuiltinFuncKind::StartsW => intern::INTERNED_STARTSW,
+            BuiltinFuncKind::EndsW => intern::INTERNED_ENDSW,
+            BuiltinFuncKind::Equals => intern::INTERNED_EQUALS,
+            BuiltinFuncKind::Add => intern::INTERNED_ADD,
+            BuiltinFuncKind::Sub => intern::INTERNED_SUB,
+            BuiltinFuncKind::Mult => intern::INTERNED_MULT,
+            BuiltinFuncKind::Div => intern::INTERNED_DIV,
+        };
+        id.into_tagged::<UTF8Tag>()
+    }
+
     pub fn ret_type_behavior(self) -> RetTypeBehavior {
         match self {
             //Not sure about this

@@ -18,7 +18,8 @@
 fake := "2"
 // Worth doing 2 + 3 -> add(2,3)? So remove all operators or at least, only treat as
 // convenience?
-f := add(2, 3)
+// Emits "expected `+`, found `char` " maybe insert classified before the `+` and have `+` be `Add`
+f := add('2', 3)
 // f := unknown(2)
 // x := core::math::add(a,b)
 a := 6 b := 4

@@ -2081,7 +2081,7 @@ impl RefCollector<'_> {
                     self.expr_refs(arg);
                 }
             }
-            AstExpr::Unary(u) => self.expr_refs(&u.spanned_expr),
+            AstExpr::Unary(u) => self.expr_refs(&u.sp_expr),
             AstExpr::BinaryExpr { lhs, rhs, .. } => {
                 self.expr_refs(lhs);
                 self.expr_refs(rhs);

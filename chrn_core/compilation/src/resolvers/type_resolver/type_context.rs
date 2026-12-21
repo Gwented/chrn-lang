@@ -6,7 +6,9 @@ use chrn_utils::{
     source_utils::source_diagnostic::SourceDiagnosticSummary,
 };
 
-use crate::{chrn_config::ChrnConfig, script_compiler::ScriptCompiler};
+use crate::{
+    chrn_config::ChrnConfig, resolvers::resolver_env::ResolverEnv, script_compiler::ScriptCompiler,
+};
 
 // The idea here is to store a symbol that points to an expression at the bottom of a tree.
 // So, let y = x + 2 would store x in the symbol queue, and he expression id "x" within this
