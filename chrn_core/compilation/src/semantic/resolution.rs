@@ -1,6 +1,6 @@
 //! General resolution functions
 
-use chrn_utils::id_types::ValueId;
+use chrn_utils::id_types::ExprId;
 use chrn_utils::intern::{Intern, UTF8Tag};
 pub(crate) mod resolution_concepts;
 pub(crate) mod resolution_helpers;
@@ -13,10 +13,10 @@ use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
 
 use crate::chrn_config::ChrnConfig;
 use crate::parser::ast::ast_concepts::BinaryOp;
-use crate::semantic::evaluator;
-use crate::semantic::hir::hir_symbols::{BuiltinFuncKind, hir_funcs};
+use crate::semantic::evaluator::{self, BinaryOpResult};
+use crate::semantic::hir::hir_symbols::BuiltinFuncKind;
 use crate::semantic::resolution::resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult};
-use crate::semantic::values::Value;
+use crate::semantic::values::CONST_VALUE_EXPECTED;
 use crate::{
     lookup::scopes::{
         self,
@@ -171,6 +171,7 @@ pub fn resolve_type_expr(
     }
 }
 
+// I don't think this can use the .variant_to_preset_err()
 /// Generic-specific resolution function
 fn resolve_generic(
     compiler: &mut ScriptCompiler,
@@ -455,10 +456,12 @@ pub fn resolve_static_access(
 }
 
 //TEST:
+/// Expects the argument count to have been checked and each argument to have a const value.
 pub fn resolve_func(
     compiler: &ScriptCompiler,
     kind: BuiltinFuncKind,
-    args: &[ValueId],
+    // Doesn't take in `[ValueId]` since we need spanning info to report.
+    args: &[ExprId],
     interner: &mut Intern,
     cfg: &ChrnConfig,
 ) -> ResolveFuncResult {
@@ -476,18 +479,55 @@ pub fn resolve_func(
             };
             // Is invariant based where this shouldn't be used unless prior checks were done so a
             // debug_assert is done instead of a classified error
-            debug_assert!(args.len() == 2);
-            let lhs = &compiler.vals[args[0]];
-            let rhs = &compiler.vals[args[1]];
-            let res = evaluator::apply_binary_op_with_limit(
+            debug_assert_eq!(args.len(), 2);
+            let lhs_expr = &compiler.exprs[args[0]];
+            let rhs_expr = &compiler.exprs[args[1]];
+
+            let lhs_const_val_id = compiler.val_infos[lhs_expr.val_info_id]
+                .const_val_id
+                .expect(CONST_VALUE_EXPECTED);
+            let rhs_const_val_id = compiler.val_infos[rhs_expr.val_info_id]
+                .const_val_id
+                .expect(CONST_VALUE_EXPECTED);
+            let lhs_const_val = &compiler.vals[lhs_const_val_id];
+            let rhs_const_val = &compiler.vals[rhs_const_val_id];
+
+            let lhs_span = lhs_expr.meta.expect_user().span;
+            let rhs_span = rhs_expr.meta.expect_user().span;
+            let max_bits = cfg.max_numeric_bits();
+            // Build the preset here while the operand expressions are available.
+            let preset_err = match evaluator::apply_binary_op_with_limit(
                 compiler,
-                lhs,
+                lhs_const_val,
                 op,
-                rhs,
+                rhs_const_val,
                 interner,
-                cfg.max_numeric_bits() as u64,
-            );
-            ResolveFuncResult::BinaryOpResult(res)
+                max_bits as u64,
+            ) {
+                BinaryOpResult::Output(val) => return ResolveFuncResult::Val(val),
+                res @ BinaryOpResult::Invalid => {
+                    let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
+                    let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
+                    res.to_binary_op_mismatch(
+                        sp_lhs,
+                        lhs_expr.type_id,
+                        sp_rhs,
+                        rhs_expr.type_id,
+                        op,
+                    )
+                    .into()
+                }
+                res @ BinaryOpResult::DivideByZero => {
+                    res.to_divide_by_zero(lhs_span, rhs_span).into()
+                }
+                res @ BinaryOpResult::InvalidShift => {
+                    res.to_invalid_shift(lhs_span, rhs_span).into()
+                }
+                res @ BinaryOpResult::NumericLimitExceeded => {
+                    res.to_numeric_limit_exceeded(lhs_span, rhs_span, max_bits)
+                }
+            };
+            ResolveFuncResult::Preset(preset_err)
         }
         BuiltinFuncKind::IsEmpty => todo!(),
         BuiltinFuncKind::IsWhitespace => todo!(),

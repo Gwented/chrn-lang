@@ -23,7 +23,7 @@ fn core_only_compiler() -> ScriptCompiler {
 }
 
 fn push_const_val(compiler: &mut ScriptCompiler, val: Value) -> ValueInfoId {
-    let type_id = infer_type_from_val(compiler, &val).unwrap_or(CORE_UNKNOWN);
+    let type_id = infer_type_from_val(compiler, &val);
     let val_id = compiler.vals.push(val);
     compiler
         .val_infos
@@ -113,7 +113,7 @@ fn infer_val_maps_scalars_to_core_types() {
     for (val, expected) in cases {
         assert_eq!(
             infer_type_from_val(&mut compiler, &val),
-            Some(expected),
+            expected,
             "{:?} should infer core type {:?}",
             val,
             expected
@@ -157,7 +157,7 @@ fn infer_val_str_does_not_read_the_interner() {
     let out_of_range = InternedId::new(u32::MAX).into_tagged::<UTF8Tag>();
     assert_eq!(
         infer_type_from_val(&mut compiler, &Value::InternedStr(out_of_range)),
-        Some(CORE_STR)
+        CORE_STR
     );
 }
 
@@ -170,14 +170,14 @@ fn infer_val_array_yields_list_type() {
         push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
         push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(2))),
     ]);
-    let type_id = infer_type_from_val(&mut compiler, &ints).unwrap();
+    let type_id = infer_type_from_val(&mut compiler, &ints);
     assert_list_type(&compiler, type_id, 1, CORE_I64);
 
     let strs = Value::List(vec![push_const_val(
         &mut compiler,
         Value::InternedStr(InternedId::new(0).into_tagged::<UTF8Tag>()),
     )]);
-    let type_id = infer_type_from_val(&mut compiler, &strs).unwrap();
+    let type_id = infer_type_from_val(&mut compiler, &strs);
     assert_list_type(&compiler, type_id, 1, CORE_STR);
 }
 
@@ -191,7 +191,7 @@ fn infer_val_array_only_reads_first_element() {
         push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
         push_const_val(&mut compiler, Value::Char('c')),
     ]);
-    let type_id = infer_type_from_val(&mut compiler, &mixed).unwrap();
+    let type_id = infer_type_from_val(&mut compiler, &mixed);
     assert_list_type(&compiler, type_id, 1, CORE_BOOL);
 }
 
@@ -207,42 +207,41 @@ fn infer_val_nested_array_preserves_list_layers() {
     let inner = push_const_val(&mut compiler, Value::List(vec![leaf]));
     let middle = push_const_val(&mut compiler, Value::List(vec![inner]));
     let nested = Value::List(vec![middle]);
-    let type_id = infer_type_from_val(&mut compiler, &nested).unwrap();
+    let type_id = infer_type_from_val(&mut compiler, &nested);
     assert_list_type(&compiler, type_id, 3, CORE_F64);
 }
 
 #[test]
-fn infer_val_empty_array_is_none() {
+#[should_panic(expected = "Lists cannot be empty")]
+fn infer_val_rejects_empty_array() {
     let mut compiler = core_only_compiler();
 
-    assert_eq!(
-        infer_type_from_val(&mut compiler, &Value::List(vec![])),
-        None
-    );
+    infer_type_from_val(&mut compiler, &Value::List(vec![]));
 }
 
-/// An empty array nested inside another array poisons the outer inference, since the recursive
-/// element type remains unknown.
 #[test]
-fn infer_val_nested_empty_array_is_none() {
+#[should_panic(expected = "Lists cannot be empty")]
+fn infer_val_rejects_nested_empty_array() {
     let mut compiler = core_only_compiler();
 
-    let empty = push_const_val(&mut compiler, Value::List(vec![]));
+    let val_id = compiler.vals.push(Value::List(vec![]));
+    let empty = compiler.val_infos.push(ValueInfo::new(
+        CORE_UNKNOWN,
+        ExprId::default(),
+        Some(val_id),
+    ));
     let nested_empty = Value::List(vec![empty]);
-    assert_eq!(infer_type_from_val(&mut compiler, &nested_empty), None);
+    infer_type_from_val(&mut compiler, &nested_empty);
 }
 
-/// A reference to a built-in function has no inferred value type.
 #[test]
-fn infer_val_func_has_no_type() {
+#[should_panic(expected = "not yet implemented")]
+fn infer_val_func_is_unsupported() {
     let mut compiler = core_only_compiler();
     let name_id = intern::INTERNED_IS_EMPTY.into_tagged::<UTF8Tag>();
     let sym_id = compiler.intrinsic_registry.glob_implicit_idents[&name_id];
 
-    assert_eq!(
-        infer_type_from_val(&mut compiler, &Value::Func(sym_id)),
-        None
-    );
+    infer_type_from_val(&mut compiler, &Value::Func(sym_id));
 }
 
 /// Tuple literals derive their type from their element expressions.

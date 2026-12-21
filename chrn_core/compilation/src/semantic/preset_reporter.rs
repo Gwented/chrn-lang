@@ -8,11 +8,13 @@ use crate::chrn_config::ChrnConfig;
 use crate::lookup::member_lookup::MemberLookupResult;
 use crate::lookup::scopes::scopes_concepts::AssociatedScopeKind;
 use crate::resolvers::resolver_env::ResolverEnv;
+use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
 use crate::script_compiler::ScriptCompiler;
 use crate::semantic::algo;
-use crate::semantic::hir::hir_concepts::Type;
+use crate::semantic::hir::hir_concepts::{Type, TypeKind};
 use crate::semantic::hir::hir_directives::DirectivePreprocessSchemaKind;
 use crate::semantic::hir::hir_directives::directive_preprocess_args::DirectivePreprocessConstraintErrorKind;
+use crate::semantic::hir::hir_symbols::hir_funcs::HigherFuncArgConstraint;
 use crate::semantic::hir::hir_symbols::{SymbolKind, SymbolOrigin};
 use crate::semantic::preset_reporter::engine_concepts::{
     AvailableKind, EngineOption, EngineOptionBase, ListAvailable,
@@ -533,13 +535,8 @@ pub(crate) fn create_diag_builder_preset(
                 func_kind,
                 args_span,
             } => {
-                //TODO: NEeds to do something siilar to directives where we need to route to
-                //specific framing dependingo n variant.
-                let ident = interner.extract_utf8_str(func_kind.name_id());
-                let core_msg = format!(
-                    "`{ident}` expects constraint `{failed_constraint:?}` to be satisfied",
-                );
-
+                let func_name = interner.extract_utf8_str(func_kind.name_id());
+                let core_msg = make_higher_func_constraint_err_msg(func_name, failed_constraint);
                 SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                     .add_annotation(args_span, AnnotationKind::Primary, None)
             }
@@ -628,11 +625,23 @@ pub(crate) fn create_diag_builder_preset(
             expected_kind,
             sp_found_type_id,
         } => {
-            let core_msg = format!(
-                "expected `{}`, found `{}`",
-                expected_kind.to_string(),
-                Type::canonical_repre(&compiler, interner, sp_found_type_id.inner)
-            );
+            let found_repre = Type::canonical_repre(&compiler, interner, sp_found_type_id.inner);
+            let core_msg = match expected_kind {
+                // Special wording since it looks misleading to just expect `Add` which sounds like
+                // a concrete type in framing.
+                ExpectedKindType::Kind(TypeKind::Boundaries(_)) => {
+                    format!(
+                        "type `{}` does not satisfy `{}`",
+                        found_repre,
+                        expected_kind.to_string()
+                    )
+                }
+                _ => format!(
+                    "expected `{}`, found `{}`",
+                    expected_kind.to_string(),
+                    found_repre
+                ),
+            };
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(sp_found_type_id.span, AnnotationKind::Primary, None)
         }
@@ -710,6 +719,17 @@ pub(crate) fn create_diag_builder_preset(
             let core_msg = format!("expected {expected} argument{s_suffix}, found {found}");
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
                 .add_annotation(span, AnnotationKind::Primary, None)
+        }
+    }
+}
+
+fn make_higher_func_constraint_err_msg(
+    func_name: &str,
+    constraint: HigherFuncArgConstraint,
+) -> String {
+    match constraint {
+        HigherFuncArgConstraint::AllSameFuncType => {
+            format!("function `{func_name}` expects all arguments to be the same type")
         }
     }
 }

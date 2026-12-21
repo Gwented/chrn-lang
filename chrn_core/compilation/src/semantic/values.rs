@@ -46,6 +46,7 @@ pub enum Value {
     Bool(bool),
     Char(char),
     // Are you supposed to be on the team?
+    // You have 2 hours left.
     Func(SymbolId),
     /// Every `ValueInfoId` held must be const
     Tuple(Vec<ValueInfoId>),

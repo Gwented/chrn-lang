@@ -85,7 +85,7 @@ use crate::semantic::hir::hir_symbols::{
     VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    FuncError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr,
+    FuncError, IndexError, LookupError, NumericLimitSpans, PresetErr,
 };
 use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
 use crate::semantic::resolution::resolution_helpers;
@@ -3021,18 +3021,17 @@ impl<'res> TypeResolver<'res> {
                         (pending_env.cfg.max_numeric_bits()) as u64,
                     ) {
                         UnaryOpResult::Output(val) => Some(val),
-                        UnaryOpResult::NumericLimitExceeded => {
-                            return Err(PresetErr::NumericLimitExceeded {
-                                spans: NumericLimitSpans::Unary(operand_span),
-                                max_bits: pending_env.cfg.max_numeric_bits(),
-                            });
+                        res @ UnaryOpResult::NumericLimitExceeded => {
+                            return Err(res.to_numeric_limit_exceeded(
+                                operand_span,
+                                pending_env.cfg.max_numeric_bits(),
+                            ));
                         }
-                        UnaryOpResult::Invalid => {
-                            return Err(MathError::UnaryOpMismatch {
-                                sp_operand: SpannedContainer::new(const_val.kind(), operand_span),
-                                operand_type_id: operand_expr.type_id,
-                                op: *op,
-                            })?;
+                        res @ UnaryOpResult::Invalid => {
+                            let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
+                            let err =
+                                res.to_unary_op_mismatch(sp_operand, operand_expr.type_id, *op);
+                            return Err(err.into());
                         }
                     }
                 } else {
@@ -3107,26 +3106,30 @@ impl<'res> TypeResolver<'res> {
                             (pending_env.cfg.max_numeric_bits()) as u64,
                         ) {
                             BinaryOpResult::Output(val) => Some(val),
-                            BinaryOpResult::DivideByZero => {
-                                return Err(MathError::DivideByZero { lhs_span, rhs_span }.into());
+                            res @ BinaryOpResult::DivideByZero => {
+                                return Err(res.to_divide_by_zero(lhs_span, rhs_span).into());
                             }
-                            BinaryOpResult::InvalidShift => {
-                                return Err(MathError::InvalidShift { lhs_span, rhs_span }.into());
+                            res @ BinaryOpResult::InvalidShift => {
+                                return Err(res.to_invalid_shift(lhs_span, rhs_span).into());
                             }
-                            BinaryOpResult::NumericLimitExceeded => {
-                                return Err(PresetErr::NumericLimitExceeded {
-                                    spans: NumericLimitSpans::Binary { lhs_span, rhs_span },
-                                    max_bits: pending_env.cfg.max_numeric_bits(),
-                                });
+                            res @ BinaryOpResult::NumericLimitExceeded => {
+                                return Err(res.to_numeric_limit_exceeded(
+                                    lhs_span,
+                                    rhs_span,
+                                    pending_env.cfg.max_numeric_bits(),
+                                ));
                             }
-                            BinaryOpResult::Invalid => {
-                                return Err(MathError::BinaryOpMismatch {
-                                    sp_lhs: SpannedContainer::new(lhs_const_val.kind(), lhs_span),
-                                    lhs_type_id: lhs_expr.type_id,
-                                    sp_rhs: SpannedContainer::new(rhs_const_val.kind(), rhs_span),
-                                    rhs_type_id: rhs_expr.type_id,
-                                    op: *op,
-                                })?;
+                            res @ BinaryOpResult::Invalid => {
+                                let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
+                                let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
+                                let err = res.to_binary_op_mismatch(
+                                    sp_lhs,
+                                    lhs_expr.type_id,
+                                    sp_rhs,
+                                    rhs_expr.type_id,
+                                    *op,
+                                );
+                                return Err(err.into());
                             }
                         }
                     }
@@ -3145,8 +3148,8 @@ impl<'res> TypeResolver<'res> {
                         *op,
                         false,
                     )
-                }
-                .expect("Infallible since unknown is checked before this");
+                    .expect("Infallible since unknown is checked before this")
+                };
 
                 //NOTE: Only the type of the expression is altered here, the rest is the inner
                 //value
@@ -3848,6 +3851,7 @@ impl<'res> TypeResolver<'res> {
                     },
                 };
 
+                // Type can be directly retrieved from literal
                 let type_id = kind.type_id();
 
                 // Creating the actual value portion of the expression
@@ -3968,28 +3972,32 @@ impl<'res> TypeResolver<'res> {
                             (self.cfg.max_numeric_bits()) as u64,
                         ) {
                             BinaryOpResult::Output(val) => Some(val),
-                            BinaryOpResult::DivideByZero => {
-                                return Err(MathError::DivideByZero { lhs_span, rhs_span }.into());
+                            res @ BinaryOpResult::DivideByZero => {
+                                return Err(res.to_divide_by_zero(lhs_span, rhs_span).into());
                             }
-                            BinaryOpResult::InvalidShift => {
-                                return Err(MathError::InvalidShift { lhs_span, rhs_span }.into());
+                            res @ BinaryOpResult::InvalidShift => {
+                                return Err(res.to_invalid_shift(lhs_span, rhs_span).into());
                             }
-                            BinaryOpResult::NumericLimitExceeded => {
-                                return Err(PresetErr::NumericLimitExceeded {
-                                    spans: NumericLimitSpans::Binary { lhs_span, rhs_span },
-                                    max_bits: self.cfg.max_numeric_bits(),
-                                });
+                            res @ BinaryOpResult::NumericLimitExceeded => {
+                                return Err(res.to_numeric_limit_exceeded(
+                                    lhs_span,
+                                    rhs_span,
+                                    self.cfg.max_numeric_bits(),
+                                ));
                             }
                             // If either are unknown then that would mean it can't confidentally
                             // say the resolution failed since neither have definitive values yet.
-                            BinaryOpResult::Invalid if !lhs_is_unknown && !rhs_is_unknown => {
-                                return Err(MathError::BinaryOpMismatch {
-                                    sp_lhs: SpannedContainer::new(lhs_const_val.kind(), lhs_span),
-                                    lhs_type_id: lhs_expr.type_id,
-                                    sp_rhs: SpannedContainer::new(rhs_const_val.kind(), rhs_span),
-                                    rhs_type_id: rhs_expr.type_id,
-                                    op: *op,
-                                })?;
+                            res @ BinaryOpResult::Invalid if !lhs_is_unknown && !rhs_is_unknown => {
+                                let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
+                                let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
+                                let err = res.to_binary_op_mismatch(
+                                    sp_lhs,
+                                    lhs_expr.type_id,
+                                    sp_rhs,
+                                    rhs_expr.type_id,
+                                    *op,
+                                );
+                                return Err(err.into());
                             }
                             _ => None,
                         }
@@ -4011,7 +4019,7 @@ impl<'res> TypeResolver<'res> {
 
                 // Tries two levels of inference before allocating an unknown type id
                 let type_id_opt: Option<TypeId> = if let Some(const_val) = &const_val_opt {
-                    inference::infer_type_from_val(self.compiler, const_val)
+                    Some(inference::infer_type_from_val(self.compiler, const_val))
                 } else {
                     // The is_unknown params are a bit odd
                     inference::infer_type_from_binary_op(
@@ -4138,18 +4146,20 @@ impl<'res> TypeResolver<'res> {
                         self.cfg.max_numeric_bits() as u64,
                     ) {
                         UnaryOpResult::Output(val) => Some(val),
-                        UnaryOpResult::NumericLimitExceeded => {
-                            return Err(PresetErr::NumericLimitExceeded {
-                                spans: NumericLimitSpans::Unary(operand_span),
-                                max_bits: self.cfg.max_numeric_bits(),
-                            });
+                        res @ UnaryOpResult::NumericLimitExceeded => {
+                            return Err(res.to_numeric_limit_exceeded(
+                                operand_span,
+                                self.cfg.max_numeric_bits(),
+                            ));
                         }
-                        UnaryOpResult::Invalid if !is_unknown => {
-                            return Err(MathError::UnaryOpMismatch {
-                                sp_operand: SpannedContainer::new(const_val.kind(), operand_span),
-                                operand_type_id: operand_expr.type_id,
-                                op: unary.op,
-                            })?;
+                        res @ UnaryOpResult::Invalid if !is_unknown => {
+                            let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
+                            let err = res.to_unary_op_mismatch(
+                                sp_operand,
+                                operand_expr.type_id,
+                                unary.op,
+                            );
+                            return Err(err.into());
                         }
                         _ => None,
                     }
@@ -4911,41 +4921,47 @@ impl<'res> TypeResolver<'res> {
             ret_ty
         };
 
-        // IT really depends
-        // We can't give it a type id until we resolve the call but if it's something like a string
-        // or bool we can do it since that directly maps to specific type ids but we should be able
-        // ttod o teh same for this right? Maybe we infer just something like i64 where we change
-        // later ok col
+        let new_type_id = inference::infer_type_from_func_specifc(ret_ty);
+
+        // Maybe don't mutate here so we stay PURE. We are still adding a key above though so maybe
+        // not necessary.
         //
-        // TODO: ASSIGN ME
-        let type_id = match ret_ty {
-            FuncSpecificType::Integer => compiler_consts::CORE_I64,
-            FuncSpecificType::Float => compiler_consts::CORE_F64,
-            FuncSpecificType::Char => compiler_consts::CORE_CHAR,
-            FuncSpecificType::Str => compiler_consts::CORE_STR,
-            FuncSpecificType::Bool => compiler_consts::CORE_BOOL,
+        // Only assigning inferred type
+        let outer_call_expr = &mut compiler.exprs[call_expr_id];
+        outer_call_expr.type_id = new_type_id;
+        let val_info = &mut compiler.val_infos[outer_call_expr.val_info_id];
+        val_info.type_id = new_type_id;
+
+        let outer_call_expr = &compiler.exprs[call_expr_id];
+        let ExprHir::Call { args, .. } = &outer_call_expr.expr_hir else {
+            unreachable!("See me after class >:[")
         };
 
         // -- Separaet efunction -- e
-        let mut const_arg_ids = Vec::with_capacity(args.len());
         for expr_id in args.iter().copied() {
             let expr = &compiler.exprs[expr_id];
             let val_info = &compiler.val_infos[expr.val_info_id];
             let Some(const_val_id) = val_info.const_val_id else {
                 return Ok(Some((true, None)));
             };
-            const_arg_ids.push(const_val_id);
         }
         //TODO: evaluator_helpers & helper for this that uses those helpers
-        let res = resolution::resolve_func(
+        //
+        //TODO: What if the conversion to preset error functions that require spanning info made you
+        //contractually agree to give a struct of spans and metadata for all possible variants?
+        let val = resolution_helpers::resolve_func_ret_preset(
             compiler,
             func_def.builtin_kind,
-            &const_arg_ids,
+            args,
             interner,
             cfg,
-        );
+        )?;
+        // Are we ok with this? We also need to mutate though. Maybe we REALLY SHould not be
+        // mutating above. Need to get the actual type from the value produced.
+        let val_id = compiler.vals.push(val);
 
         todo!();
+        Ok(Some((true, Some(val_id))))
     }
 
     // Umm...

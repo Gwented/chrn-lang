@@ -2,7 +2,7 @@
 // as the literal module name, despite them just being free functions. Maybe just a "concepts" separation.
 
 use chrn_utils::{
-    id_types::{InternedIdUTF8, ModuleId, SymbolId, TypeId},
+    id_types::{InternedIdUTF8, ModuleId, SymbolId, TypeId, ValueId},
     source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
 };
@@ -11,7 +11,11 @@ use crate::{
     lookup::scopes::scopes_concepts::{
         AssociatedScopeKind, ScopeLookupPattern, SymbolLookupOutput,
     },
-    semantic::evaluator::{BinaryOpResult, UnaryOpResult},
+    semantic::{
+        evaluator::{BinaryOpResult, UnaryOpResult},
+        preset_reporter::preset_err::PresetErr,
+        values::Value,
+    },
 };
 
 //TODO: As of right now this is basically entirely hinging off of being usable for reporting, which
@@ -138,8 +142,9 @@ pub enum AmbiguousAccessOutput {
     Symbol(SymbolId),
 }
 
+/// Return type of `resolution::resolve_func`
 #[derive(Debug)]
 pub enum ResolveFuncResult {
-    BinaryOpResult(BinaryOpResult),
-    UnaryOpResult(UnaryOpResult),
+    Val(Value),
+    Preset(PresetErr),
 }

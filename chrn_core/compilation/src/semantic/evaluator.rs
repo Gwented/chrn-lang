@@ -1,36 +1,117 @@
-use chrn_utils::intern::Intern;
+use chrn_utils::{
+    id_types::TypeId, intern::Intern, source_utils::source_span::SourceSpan,
+    utils::containers::SpannedContainer,
+};
 
 use crate::{
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     script_compiler::ScriptCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, NumericIntError},
-        values::{CONST_VALUE_EXPECTED, Value},
+        preset_reporter::preset_err::{MathError, NumericLimitSpans, PresetErr},
+        values::{CONST_VALUE_EXPECTED, Value, ValueKind},
     },
 };
 
+/// Return type of `apply_unary_op_with_limit`
 #[derive(Debug)]
 pub enum UnaryOpResult {
     Output(Value),
     Invalid,
-    /// User configured numeric limit
     NumericLimitExceeded,
 }
 
+impl UnaryOpResult {
+    /// Expects `Self` to be `UnaryOpResult::NumericLimitExceeded`
+    pub(crate) fn to_numeric_limit_exceeded(
+        &self,
+        operand_span: SourceSpan,
+        max_bits: u32,
+    ) -> PresetErr {
+        debug_assert!(matches!(self, Self::NumericLimitExceeded));
+        let spans = NumericLimitSpans::Unary(operand_span);
+        PresetErr::NumericLimitExceeded { spans, max_bits }
+    }
+
+    /// Expects `Self` to be `UnaryOpResult::Invalid`
+    pub(crate) fn to_unary_op_mismatch(
+        &self,
+        sp_operand: SpannedContainer<ValueKind>,
+        operand_type_id: TypeId,
+        op: UnaryOp,
+    ) -> MathError {
+        debug_assert!(matches!(self, Self::Invalid));
+        MathError::UnaryOpMismatch {
+            sp_operand,
+            operand_type_id,
+            op,
+        }
+    }
+}
+
+/// Return type of `apply_binary_op_with_limit`
 #[derive(Debug)]
 pub enum BinaryOpResult {
     Output(Value),
     Invalid,
     DivideByZero,
     InvalidShift,
-    /// User configured numeric limit
     NumericLimitExceeded,
 }
 
-fn value_fits_numeric_limit(value: &Value, max_numeric_bits: u64) -> bool {
-    match value {
-        Value::ArbitraryInt(value) => value.fits_numeric_bits(max_numeric_bits),
-        Value::ArbitraryFloat(value) => value.fits_numeric_bits(max_numeric_bits),
+impl BinaryOpResult {
+    /// Expects `Self` to be `BinaryOpResult::DivideByZero`
+    pub(crate) fn to_divide_by_zero(
+        &self,
+        lhs_span: SourceSpan,
+        rhs_span: SourceSpan,
+    ) -> MathError {
+        debug_assert!(matches!(self, Self::DivideByZero));
+        MathError::DivideByZero { lhs_span, rhs_span }
+    }
+
+    /// Expects `Self` to be `BinaryOpResult::InvalidShift`
+    pub(crate) fn to_invalid_shift(&self, lhs_span: SourceSpan, rhs_span: SourceSpan) -> MathError {
+        debug_assert!(matches!(self, Self::InvalidShift));
+        MathError::InvalidShift { lhs_span, rhs_span }
+    }
+
+    /// Expects `Self` to be `BinaryOpResult::NumericLimitExceeded`
+    pub(crate) fn to_numeric_limit_exceeded(
+        &self,
+        lhs_span: SourceSpan,
+        rhs_span: SourceSpan,
+        max_bits: u32,
+    ) -> PresetErr {
+        debug_assert!(matches!(self, Self::NumericLimitExceeded));
+        let spans = NumericLimitSpans::Binary { lhs_span, rhs_span };
+        PresetErr::NumericLimitExceeded { spans, max_bits }
+    }
+
+    /// Expects `Self` to be `BinaryOpResult::Invalid`
+    pub(crate) fn to_binary_op_mismatch(
+        &self,
+        sp_lhs: SpannedContainer<ValueKind>,
+        lhs_type_id: TypeId,
+        sp_rhs: SpannedContainer<ValueKind>,
+        rhs_type_id: TypeId,
+        op: BinaryOp,
+    ) -> MathError {
+        debug_assert!(matches!(self, Self::Invalid));
+        MathError::BinaryOpMismatch {
+            sp_lhs,
+            lhs_type_id,
+            sp_rhs,
+            rhs_type_id,
+            op,
+        }
+    }
+}
+
+fn value_fits_numeric_limit(val: &Value, max_numeric_bits: u64) -> bool {
+    match val {
+        Value::ArbitraryInt(v) => v.fits_numeric_bits(max_numeric_bits),
+        Value::ArbitraryFloat(v) => v.fits_numeric_bits(max_numeric_bits),
         _ => true,
     }
 }
