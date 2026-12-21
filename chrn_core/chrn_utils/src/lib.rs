@@ -12,6 +12,9 @@ pub mod platform;
 pub mod source_utils;
 pub mod utils;
 
+/// Panic message for an invariant established by the surrounding code.
+pub const PROVEN_INVARIANT: &str = "Previously established invariant was violated";
+
 // -- Heuristic max amounts for `chrn` to abide by for safety purposes --
 
 /// Max loops before what would be considered a broken mutation loop.

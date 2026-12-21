@@ -12,6 +12,7 @@ mod tests;
 
 use chrn_utils::intern::UTF8Tag;
 use chrn_utils::{
+    PROVEN_INVARIANT,
     arena::Arena,
     budget::mem_cost::MemoryCost,
     id_types::{
@@ -707,7 +708,7 @@ impl ScriptCompiler {
                 SymbolKind::Type(type_id) => *type_id,
                 SymbolKind::Variable(var_id) => match self.vars[*var_id].state {
                     VariableState::ReservedTypeSlot(type_id) => type_id,
-                    VariableState::Known(val_info_id) => self.val_infos[val_info_id].type_id,
+                    VariableState::ValueInfo(val_info_id) => self.val_infos[val_info_id].type_id,
                 },
                 SymbolKind::ExternType(_) | SymbolKind::Namespace => {
                     unreachable!()
@@ -724,7 +725,9 @@ impl ScriptCompiler {
                 SymbolKind::Type(type_id) => Some(*type_id),
                 SymbolKind::Variable(var_id) => match self.vars[*var_id].state {
                     VariableState::ReservedTypeSlot(type_id) => Some(type_id),
-                    VariableState::Known(val_info_id) => Some(self.val_infos[val_info_id].type_id),
+                    VariableState::ValueInfo(val_info_id) => {
+                        Some(self.val_infos[val_info_id].type_id)
+                    }
                 },
                 SymbolKind::ExternType(_) | SymbolKind::Namespace => None,
             },
@@ -944,9 +947,8 @@ impl ScriptCompiler {
         scope_id
     }
 
-    /// Returns `true` if the type is unknown, false otherwise
+    /// Returns `true` if the type is unknown, `false` otherwise
     pub fn check_unknown(&self, mut type_id: TypeId) -> bool {
-        // This limit is semi-random
         let checked = walk_type_id_deferred!(self.types, type_id);
         match self.types[checked.inner].ty {
             Type::Unknown => true,
@@ -1252,7 +1254,7 @@ impl ScriptCompiler {
             .insert(base.name_id, sym_id);
 
         if let Some(ns) = ns_opt {
-            let scope_id = ns_scope_id.expect("Confirmed above");
+            let scope_id = ns_scope_id.expect(PROVEN_INVARIANT);
             let scope = Scope::new(scope_id, base.scope_origin, false, None);
             //TODO: Maybe this should use origin instead of `ModuleId?`
             let scope_info =
@@ -1305,7 +1307,7 @@ impl ScriptCompiler {
             sym_id.into_tagged::<VarTag>(),
             base.name_id,
             VariableMetadata::Generated,
-            VariableState::Known(val_info_id),
+            VariableState::ValueInfo(val_info_id),
         );
 
         self.vars.push(var_def);

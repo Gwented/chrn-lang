@@ -222,8 +222,10 @@ impl VariableMetadata {
 /// entirely from the `VarDef` itself.
 #[derive(Debug, Clone, Copy)]
 pub enum VariableState {
+    /// Must be `Unknown`
     ReservedTypeSlot(TypeId),
-    Known(ValueInfoId),
+    /// Does not imply that it is not `Unknown`, only that there exists value metadata
+    ValueInfo(ValueInfoId),
 }
 
 /// An enum that represents any sort of inner member that could exist within a given parent symbol.

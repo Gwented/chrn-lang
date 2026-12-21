@@ -120,7 +120,7 @@ fn type_resolver_values_test() {
         let name_id = interner.get_interned_id_from_str(name).unwrap();
         let var_def = find_user_var(&compiler, name_id);
         match &var_def.state {
-            VariableState::Known(val_info_id) => {
+            VariableState::ValueInfo(val_info_id) => {
                 &compiler.vals[compiler.val_infos[*val_info_id]
                     .const_val_id
                     .expect("Variable '{name}' has no const_val")]

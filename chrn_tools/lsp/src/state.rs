@@ -2272,9 +2272,9 @@ impl RefCollector<'_> {
         }
     }
 
-    /// The type of a variable whose value is already known, if it has one.
+    /// The type stored in a variable's value metadata, if present.
     fn variable_type(&self, var_id: chrn_utils::id_types::VariableId) -> Option<TypeId> {
-        let VariableState::Known(val_info_id) = self.compiler.vars[var_id].state else {
+        let VariableState::ValueInfo(val_info_id) = self.compiler.vars[var_id].state else {
             return None;
         };
         Some(self.compiler.val_infos[val_info_id].type_id)

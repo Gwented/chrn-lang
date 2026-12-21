@@ -578,7 +578,7 @@ fn symbol_completion_kind(compiler: &ScriptCompiler, sym: &Symbol) -> Completion
         }
         SymbolKind::Variable(var_id) => {
             let var = &compiler.vars[var_id];
-            let VariableState::Known(val_info_id) = var.state else {
+            let VariableState::ValueInfo(val_info_id) = var.state else {
                 return CompletionItemKind::VARIABLE;
             };
             let mut type_id = compiler.val_infos[val_info_id].type_id;
@@ -670,7 +670,7 @@ fn is_call_symbol(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
     let type_id = match sym.kind {
         SymbolKind::Type(type_id) => type_id,
         SymbolKind::Variable(var_id) => {
-            let VariableState::Known(val_info_id) = compiler.vars[var_id].state else {
+            let VariableState::ValueInfo(val_info_id) = compiler.vars[var_id].state else {
                 return false;
             };
             compiler.val_infos[val_info_id].type_id

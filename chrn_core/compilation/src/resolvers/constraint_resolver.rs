@@ -154,14 +154,12 @@ impl<'a> ConstraintResolver<'a> {
                     }
 
                     let expr = &self.compiler.exprs[sp_args.inner[schema_arg_idx]];
-                    let val_id_opt = &self.compiler.val_infos[expr.val_info_id].const_val_id;
-
                     // Was already reported so we need to skip
-                    let Some(val_id) = &val_id_opt else {
+                    let Some(val_id) = expr.const_val_id(self.compiler) else {
                         continue;
                     };
 
-                    let val = &self.compiler.vals[*val_id];
+                    let val = &self.compiler.vals[val_id];
                     let Some(input) = DirectivePreprocessExpectInput::from_val(val, &expr.expr_hir)
                     else {
                         let core_msg =
@@ -434,13 +432,11 @@ impl<'a> ConstraintResolver<'a> {
         //
         // Beep
         let opt_expr = &self.compiler.exprs[expr_id];
-        let opt_val_info = &self.compiler.val_infos[opt_expr.val_info_id];
         //FIXME: When a non-const function is found here it panics.
         // The only scenario where non-const functions are used is inside "conditions".
         // In a config context only const ones where we DO have a const array here should pass.
-        let const_val_id = *opt_val_info
-            .const_val_id
-            .as_ref()
+        let const_val_id = opt_expr
+            .const_val_id(self.compiler)
             .expect(CONST_VALUE_EXPECTED);
 
         match schema_lookup::validate_opt(

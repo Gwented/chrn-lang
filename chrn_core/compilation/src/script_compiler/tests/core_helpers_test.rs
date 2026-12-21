@@ -733,7 +733,7 @@ fn registered_constant<'a>(
 
     let var = &compiler.vars[var_id];
 
-    let VariableState::Known(val_info_id) = var.state else {
+    let VariableState::ValueInfo(val_info_id) = var.state else {
         panic!("`{name_id:?}` in {scope_id:?} has no known value");
     };
 

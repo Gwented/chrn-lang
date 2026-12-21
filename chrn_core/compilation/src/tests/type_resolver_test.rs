@@ -270,8 +270,7 @@ fn type_resolver_simple_test() {
     match undeclared_ty {
         Type::TypeDef(type_def) => {
             assert_eq!(
-                type_def.type_id,
-                CORE_UNKNOWN,
+                type_def.type_id, CORE_UNKNOWN,
                 "undeclared_type should resolve to unknown"
             );
         }
@@ -401,15 +400,11 @@ fn type_resolver_complex_test() {
     };
     let var_def = &compiler.vars[var_id];
     let val_info_id = match &var_def.state {
-        VariableState::Known(val_info_id) => *val_info_id,
+        VariableState::ValueInfo(val_info_id) => *val_info_id,
         other => panic!("CONSTANT should be Known, got {:?}", other),
     };
     let val_info = &compiler.val_infos[val_info_id];
-    assert_eq!(
-        val_info.type_id,
-        CORE_I64,
-        "CONSTANT should have i64 type"
-    );
+    assert_eq!(val_info.type_id, CORE_I64, "CONSTANT should have i64 type");
     assert!(
         matches!(
             val_info.const_val_id.map(|id| &compiler.vals[id]),
@@ -446,14 +441,13 @@ fn type_resolver_string_concat_type_test() {
         .expect("'X' should be interned");
     let var_def = find_user_var(&compiler, name_id);
     let val_info_id = match &var_def.state {
-        VariableState::Known(val_info_id) => *val_info_id,
+        VariableState::ValueInfo(val_info_id) => *val_info_id,
         other => panic!("'X' should be Known, got {:?}", other),
     };
     let val_info = &compiler.val_infos[val_info_id];
 
     assert_eq!(
-        val_info.type_id,
-        CORE_STR,
+        val_info.type_id, CORE_STR,
         "String concat result should have str type"
     );
 }
@@ -575,7 +569,7 @@ fn type_resolver_literal_types_match_arbitrary_type_id() {
         let name_id = res.interner.get_interned_id_from_str(name).unwrap();
         let var_def = find_user_var(&res.compiler, name_id);
         match &var_def.state {
-            VariableState::Known(val_info_id) => res.compiler.val_infos[*val_info_id].type_id,
+            VariableState::ValueInfo(val_info_id) => res.compiler.val_infos[*val_info_id].type_id,
             _ => panic!("unexpected var state"),
         }
     };
@@ -639,6 +633,18 @@ fn concrete_type(resolution: &Resolution, mut type_id: TypeId) -> TypeId {
 }
 
 #[test]
+fn type_resolver_evaluates_call_with_two_forward_arguments() {
+    let resolution =
+        resolve_single_module("f := add(a, b)\na := 6\nb := 4", Stage::Type).expect_ok();
+
+    let val = resolution.value_of("f");
+    assert!(
+        matches!(&val, Value::ArbitraryInt(found) if *found == int_from_i64(10)),
+        "f should resolve to 10, got {val:?}"
+    );
+}
+
+#[test]
 fn type_resolver_evaluates_immediate_and_pending_indexes() {
     let resolution = resolve_single_module(
         "let DIRECT = [[10, 11], [20, 21]][0][1]
@@ -669,7 +675,7 @@ fn type_resolver_evaluates_immediate_and_pending_indexes() {
 
         let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
         let variable = find_user_var(&resolution.compiler, name_id);
-        let VariableState::Known(val_info_id) = variable.state else {
+        let VariableState::ValueInfo(val_info_id) = variable.state else {
             panic!("{name} should resolve to a known value");
         };
         let val_info = &resolution.compiler.val_infos[val_info_id];
@@ -963,7 +969,7 @@ fn nested_array_constants_share_values_through_direct_and_forward_references() {
     let value_id = |name: &str| {
         let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
         let variable = find_user_var(compiler, name_id);
-        let VariableState::Known(info_id) = variable.state else {
+        let VariableState::ValueInfo(info_id) = variable.state else {
             panic!("{name} should resolve to a known value");
         };
         compiler.val_infos[info_id].const_val_id.unwrap()
@@ -1146,7 +1152,7 @@ fn tuple_expr_preserves_order_and_resolves_forward_elements() {
     let expected_type_id = named_comparison_type(&resolution, "expected");
     let val_info = |name| {
         let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
-        let VariableState::Known(id) = find_user_var(compiler, name_id).state else {
+        let VariableState::ValueInfo(id) = find_user_var(compiler, name_id).state else {
             panic!("{name} should resolve to a known value");
         };
         &compiler.val_infos[id]

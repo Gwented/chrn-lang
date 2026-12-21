@@ -1139,8 +1139,8 @@ fn test_registered_virtual_graph_resolves_values_without_files() {
         .iter()
         .find(|var| var.name_id == total_name)
         .unwrap();
-    let VariableState::Known(val_info_id) = total.state else {
-        panic!("total must be evaluated");
+    let VariableState::ValueInfo(val_info_id) = total.state else {
+        panic!("total must have value metadata");
     };
     assert!(matches!(
         compiler.val_infos[val_info_id]

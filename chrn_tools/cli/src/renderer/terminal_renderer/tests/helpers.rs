@@ -1,3 +1,4 @@
+use chrn_utils::PROVEN_INVARIANT;
 use chrn_utils::intern::Intern;
 use chrn_utils::{id_types::SourceId, source_utils::source_manager::PathTag};
 use std::path::Path;
@@ -121,10 +122,7 @@ pub(super) fn render_at(
     let rendered = render_terminal_diags(&[diag], &[], Some(&arena), &src_manager, &Intern::init(), &plain_cfg());
 
     assert_eq!(rendered.len(), 1, "one diagnostic in, one rendering out");
-    rendered
-        .into_iter()
-        .next()
-        .expect("just asserted the length")
+    rendered.into_iter().next().expect(PROVEN_INVARIANT)
 }
 
 /// Maps `src` over `mapped` the way `render_terminal_diags` does before laying anything out.

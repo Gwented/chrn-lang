@@ -15,11 +15,12 @@
 mod cfg_context;
 pub mod type_context;
 
+use chrn_utils::PROVEN_INVARIANT;
 use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
-    AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId, ScopeId, SymbolId,
-    TypeId, ValueId, ValueInfoId,
+    AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId, ModuleId, ScopeId,
+    SymbolId, TypeId, ValueId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -114,6 +115,23 @@ pub struct TypeResolver<'a> {
     summary: SourceDiagnosticSummary,
 }
 
+//TODO: Apply either rule to rest of cod-duplicated stuffies
+//
+// `traverse_expr` and `register_expr` should have shared functions if their handling exceeds a
+// certain amount of complexity.
+//
+// 3 types of resolve versions:
+// - Requires that the `register_expr` part allocates at most an `Unknown` type version so that it
+// can use it's expr_id directly. `traverse_expr` conveniently just calls it the same way.
+// (i.e., `resolve_call`)
+// - Requires `regiseter_expr` to allocate before calling it since it mutates everything with
+// bias to the `traverse_expr` stage (i.e., like `refresh_tuple`)
+// - Can be called in `register_expr` without pre-allocation of an `ExprId` (i.e., `resolve_index`)
+
+// These `resolve` functions for the exprs that are supposed to be reusable for the hir and astexpr
+// can either be used during initial creation without allocating an unknown type, or NEED the
+// unknown type to exist first so that the outer part of the expr exists and can be mutated
+// or checked agnostic to traversal being done or not.
 impl<'res> TypeResolver<'res> {
     /// Instantiation requires that the compiler's state is valid and will panic otherwise
     pub fn new(
@@ -416,7 +434,7 @@ impl<'res> TypeResolver<'res> {
         //     == self.compiler.mods[ModuleId::new((self.compiler.mods.len() - 2) as u32)].self_id
         // {
         //     for symbol in &self.compiler.syms {
-        //         if self.interner.extract_utf8_str(symbol.name_id) == "B" {
+        //         if self.interner.extract_utf8_str(symbol.name_id) == "f" {
         //             let name = self.interner.extract_utf8_str(symbol.name_id);
         //             dbg!(name);
         //             match symbol.kind {
@@ -600,10 +618,9 @@ impl<'res> TypeResolver<'res> {
         };
 
         let expr = &self.compiler.exprs[expr_id];
-        let val_info = &self.compiler.val_infos[expr.val_info_id];
 
         let has_resolved_ty = !self.compiler.check_unknown(expr.type_id);
-        let has_const_val = val_info.const_val_id.is_some();
+        let has_const_val = expr.const_val_id(self.compiler).is_some();
 
         // The top expr is given as the value innately for the variable.
         let val_info_id = expr.val_info_id;
@@ -613,7 +630,7 @@ impl<'res> TypeResolver<'res> {
         // will by proxy be updated
 
         let var = self.compiler.get_var_mut(parent_sym_id);
-        var.state = VariableState::Known(val_info_id);
+        var.state = VariableState::ValueInfo(val_info_id);
 
         // If the symbol that was just examined is a pending symbol AND it was actually resolved,
         // then it'll be marked as resolved
@@ -639,7 +656,6 @@ impl<'res> TypeResolver<'res> {
 
         let abs_typedef = env.ast_info.get_typedef(ast_id);
 
-        //TODO: Typechecker
         let type_id = match resolution_helpers::resolve_type_expr_ret_preset(
             &mut self.compiler,
             AssociatedScopeKind::Module(env.current_mod),
@@ -1020,7 +1036,7 @@ impl<'res> TypeResolver<'res> {
                 param_sym_id.into_tagged::<VarTag>(),
                 abs_param.name_id,
                 VariableMetadata::User(abs_param.name_span),
-                VariableState::Known(val_info_id),
+                VariableState::ValueInfo(val_info_id),
             );
 
             let param_sym = Symbol::new(
@@ -1707,7 +1723,7 @@ impl<'res> TypeResolver<'res> {
                         ConfigRootMetadataKind::Override => {
                             let root_scope = self.compiler.syms[found_sym_id]
                                 .associated_scope
-                                .expect("Confirmed by override root match");
+                                .expect(PROVEN_INVARIANT);
                             match scopes_helpers::find_sym_id_ret_preset(
                                 self.compiler,
                                 root_scope,
@@ -2768,7 +2784,7 @@ impl<'res> TypeResolver<'res> {
             match pending_env.compiler.syms[resolved_sym_id].kind {
                 SymbolKind::Variable(var_id) => {
                     let var = &pending_env.compiler.vars[var_id];
-                    let VariableState::Known(val_info_id) = var.state else {
+                    let VariableState::ValueInfo(val_info_id) = var.state else {
                         continue;
                     };
 
@@ -2985,10 +3001,9 @@ impl<'res> TypeResolver<'res> {
         current_expr_id: ExprId,
     ) -> Result<(bool, bool), PresetErrReturn> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
-        let val_info = &pending_env.compiler.val_infos[expr.val_info_id];
 
         let mut has_resolved_ty = !pending_env.compiler.check_unknown(expr.type_id);
-        let mut has_const_val = val_info.const_val_id.is_some();
+        let mut has_const_val = expr.const_val_id(pending_env.compiler).is_some();
 
         // But doesn't the queue disallow expressions that are resolved fully anyways? Wouldn't
         // this only need a const value check? Maybe.
@@ -3008,10 +3023,10 @@ impl<'res> TypeResolver<'res> {
 
                 has_resolved_ty = true;
 
-                let operand_val_info = &pending_env.compiler.val_infos[operand_expr.val_info_id];
+                let const_val_id_opt = operand_expr.const_val_id(pending_env.compiler);
 
                 // Basic validation of expression to see if it's const or runtime
-                let const_val_opt = if let Some(const_val_id) = operand_val_info.const_val_id {
+                let const_val_opt = if let Some(const_val_id) = const_val_id_opt {
                     let const_val = &pending_env.compiler.vals[const_val_id];
                     has_const_val = true;
                     let operand_span = operand_expr.meta.expect_user().span;
@@ -3083,10 +3098,8 @@ impl<'res> TypeResolver<'res> {
                 has_resolved_ty = true;
 
                 // Composing this so it can be matched cleanly for if const eval can be performed
-                let lhs_val_id_opt =
-                    pending_env.compiler.val_infos[lhs_expr.val_info_id].const_val_id;
-                let rhs_val_id_opt =
-                    pending_env.compiler.val_infos[rhs_expr.val_info_id].const_val_id;
+                let lhs_val_id_opt = lhs_expr.const_val_id(pending_env.compiler);
+                let rhs_val_id_opt = rhs_expr.const_val_id(pending_env.compiler);
 
                 // This just checks if both are const, not if they were comptaible in the first
                 // place. So, if it's not a comptaible binary, that could either mean 2 + "hi" or 2
@@ -3154,7 +3167,7 @@ impl<'res> TypeResolver<'res> {
                         *op,
                         false,
                     )
-                    .expect("Infallible since unknown is checked before this")
+                    .expect(PROVEN_INVARIANT)
                 };
 
                 //NOTE: Only the type of the expression is altered here, the rest is the inner
@@ -3175,14 +3188,28 @@ impl<'res> TypeResolver<'res> {
                 };
             }
             ExprHir::Call { .. } => {
-                Self::resolve_call(
-                    pending_env.compiler,
-                    pending_env.cfg,
-                    pending_env.interner,
-                    res_env,
-                    current_expr_id,
-                )?;
-                todo!("Gow");
+                if !has_const_val {
+                    let res = Self::resolve_call(
+                        pending_env.compiler,
+                        pending_env.cfg,
+                        pending_env.interner,
+                        res_env,
+                        current_expr_id,
+                    )?;
+
+                    if let Some((type_id, val_id_opt)) = res {
+                        has_resolved_ty = true;
+                        let call_expr = &mut pending_env.compiler.exprs[current_expr_id];
+                        call_expr.type_id = type_id;
+                        let val_info = &mut pending_env.compiler.val_infos[call_expr.val_info_id];
+                        val_info.type_id = type_id;
+
+                        if let Some(val_id) = val_id_opt {
+                            has_const_val = true;
+                            val_info.const_val_id = Some(val_id);
+                        }
+                    }
+                }
             }
             ExprHir::Tuple(_) => {
                 (has_resolved_ty, has_const_val) =
@@ -3233,8 +3260,7 @@ impl<'res> TypeResolver<'res> {
                         }
                     }
 
-                    let val_info = &pending_env.compiler.val_infos[expr.val_info_id];
-                    if val_info.const_val_id.is_some() {
+                    if expr.const_val_id(pending_env.compiler).is_some() {
                         found_const_vals += 1;
                     }
                 }
@@ -3345,7 +3371,7 @@ impl<'res> TypeResolver<'res> {
         let tup_type_id = tup_expr.type_id;
         let tup_val_info_id = tup_expr.val_info_id;
         let mut has_resolved_ty = !compiler.check_unknown(tup_type_id);
-        let mut has_const_val = compiler.val_infos[tup_val_info_id].const_val_id.is_some();
+        let mut has_const_val = tup_expr.const_val_id(compiler).is_some();
 
         if has_resolved_ty && has_const_val {
             return (true, true);
@@ -3396,7 +3422,7 @@ impl<'res> TypeResolver<'res> {
         if !has_const_val
             && elems.iter().all(|&elem_id| {
                 let elem = &compiler.exprs[elem_id];
-                compiler.val_infos[elem.val_info_id].const_val_id.is_some()
+                elem.const_val_id(compiler).is_some()
             })
         {
             let mut val_info_ids = Vec::with_capacity(elems.len());
@@ -3468,8 +3494,7 @@ impl<'res> TypeResolver<'res> {
         }
 
         // Returning what was found so far in the case of it being new info
-        let Some(idx_val_id) = compiler.val_infos[idx_resolved_expr.val_info_id].const_val_id
-        else {
+        let Some(idx_val_id) = idx_resolved_expr.const_val_id(compiler) else {
             return Ok(Some((base_inner_type_id, None)));
         };
 
@@ -3580,7 +3605,7 @@ impl<'res> TypeResolver<'res> {
                                 let var = &self.compiler.vars[var_id];
                                 let expr_hir = ExprHir::Var(local_sym_id);
 
-                                let VariableState::Known(val_info_id) = var.state else {
+                                let VariableState::ValueInfo(val_info_id) = var.state else {
                                     unreachable!("Not possible right now")
                                 };
 
@@ -3691,7 +3716,7 @@ impl<'res> TypeResolver<'res> {
 
                             match var.state {
                                 // A type and possibly const val is attached to the variable found
-                                VariableState::Known(val_info_id) => {
+                                VariableState::ValueInfo(val_info_id) => {
                                     let val_info = &self.compiler.val_infos[val_info_id];
 
                                     // The type or const value of the variable is unknown meaning it still needs
@@ -3956,8 +3981,8 @@ impl<'res> TypeResolver<'res> {
                 // Can't look at the word "clean" the same again.
 
                 // Composing this so it can be matched cleanly for if const eval can be performed
-                let lhs_val_id_opt = self.compiler.val_infos[lhs_expr.val_info_id].const_val_id;
-                let rhs_val_id_opt = self.compiler.val_infos[rhs_expr.val_info_id].const_val_id;
+                let lhs_val_id_opt = lhs_expr.const_val_id(self.compiler);
+                let rhs_val_id_opt = rhs_expr.const_val_id(self.compiler);
 
                 // This just checks if both are const, not if they were comptaible in the first
                 // place. So, if it's not a comptaible binary, that could either mean 2 + "hi" or 2
@@ -4147,9 +4172,8 @@ impl<'res> TypeResolver<'res> {
 
                 let is_unknown = self.compiler.check_unknown(operand_expr.type_id);
 
-                let operand_val_info = &self.compiler.val_infos[operand_expr.val_info_id];
-
-                let const_val_opt = if let Some(const_val_id) = operand_val_info.const_val_id {
+                let const_val_id_opt = operand_expr.const_val_id(self.compiler);
+                let const_val_opt = if let Some(const_val_id) = const_val_id_opt {
                     let const_val = &self.compiler.vals[const_val_id];
                     let operand_span = operand_expr.meta.expect_user().span;
 
@@ -4326,13 +4350,19 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
 
                 // Checks after so that the function can be re-used for `traverse_expr`
-                Self::resolve_call(
-                    self.compiler,
-                    self.cfg,
-                    self.interner,
-                    env,
-                    final_expr_id,
-                )?;
+                let res =
+                    Self::resolve_call(self.compiler, self.cfg, self.interner, env, final_expr_id)?;
+
+                if let Some((type_id, val_id_opt)) = res {
+                    let call_expr = &mut self.compiler.exprs[final_expr_id];
+                    call_expr.type_id = type_id;
+                    let val_info = &mut self.compiler.val_infos[call_expr.val_info_id];
+                    val_info.type_id = type_id;
+
+                    if let Some(val_id) = val_id_opt {
+                        val_info.const_val_id = Some(val_id);
+                    }
+                }
 
                 Ok(final_expr_id)
             }
@@ -4532,10 +4562,9 @@ impl<'res> TypeResolver<'res> {
                     )?;
 
                     let expr = &self.compiler.exprs[expr_id];
-                    let val_info = &self.compiler.val_infos[expr.val_info_id];
                     //TODO: Typechecker?
 
-                    if val_info.const_val_id.is_some() {
+                    if expr.const_val_id(self.compiler).is_some() {
                         found_const_vals += 1;
                     }
 
@@ -4731,6 +4760,9 @@ impl<'res> TypeResolver<'res> {
         cfg: &ChrnConfig,
         interner: &mut Intern,
         env: &ResolverEnv,
+        // Takes in the call entirely because otherwise `traverse_expr` wouldn't be able to mutably
+        // borrow the compiler here since it would want `&[ExprId]` which is borrowed from the
+        // compiler
         call_expr_id: ExprId,
         //FIX: Return rigth thing
     ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErrReturn> {
@@ -4752,6 +4784,7 @@ impl<'res> TypeResolver<'res> {
         let ExprHir::Call { caller, args } = &outer_call_expr.expr_hir else {
             unreachable!("See me after class >:[")
         };
+
         let caller_expr = &compiler.exprs[*caller];
         let caller_type_id = caller_expr.type_id;
 
@@ -4775,7 +4808,7 @@ impl<'res> TypeResolver<'res> {
 
             let arg_layout = &func_def.arg_layout;
             if arg_layout.args.len() != args.len() {
-                //TODO: Report multiple, also maybe expand span
+                //TODO: Maybe expand span
                 let span = if args.is_empty() {
                     caller_expr.meta.expect_user().span
                 } else {
@@ -4884,7 +4917,7 @@ impl<'res> TypeResolver<'res> {
         // already ran on the call, which also implies everything was convertible to
         // FuncSpecificType which is the only error in instance key.
         let key = constraints::make_func_instance_key(compiler, func_def.self_id, args)
-            .expect("Above loop makes this infallible");
+            .expect(PROVEN_INVARIANT);
 
         // Having an existing instance removes the need to clone a new key and derive
         // the return type
@@ -4913,31 +4946,13 @@ impl<'res> TypeResolver<'res> {
 
         let inferred_type_id = inference::infer_type_from_func_specifc(ret_ty);
 
-        todo!("BAN ALL FORMS OF MUTATIVONION");
-        // Maybe don't mutate here so we stay PURE. We are still adding a key above though so maybe
-        // not necessary.
-        //
-        // Only assigning inferred type
-        // let outer_call_expr = &mut compiler.exprs[call_expr_id];
-        // outer_call_expr.type_id = inferred_type_id;
-        // let val_info = &mut compiler.val_infos[outer_call_expr.val_info_id];
-        // val_info.type_id = inferred_type_id;
-
-        // let outer_call_expr = &compiler.exprs[call_expr_id];
-        // let ExprHir::Call { args, .. } = &outer_call_expr.expr_hir else {
-        //     unreachable!("See me after class >:[")
-        // };
-
         // -- Separaet efunction -- e
         for expr_id in args.iter().copied() {
             let expr = &compiler.exprs[expr_id];
-            let val_info = &compiler.val_infos[expr.val_info_id];
-            let Some(const_val_id) = val_info.const_val_id else {
+            if expr.const_val_id(compiler).is_none() {
                 return Ok(Some((inferred_type_id, None)));
-            };
+            }
         }
-        //TODO: evaluator_helpers & helper for this that uses those helpers
-        //
         //TODO: What if the conversion to preset error functions that require spanning info made you
         //contractually agree to give a struct of spans and metadata for all possible variants?
         let val = resolution_helpers::resolve_func_ret_preset(

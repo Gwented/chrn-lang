@@ -635,7 +635,7 @@ pub(super) fn value_of(compiler: &ScriptCompiler, interner: &Intern, name: &str)
     let var_def = find_user_var(compiler, name_id);
 
     match &var_def.state {
-        VariableState::Known(val_info_id) => compiler.vals[compiler.val_infos[*val_info_id]
+        VariableState::ValueInfo(val_info_id) => compiler.vals[compiler.val_infos[*val_info_id]
             .const_val_id
             .unwrap_or_else(|| panic!("Variable '{}' has no constant value", name))]
         .clone(),

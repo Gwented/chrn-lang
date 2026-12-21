@@ -1,4 +1,5 @@
 use chrn_utils::{
+    PROVEN_INVARIANT,
     id_types::{InternedIdUTF8, ModuleId, SymbolId, TypeId, ValueId},
     source_utils::{source_diagnostic::SourceDiagnosticBuilder, source_span::SourceSpan},
     utils::containers::SpannedContainer,
@@ -42,7 +43,7 @@ impl From<Vec<PresetErr>> for PresetErrReturn {
     fn from(mut preset_errs: Vec<PresetErr>) -> Self {
         match preset_errs.len() {
             0 => Self::None,
-            1 => Self::One(preset_errs.pop().expect("Just checked")),
+            1 => Self::One(preset_errs.pop().expect(PROVEN_INVARIANT)),
             _ => Self::Many(preset_errs),
         }
     }

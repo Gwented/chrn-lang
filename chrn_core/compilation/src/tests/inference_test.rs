@@ -38,7 +38,7 @@ fn type_of(compiler: &ScriptCompiler, interner: &Intern, name: &str) -> TypeId {
     let var_def = find_user_var(compiler, name_id);
 
     match &var_def.state {
-        VariableState::Known(val_info_id) => compiler.val_infos[*val_info_id].type_id,
+        VariableState::ValueInfo(val_info_id) => compiler.val_infos[*val_info_id].type_id,
         VariableState::ReservedTypeSlot(_) => {
             panic!("Variable '{}' is still a reserved type slot", name)
         }
@@ -488,7 +488,7 @@ fn infer_intrinsic_namespace_constant_test() {
             .expect("`CONSTANT` should be interned");
         let var_def = find_user_var(&compiler, name_id);
 
-        let VariableState::Known(val_info_id) = var_def.state else {
+        let VariableState::ValueInfo(val_info_id) = var_def.state else {
             panic!("`{path}` did not resolve to a known value");
         };
 

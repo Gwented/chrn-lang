@@ -1,9 +1,12 @@
 use chrn_utils::{
-    id_types::{AstId, ExprId, SymbolId, TypeId, ValueInfoId},
+    id_types::{AstId, ExprId, SymbolId, TypeId, ValueId, ValueInfoId},
     source_utils::source_span::SourceSpan,
 };
 
-use crate::parser::ast::ast_concepts::{BinaryOp, UnaryOp};
+use crate::{
+    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
+    script_compiler::ScriptCompiler,
+};
 
 // Maybe this should be a member?
 #[derive(Debug)]
@@ -62,6 +65,10 @@ impl ResolvedExpr {
             user: None,
             val_info_id,
         }
+    }
+
+    pub fn const_val_id(&self, compiler: &ScriptCompiler) -> Option<ValueId> {
+        compiler.val_infos[self.val_info_id].const_val_id
     }
 }
 

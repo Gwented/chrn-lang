@@ -483,12 +483,8 @@ pub fn resolve_func(
             let lhs_expr = &compiler.exprs[args[0]];
             let rhs_expr = &compiler.exprs[args[1]];
 
-            let lhs_const_val_id = compiler.val_infos[lhs_expr.val_info_id]
-                .const_val_id
-                .expect(CONST_VALUE_EXPECTED);
-            let rhs_const_val_id = compiler.val_infos[rhs_expr.val_info_id]
-                .const_val_id
-                .expect(CONST_VALUE_EXPECTED);
+            let lhs_const_val_id = lhs_expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);
+            let rhs_const_val_id = rhs_expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);
             let lhs_const_val = &compiler.vals[lhs_const_val_id];
             let rhs_const_val = &compiler.vals[rhs_const_val_id];
 

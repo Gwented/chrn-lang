@@ -487,8 +487,10 @@ fn has_unknown_expr(compiler: &ScriptCompiler, expr_id: ExprId, check_call_res: 
             SymbolKind::Type(type_id) => compiler.check_unknown(type_id),
             SymbolKind::Variable(var_id) => match compiler.vars[var_id].state {
                 VariableState::ReservedTypeSlot(_) => true,
-                VariableState::Known(val_info_id) => {
-                    compiler.check_unknown(compiler.val_infos[val_info_id].type_id)
+                VariableState::ValueInfo(val_info_id) => {
+                    // A forward reference can still be pending after its declaration is resolved.
+                    type_is_unknown()
+                        || compiler.check_unknown(compiler.val_infos[val_info_id].type_id)
                 }
             },
             SymbolKind::Namespace | SymbolKind::ExternType(_) => false,

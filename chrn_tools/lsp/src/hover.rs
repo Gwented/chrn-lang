@@ -35,6 +35,7 @@
 //! A name-based fallback for modules and a builtin-type fallback are applied when
 //! the semantic entity lookup yields no result.
 
+use chrn_utils::PROVEN_INVARIANT;
 use chrn_utils::id_types::{ModuleId, TypeId};
 use chrn_utils::intern::Intern;
 use compilation::id_tag_decls::{ConfigMemberTag, EnumTag, StructTag};
@@ -271,7 +272,7 @@ fn symbol_hover(
     let mut hover_text = match sym.kind {
         SymbolKind::Type(type_id) => type_symbol_hover(compiler, interner, sym, type_id),
         SymbolKind::Variable(var_id) => match compiler.vars[var_id].state {
-            VariableState::Known(val_info_id) => {
+            VariableState::ValueInfo(val_info_id) => {
                 let val_info = &compiler.val_infos[val_info_id];
                 let type_str = format_type(
                     compiler,
@@ -445,7 +446,7 @@ fn field_hover(
     let Some((sym, ast)) = owner_decl(state, compiler, owner_sym_id) else {
         return String::new();
     };
-    let ast_id = sym.ast_id.expect("owner_decl checked the ast id");
+    let ast_id = sym.ast_id.expect(PROVEN_INVARIANT);
     let field = &ast.get_struct(ast_id).fields[field_idx];
     let field_name = state.interner.extract_utf8_str(field.name_id);
 
@@ -465,7 +466,7 @@ fn variant_hover(
     let Some((sym, ast)) = owner_decl(state, compiler, owner_sym_id) else {
         return String::new();
     };
-    let ast_id = sym.ast_id.expect("owner_decl checked the ast id");
+    let ast_id = sym.ast_id.expect(PROVEN_INVARIANT);
     let variant = &ast.get_enum(ast_id).variants[variant_idx];
     let variant_name = state.interner.extract_utf8_str(variant.name_id);
 

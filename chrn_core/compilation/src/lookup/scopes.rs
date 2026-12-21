@@ -78,7 +78,7 @@ pub fn find_type_id(
                     SymbolKind::Variable(var_id) => {
                         let type_id = match compiler.vars[*var_id].state {
                             VariableState::ReservedTypeSlot(type_id) => type_id,
-                            VariableState::Known(val_info_id) => {
+                            VariableState::ValueInfo(val_info_id) => {
                                 compiler.val_infos[val_info_id].type_id
                             }
                         };
