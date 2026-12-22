@@ -146,5 +146,6 @@ pub enum AmbiguousAccessOutput {
 #[derive(Debug)]
 pub enum ResolveFuncResult {
     Val(Value),
+    ValueId(ValueId),
     Preset(PresetErr),
 }

@@ -615,6 +615,7 @@ pub enum BuiltinFuncKind {
     Div,
     Log,
     ILog,
+    Abs,
     // ILog,
     // Ln
 }
@@ -648,6 +649,7 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::Div => intern::INTERNED_DIV,
             BuiltinFuncKind::Log => intern::INTERNED_LOG,
             BuiltinFuncKind::ILog => intern::INTERNED_ILOG,
+            BuiltinFuncKind::Abs => intern::INTERNED_ABS,
         };
         id.into_tagged::<UTF8Tag>()
     }
@@ -663,6 +665,7 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::Add
             | BuiltinFuncKind::Sub
             | BuiltinFuncKind::Mult
+            | BuiltinFuncKind::Abs
             | BuiltinFuncKind::Div => RetTypeBehavior::ArgIdx(0),
             BuiltinFuncKind::IsEmpty
             | BuiltinFuncKind::IsWhitespace
@@ -687,6 +690,7 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Sub
             | BuiltinFuncKind::Mult
             | BuiltinFuncKind::Div
+            | BuiltinFuncKind::Abs
             | BuiltinFuncKind::Log
             | BuiltinFuncKind::ILog => FuncForm::Call,
             BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => FuncForm::Predicate,
@@ -719,6 +723,7 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::Div => ChrnClassified::Slash,
             BuiltinFuncKind::Log => ChrnClassified::FuncLog,
             BuiltinFuncKind::ILog => ChrnClassified::FuncILog,
+            BuiltinFuncKind::Abs => ChrnClassified::FuncAbs,
         }
     }
 }

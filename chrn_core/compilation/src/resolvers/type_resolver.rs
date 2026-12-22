@@ -88,7 +88,7 @@ use crate::semantic::hir::hir_symbols::{
 use crate::semantic::preset_reporter::preset_err::{
     FuncError, IndexError, LookupError, NumericLimitSpans, PresetErr, PresetErrReturn,
 };
-use crate::semantic::resolution::resolution_concepts::StaticAccessOption;
+use crate::semantic::resolution::resolution_concepts::{ResolveFuncResult, StaticAccessOption};
 use crate::semantic::resolution::resolution_helpers;
 use crate::semantic::values::{CONST_VALUE_EXPECTED, Value, ValueInfo};
 use crate::semantic::{checker_helpers, evaluator, inference, preset_reporter, resolution};
@@ -4835,16 +4835,18 @@ impl<'res> TypeResolver<'res> {
                 }
             }
         }
-        let val = resolution_helpers::resolve_func_ret_preset(
-            compiler,
-            func_def.builtin_kind,
-            args,
-            interner,
-            cfg,
-        )?;
-        let final_type_id = inference::infer_type_from_val(compiler, &val);
-        // Are we ok with this mutation?
-        let val_id = compiler.vals.push(val);
+        let (final_type_id, val_id) =
+            match resolution::resolve_func(compiler, func_def.builtin_kind, args, interner, cfg) {
+                ResolveFuncResult::Val(val) => {
+                    let type_id = inference::infer_type_from_val(compiler, &val);
+                    (type_id, compiler.vals.push(val))
+                }
+                ResolveFuncResult::ValueId(val_id) => {
+                    let type_id = inference::infer_type_from_val_id(compiler, val_id);
+                    (type_id, val_id)
+                }
+                ResolveFuncResult::Preset(preset_err) => return Err(preset_err.into()),
+            };
 
         Ok(Some((final_type_id, Some(val_id))))
     }

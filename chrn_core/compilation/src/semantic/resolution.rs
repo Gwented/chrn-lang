@@ -9,14 +9,17 @@ use chrn_utils::{
     id_types::TypeId, intern, source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
 };
+use dashu_float::DBig;
+use dashu_int::IBig;
 use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
 
 use crate::chrn_config::ChrnConfig;
 use crate::parser::ast::ast_concepts::BinaryOp;
+use crate::semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind};
 use crate::semantic::evaluator::{self, BinaryOpResult};
 use crate::semantic::hir::hir_symbols::{BuiltinFuncKind, hir_funcs};
 use crate::semantic::resolution::resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult};
-use crate::semantic::values::CONST_VALUE_EXPECTED;
+use crate::semantic::values::{CONST_VALUE_EXPECTED, Value};
 use crate::{
     lookup::scopes::{
         self,
@@ -549,6 +552,36 @@ pub fn resolve_func(
             let base = &compiler.exprs[args[0]];
             let x = &compiler.exprs[args[1]];
             todo!()
+        }
+        BuiltinFuncKind::Abs => {
+            debug_assert_eq!(args.len(), 1);
+            let expr = &compiler.exprs[args[0]];
+            let val_id = expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);
+            let val = match &compiler.vals[val_id] {
+                Value::ArbitraryInt(val) => {
+                    let is_negative = match val {
+                        ArbitraryIntKind::I64(v) => *v < 0,
+                        ArbitraryIntKind::U64(_) => false,
+                        ArbitraryIntKind::BigInt(v) => v < &IBig::ZERO,
+                    };
+                    if !is_negative {
+                        return ResolveFuncResult::ValueId(val_id);
+                    }
+                    Value::ArbitraryInt(-val)
+                }
+                Value::ArbitraryFloat(val) => {
+                    let is_negative = match val {
+                        ArbitraryFloatKind::F64(v) => v.is_sign_negative(),
+                        ArbitraryFloatKind::BigFloat(v) => v < &DBig::ZERO,
+                    };
+                    if !is_negative {
+                        return ResolveFuncResult::ValueId(val_id);
+                    }
+                    Value::ArbitraryFloat(-val)
+                }
+                _ => unreachable!("abs expects a numeric argument"),
+            };
+            ResolveFuncResult::Val(val)
         }
     }
 }

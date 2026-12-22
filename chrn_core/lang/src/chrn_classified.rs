@@ -91,6 +91,7 @@ pub enum ChrnClassified {
     Slash,
     FuncLog,
     FuncILog,
+    FuncAbs,
     CAngleBracket,
     OAngleBracket,
     GreaterOrEq,
@@ -279,6 +280,7 @@ impl Display for ChrnClassified {
             ChrnClassified::Virtual => "virtual",
             ChrnClassified::FuncLog => "log",
             ChrnClassified::FuncILog => "ilog",
+            ChrnClassified::FuncAbs => "abs",
         };
         write!(f, "{out}")
     }

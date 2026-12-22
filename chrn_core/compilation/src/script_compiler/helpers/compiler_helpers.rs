@@ -12,7 +12,7 @@ use crate::{
 
 /// Unparameterized directives dataset
 pub static UNPARAMETERIZED_DIRECTIVES_DATASET: [(InternedIdUTF8, DirectiveUnparameterized);
-    compiler_consts::DIRECTIVE_IGNORE_IDENT_IDX + 1] = [
+    compiler_consts::DIRECTIVE_PRELOAD_LEN] = [
     (
         intern::INTERNED_WARN.into_tagged::<UTF8Tag>(),
         DirectiveUnparameterized::Warn,

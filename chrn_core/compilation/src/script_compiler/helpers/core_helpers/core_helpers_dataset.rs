@@ -1219,7 +1219,7 @@ const fn new_core_math_func(
 }
 
 //TODO: After functions are changed. After. After. After. Afton.
-pub static MATH_NAMESPACE: [InstantiationSymbolBase; 6] = [
+pub static MATH_NAMESPACE: [InstantiationSymbolBase; 7] = [
     new_core_math_func(
         intern::INTERNED_ADD,
         BuiltinFuncKind::Add,
@@ -1308,6 +1308,21 @@ pub static MATH_NAMESPACE: [InstantiationSymbolBase; 6] = [
                 ),
             ],
             &[HigherFuncArgConstraint::AllSameFuncType],
+        ),
+    ),
+    new_core_func(
+        intern::INTERNED_ABS,
+        BuiltinFuncKind::Abs,
+        TypeBoundaryFlags::all(),
+        false,
+        InstantiationFuncArgLayout::new(
+            &[InstantiationFuncArg::new(
+                &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+                    TypeKind::Boundaries(TypeBoundaryFlags::NUMERIC),
+                ))],
+                &[],
+            )],
+            &[],
         ),
     ),
 ];

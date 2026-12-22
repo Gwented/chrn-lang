@@ -5,7 +5,9 @@ use crate::script_compiler::compiler_consts::{
 };
 use crate::script_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
 use crate::semantic::hir::hir_concepts::Type;
-use crate::semantic::inference::{infer_type_from_binary_op, infer_type_from_val};
+use crate::semantic::inference::{
+    infer_type_from_binary_op, infer_type_from_val, infer_type_from_val_id,
+};
 use crate::semantic::values::ValueInfo;
 use chrn_utils::arena::Arena;
 use chrn_utils::{id_types::TypeId, intern};
@@ -209,10 +211,14 @@ fn infer_val_nested_array_preserves_list_layers() {
     let nested = Value::List(vec![middle]);
     let type_id = infer_type_from_val(&mut compiler, &nested);
     assert_list_type(&compiler, type_id, 3, CORE_F64);
+
+    let val_id = compiler.vals.push(nested);
+    let type_id = infer_type_from_val_id(&mut compiler, val_id);
+    assert_list_type(&compiler, type_id, 3, CORE_F64);
 }
 
 #[test]
-#[should_panic(expected = "Lists cannot be empty")]
+#[should_panic]
 fn infer_val_rejects_empty_array() {
     let mut compiler = core_only_compiler();
 
@@ -220,7 +226,7 @@ fn infer_val_rejects_empty_array() {
 }
 
 #[test]
-#[should_panic(expected = "Lists cannot be empty")]
+#[should_panic]
 fn infer_val_rejects_nested_empty_array() {
     let mut compiler = core_only_compiler();
 

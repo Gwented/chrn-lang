@@ -51,10 +51,11 @@ pub enum Value {
     /// Every `ValueInfoId` held must be const
     Tuple(Vec<ValueInfoId>),
     /// Every `ValueInfoId` held must be const
+    /// Must have len > 0 due to an empty `List` being an immediate error
     List(Vec<ValueInfoId>),
     InternedStr(InternedIdUTF8),
     RuntimeStr(String),
-    /// Not used
+    /// Unused
     Nil,
 }
 

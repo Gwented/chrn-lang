@@ -728,6 +728,66 @@ fn type_resolver_evaluates_call_with_two_forward_arguments() {
 }
 
 #[test]
+fn type_resolver_evaluates_abs_and_reuses_unchanged_values() {
+    let resolution = resolve_single_module_with_config(
+        "POS := 8
+         UNSIGNED := 9223372036854775808
+         ZERO := 0.0
+         POS_ABS := abs(POS)
+         UNSIGNED_ABS := abs(UNSIGNED)
+         ZERO_ABS := abs(ZERO)
+         MIN_ABS := abs(-9223372036854775808)
+         BIG_INT_ABS := abs(-18446744073709551616)
+         FLOAT_ABS := core::math::abs(-2.5)
+         NEG_ZERO_ABS := abs(-0.0)
+         BIG_FLOAT_ABS := abs(-1e400)
+         BIG_INT := 18446744073709551616
+         FLOAT := 2.5
+         BIG_FLOAT := 1e400",
+        Stage::Type,
+        config_with_numeric_limit(2048),
+    )
+    .expect_ok();
+
+    let value_id = |name: &str| {
+        let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
+        let var_def = find_user_var(&resolution.compiler, name_id);
+        let VariableState::ValueInfo(val_info_id) = var_def.state else {
+            panic!("{name} should resolve to a known value");
+        };
+        resolution.compiler.val_infos[val_info_id].const_val_id.unwrap()
+    };
+    for (call, arg) in [
+        ("POS_ABS", "POS"),
+        ("UNSIGNED_ABS", "UNSIGNED"),
+        ("ZERO_ABS", "ZERO"),
+    ] {
+        assert_eq!(value_id(call), value_id(arg), "{call} should reuse {arg}");
+    }
+    for (call, expected) in [
+        ("MIN_ABS", "UNSIGNED"),
+        ("BIG_INT_ABS", "BIG_INT"),
+        ("FLOAT_ABS", "FLOAT"),
+        ("NEG_ZERO_ABS", "ZERO"),
+    ] {
+        let val = resolution.value_of(call);
+        assert!(
+            values_eq(&val, &resolution.value_of(expected)),
+            "{call} should equal {expected}, got {val:?}"
+        );
+    }
+    let val = resolution.value_of("BIG_FLOAT_ABS");
+    let expected = resolution.value_of("BIG_FLOAT");
+    assert!(matches!(
+        (&val, &expected),
+        (
+            Value::ArbitraryFloat(ArbitraryFloatKind::BigFloat(val)),
+            Value::ArbitraryFloat(ArbitraryFloatKind::BigFloat(expected)),
+        ) if val == expected
+    ), "BIG_FLOAT_ABS should equal BIG_FLOAT, got {val:?}");
+}
+
+#[test]
 fn type_resolver_rejects_log_arguments_outside_their_bounds() {
     let cases = [
         (

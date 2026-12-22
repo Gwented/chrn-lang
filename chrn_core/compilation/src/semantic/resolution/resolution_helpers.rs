@@ -1,14 +1,13 @@
 use std::ops::Add;
 
 use chrn_utils::{
-    id_types::{ExprId, TypeId, ValueId},
+    id_types::{TypeId, ValueId},
     intern::Intern,
     source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
 };
 
 use crate::{
-    chrn_config::ChrnConfig,
     lookup::scopes::scopes_concepts::{
         AssociatedScopeKind, ScopeLookupPattern, ScopeLookupPreferenceFlags, ScopeType,
     },
@@ -16,13 +15,11 @@ use crate::{
     resolvers::resolver_env::ResolverEnv,
     script_compiler::ScriptCompiler,
     semantic::{
-        hir::hir_symbols::BuiltinFuncKind,
         preset_reporter::{self, RESOLUTION_ERROR_EXPECTED, preset_err::PresetErr},
         resolution::{
             self, StaticAccessOption, StaticAccessResult, TypeExprResult,
-            resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult},
+            resolution_concepts::FoundStaticAccessInfo,
         },
-        values::Value,
     },
 };
 
@@ -113,21 +110,6 @@ pub(crate) fn resolve_generic_ret_preset(
                     .expect(RESOLUTION_ERROR_EXPECTED);
             Err(preset_err)
         }
-    }
-}
-
-// Value or VlaueID?
-pub(crate) fn resolve_func_ret_preset(
-    compiler: &ScriptCompiler,
-    kind: BuiltinFuncKind,
-    args: &[ExprId],
-    interner: &mut Intern,
-    cfg: &ChrnConfig,
-) -> Result<Value, PresetErr> {
-    // May contain more variants, so doesn't directly convert
-    match resolution::resolve_func(compiler, kind, args, interner, cfg) {
-        ResolveFuncResult::Val(v) => Ok(v),
-        ResolveFuncResult::Preset(preset_err) => Err(preset_err),
     }
 }
 

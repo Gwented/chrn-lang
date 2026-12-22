@@ -35,7 +35,7 @@ fake := "2"
 
 // Need floar() and seal()
 // Maybe we should allow "2." to be typed as floats.
-f := log(2.0, 8.0)
+f := abs(8.0)
 // f := unknown(2)
 // x := core::math::add(a,b)
 a := 6 b := 4
