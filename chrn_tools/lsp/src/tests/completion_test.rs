@@ -152,7 +152,7 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
     let expected_documentation =
         Document::directive_docs(INTERNED_MAX_NUMERIC_BITS.into_tagged::<UTF8Tag>())
             .expect("the numeric bit limit has directive documentation")
-            .compose();
+            .compose_with_signature("#max_numeric_bits(bits: u32)");
 
     for (supports_snippets, expected_text) in [
         (false, "max_numeric_bits(256)"),
@@ -196,6 +196,7 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
                 assert_eq!(items.len(), 1, "{typed}: filter by the directive name");
             }
             assert_eq!(item.kind, Some(CompletionItemKind::FUNCTION));
+            assert_eq!(item.detail.as_deref(), Some("#max_numeric_bits(bits: u32)"));
             assert_eq!(item.filter_text.as_deref(), Some("max_numeric_bits"));
             assert_eq!(item.insert_text.as_deref(), Some(expected_text));
             assert_eq!(
@@ -1014,27 +1015,53 @@ async fn container_completion_inserts_type_arguments_for_prefixes_and_exact_name
     }
 }
 
-#[tokio::test(start_paused = true)]
-async fn callable_completion_outside_condition_shows_call_shape_without_inserting_it() {
-    let workspace = TempWorkspace::new("plain_callable_completion");
-    let text = "let chosen = core::funcs::Ran\n";
-    let uri = workspace.uri("main.chrn");
-    let mut session = Session::new_with_snippet_support(true).await;
-    session.open(&uri, text).await;
+#[test]
+fn callable_completion_reports_parameter_names_and_types() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("callable_completion_details");
+            let text = "let magnitude = core::math::ab\n\
+                        let logarithm = core::math::il\n\
+                        let chosen = core::funcs::Ran\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new_with_snippet_support(true).await;
+            session.open(&uri, text).await;
 
-    let mut position = position_of(text, "Ran", 0);
-    position.character += 3;
-    let Some(CompletionResponse::Array(items)) = session.completion(&uri, position, None).await
-    else {
-        panic!("general completion returns an item array");
-    };
-    let item = items
-        .iter()
-        .find(|item| item.label == "Range(..)")
-        .unwrap_or_else(|| panic!("the callable symbol remains available: {items:?}"));
-    assert_eq!(item.kind, Some(CompletionItemKind::FUNCTION));
-    assert_eq!(item.insert_text.as_deref(), Some("Range"));
-    assert_eq!(item.insert_text_format, None);
+            for (typed, label, detail, insertion) in [
+                ("::ab", "abs(..)", "abs(x: Numeric)", Some("abs")),
+                ("::il", "ilog(..)", "ilog(base: Integer, x: Integer)", Some("ilog")),
+                (
+                    "::Ran",
+                    "Range(..)",
+                    "Range(inclusive: Numeric + type of self, exclusive: Numeric + type of self)",
+                    Some("Range"),
+                ),
+            ] {
+                let mut position = position_of(text, typed, 0);
+                position.character += typed.len() as u32;
+                let Some(CompletionResponse::Array(items)) =
+                    session.completion(&uri, position, None).await
+                else {
+                    panic!("{typed}: completion returns an item array");
+                };
+                let item = items
+                    .iter()
+                    .find(|item| item.label == label)
+                    .unwrap_or_else(|| panic!("{typed}: {label} is available: {items:?}"));
+                assert_eq!(item.kind, Some(CompletionItemKind::FUNCTION), "{label}");
+                assert_eq!(item.detail.as_deref(), Some(detail), "{label}");
+                let Some(Documentation::MarkupContent(doc)) = &item.documentation else {
+                    panic!("{label}: expected Markdown documentation");
+                };
+                assert!(doc.value.starts_with(&format!("```chrn\n{detail}\n```")), "{label}");
+                assert_eq!(item.insert_text.as_deref(), insertion, "{label}");
+                assert_eq!(item.insert_text_format, None, "{label}");
+            }
+        });
 }
 
 #[tokio::test(start_paused = true)]

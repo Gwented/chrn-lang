@@ -45,7 +45,7 @@ use tower_lsp::jsonrpc::{Request, Response};
 use tower_lsp::lsp_types::{
     CompletionResponse, Diagnostic, DocumentHighlight, GotoDefinitionResponse, Hover,
     HoverContents, InitializeParams, InitializeResult, Location, MarkedString, Position, Range,
-    SemanticTokensResult, Url, WorkspaceEdit,
+    SemanticTokensResult, SignatureHelp, Url, WorkspaceEdit,
 };
 use tower_lsp::{ClientSocket, LspService};
 
@@ -280,6 +280,16 @@ impl Session {
         };
         let value = self.request("textDocument/completion", params).await;
         serde_json::from_value(value).expect("completion returns a completion payload | null")
+    }
+
+    pub async fn signature_help(&mut self, uri: &Url, position: Position) -> Option<SignatureHelp> {
+        let value = self
+            .request(
+                "textDocument/signatureHelp",
+                text_document_position(uri, position),
+            )
+            .await;
+        serde_json::from_value(value).expect("signatureHelp returns SignatureHelp | null")
     }
 
     pub async fn semantic_tokens(&mut self, uri: &Url) -> Option<SemanticTokensResult> {

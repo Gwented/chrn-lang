@@ -19,8 +19,8 @@ use chrn_utils::PROVEN_INVARIANT;
 use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
-    AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedIdUTF8, MemberId, ModuleId, ScopeId,
-    SymbolId, TypeId, ValueId, ValueInfoId,
+    AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedId, InternedIdUTF8, MemberId,
+    ModuleId, ScopeId, SymbolId, TypeId, ValueId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -90,7 +90,7 @@ use crate::semantic::preset_reporter::preset_err::{
 };
 use crate::semantic::resolution::resolution_concepts::{ResolveFuncResult, StaticAccessOption};
 use crate::semantic::resolution::resolution_helpers;
-use crate::semantic::values::{CONST_VALUE_EXPECTED, Value, ValueInfo};
+use crate::semantic::values::{Value, ValueInfo};
 use crate::semantic::{checker_helpers, evaluator, inference, preset_reporter, resolution};
 use crate::{constraints, walk_type_id_deferred};
 
@@ -217,9 +217,9 @@ impl<'res> TypeResolver<'res> {
         }
 
         //NOTE: TRYING TO COMPRESS THE EXPLANATION BELOW.
-        // This expression resolution dependency tracking system tracks whether the type or const value is
+        // This expression resolution dependency system tracks whether the type or const value is
         // resolved using a T/F state. These two booleans are in held by `PendingSymbol`. This
-        // structure is a `TypeContext` specific structure that only exists within the context of
+        // is a `TypeContext` specific structure that only exists within the context of
         // resolving expression, as it is merely a wrapper around the expr for metadata
         // purposes (More info in struct's doc). The `Vec<PendingExpr>` stores all exprs that depend
         // on the pending symbol.
@@ -230,30 +230,31 @@ impl<'res> TypeResolver<'res> {
         // let a = b
         // let b = 3
         // ```
-        // The resolution ends with b being having a const val of 3, and a having no value or type
-        // because b wasn't resolved yet. But when `a` was seen, `a` created the `PendingSymbol` for `b`,
-        // then it put itself inside `b`'s pending exprs as `b -> [a]`. If we also had "let c = b"
-        // `c` would check if b is already a pending symbol, see that it is, push itself, with b now
-        // having [a, c].
-        // After b is seen, and has at least a const type and possibly a const value, b sets `needs_check`
-        // to true in `TypeContext`, which is ONLY checked if new information attached to `TypeContext` is
-        // found, otherwise it stays false and no checks are done to avoid wasting compute.
-        // The loop then goes through all pending symbols, and checks the ones that have at least a
-        // resolved type, as to also not waste compute. When the loop gets to b's pending symbol, it
-        // finds `a`, which has a `ParentState::Unresolved`, meaning it should have it's resolution
-        // attempted since we know `b` can help resolve `a`. Resolution traverses "let a = b" by
+        // The resolution ends with `b` having type `i64` and a const val of 3. `a`
+        // has no value or type because b wasn't resolved when `a` was seen. When `a` was seen
+        // it created `PendingSymbol` for `b`, then it put itself inside `b`'s pending exprs as
+        // `b -> [a]`. If we also had "let c = b", `c` would check if b is already a pending symbol,
+        // see that it is, then push itself as a pending expr. `b` would then have [a, c].
+        // After b is seen, and has at least a const type and possibly a const value, b sets
+        // `needs_check` to true in `TypeContext`, so that pending symbols are checked for further
+        // resolution.
+        // The loop then goes through all pending symbols and checks the ones that have at least a
+        // resolved type. When the loop gets to b's pending symbol, it finds `a`, which has
+        // `ParentState::Unresolved`, meaning it should have it's resolution attempted since
+        // we know `b` can help resolve `a`. Resolution traverses "let a = b" by
         // starting with the root `b`. The resolution ALWAYS starts by resolving the root, because
-        // the root is always the pending symbol. Since in this scenario, "let a = b" only have b,
-        // that means solving the root intrinsically solves a
+        // the root is always the pending symbol. Since in this scenario, "let a = b" only has `b`,
+        // that means solving the root is all that is done. `b` is then removed as a pending symbol
+        // now that all pending exprs are resolved.
         //
         //
         //
-        // The ore idea behind this system is that everything uses a tree which ALWAYS start at the
-        // root and stop at a `None` point
+        // The core idea behind this system is that everything uses a tree which ALWAYS start at the
+        // root and stops at a `None` point
         // Given:
         // ```
-        // let a = b + d // b -> b + d -> None | d -> b + d -> None
-        // let b = c + e // c -> c + e -> None | e -> c + e -> None
+        // let a = b + d // b -> b + d -> None AND d -> b + d -> None
+        // let b = c + e // c -> c + e -> None AND e -> c + e -> None
         // let c = e // e -> None
         // let d = b // b -> None
         // let e = 3 // Const
@@ -301,7 +302,7 @@ impl<'res> TypeResolver<'res> {
             while self.ty_ctx.needs_check {
                 self.ty_ctx.needs_check = false;
 
-                for (sym_id, pending_sym) in self.ty_ctx.sym_queue.iter_mut() {
+                for (&sym_id, pending_sym) in self.ty_ctx.sym_queue.iter_mut() {
                     // If there is no resolved type then there cannot be a const value
                     if !pending_sym.has_resolved_ty {
                         continue;
@@ -310,15 +311,17 @@ impl<'res> TypeResolver<'res> {
                     let pending_env =
                         PendingEnv::new(self.compiler, self.cfg, &mut self.summary, self.interner);
 
-                    match Self::try_resolve_pending(pending_env, *sym_id, pending_sym, env) {
+                    match Self::try_resolve_pending(pending_env, sym_id, pending_sym, env) {
                         //TODO: Can something be done with these?
                         //Succeeding just means no errors occurred, not that new information was found,
                         //so maybe we can check here for removable symbols, say, if queue is empty?
                         //Is removing even worth it?
                         Ok(can_remove) => {
+                            // dbg!(&self.compiler.syms[sym_id]);
+
                             // Not sure about this yet
                             if can_remove {
-                                removable_syms.push(*sym_id);
+                                removable_syms.push(sym_id);
                             }
                         }
                         // Nothing to be done here since diagnostics are sent internally
@@ -329,8 +332,8 @@ impl<'res> TypeResolver<'res> {
                 // Also needs to check if there exists a pending symbol which has ONLY stale
                 // expressions inside, meaning it should be removed.
 
-                // Finding all parents that recieved new information by checking if a pending expr has
-                // the `Resolved` variant.
+                // Finding all parents that recieved new information by checking if a pending expr
+                // has the `Resolved` variant.
                 for (pending_sym_id, pending_sym) in &self.ty_ctx.sym_queue {
                     for (i, pending_expr) in pending_sym.pending_exprs.iter().enumerate() {
                         match &pending_expr.kind {
@@ -440,7 +443,7 @@ impl<'res> TypeResolver<'res> {
         //     == self.compiler.mods[ModuleId::new((self.compiler.mods.len() - 2) as u32)].self_id
         // {
         //     for symbol in &self.compiler.syms {
-        //         if self.interner.extract_utf8_str(symbol.name_id) == "f" {
+        //         if self.interner.extract_utf8_str(symbol.name_id) == "chrn" {
         //             let name = self.interner.extract_utf8_str(symbol.name_id);
         //             dbg!(name);
         //             match symbol.kind {
@@ -450,11 +453,14 @@ impl<'res> TypeResolver<'res> {
         //                         VariableState::ReservedTypeSlot(type_id) => {
         //                             dbg!("Reserved variable but not seen");
         //                         }
-        //                         VariableState::Known(val_info_id) => {
-        //                             let val = &self.compiler.val_infos[*val_info_id];
-        //                             let expr = &self.compiler.exprs[val.expr_id];
+        //                         VariableState::ValueInfo(val_info_id) => {
+        //                             let val_info = &self.compiler.val_infos[*val_info_id];
+        //                             let expr = &self.compiler.exprs[val_info.expr_id];
         //                             // dbg!(expr.val_info_id, expr);
-        //                             dbg!(expr, val);
+        //                             dbg!(expr, val_info);
+        //                             let val_id = val_info.const_val_id.unwrap();
+        //                             let val = &self.compiler.vals[val_id];
+        //                             dbg!(val);
         //                         }
         //                     }
         //                 }
@@ -2712,13 +2718,12 @@ impl<'res> TypeResolver<'res> {
         current_cfg_memb_id
     }
 
-    /// Attempts to resolve any `PendingExpr` in the given `PendingSymbol` through a recursive
+    /// Attempts to resolve any `PendingExpr` in the given `PendingSymbol`
     ///
     /// resolved_sym_id: Symbol that wasn't able to be resolved, but now may have new information that can
     /// be given to `pendind_sym`.
     /// pending_sym: `PendingSymbol` metadata of `resolved_sym_id`
-    /// env: Current environment
-    // Should probably take in some metadat struct rather than decoupled data
+    /// res_env: Current environment
     fn try_resolve_pending(
         mut pending_env: PendingEnv,
         resolved_sym_id: SymbolId,
@@ -2727,6 +2732,7 @@ impl<'res> TypeResolver<'res> {
         // Eyes
         // No actually why did this say eyes?
         // I feel close to why this said eyes. Still thinking.
+        // I've got nothing I think I'm just going to delete it, we lost.
     ) -> Result<bool, ()> {
         // Tells the caller if the given pending symbol is fully resolved to where it can be
         // removed as a pending symbol
@@ -4065,6 +4071,7 @@ impl<'res> TypeResolver<'res> {
 
                 let final_expr_id = self.compiler.exprs.make_id();
 
+                self.compiler.exprs[caller_id].user = Some(final_expr_id);
                 for arg_expr_id in call_arg_ids.iter().copied() {
                     let expr = &mut self.compiler.exprs[arg_expr_id];
                     expr.user = Some(final_expr_id);
@@ -4749,16 +4756,6 @@ impl<'res> TypeResolver<'res> {
         let ret_ty = if let Some(instance) = compiler.func_instance_key_to_func_instance.get(&key) {
             instance.ret_ty
         } else {
-            //TODO: to get ret type we could have classifications for builtin functions where
-            //`add` and `sub` would expect the
-            //Woudl like to go for "(T) -> T" where whatever param corresponds to ret type
-            //we pick, but there are situations where a function takes in type T, but T is
-            //manipulated enough to the point where say, an integer turns to float BECAUSE
-            //of the function, which we I guess could account for by just using the concrete
-            //ret type and requiring an explicit cast to integer again. So it acts like
-            //C -> C where we COULDget a complex but you can cast anywysa
-            //Maybe we do something like if (integer, integer) delegate to ilog, otherwise
-            //use log, where we don't have to C -> C externally, it just depends.
             let ret_ty =
                 FuncSpecificType::from_builtin_func_kind(func_def.builtin_kind, &key.param_types);
 

@@ -58,7 +58,18 @@ pub struct Document {
 impl Document {
     /// Composes a markdown hover string from the document's fields.
     pub fn compose(&self) -> String {
-        let header = format!("**{}** — {}", self.key, self.description);
+        self.compose_with_header(format!("**{}** — {}", self.key, self.description))
+    }
+
+    pub(crate) fn compose_with_signature(&self, signature: &str) -> String {
+        format!("```chrn\n{signature}\n```\n\n{}", self.compose_description())
+    }
+
+    pub(crate) fn compose_description(&self) -> String {
+        self.compose_with_header(self.description.to_string())
+    }
+
+    fn compose_with_header(&self, header: String) -> String {
         match self.example {
             Some(example) if example.trim_start().starts_with("```") => format!(
                 "{}\n\n{}\n\n**Example:**\n{}",

@@ -42,6 +42,7 @@
 //! * Document highlights (occurrences of the selected symbol in the current file)
 //! * Rename (cross-module)
 //! * Completion (keywords, core-library exports, module members, in-scope identifiers)
+//! * Signature help (built-in calls and parameterized directives)
 //! * Semantic tokens (keyword / type / function / variable / operator highlighting)
 
 pub mod analyser;
@@ -50,6 +51,7 @@ pub mod document;
 pub mod hover;
 pub mod references;
 pub mod rename;
+mod signature_help;
 pub mod state;
 pub mod text;
 

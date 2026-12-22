@@ -35,11 +35,30 @@ fake := "2"
 
 // Need floar() and seal()
 // Maybe we should allow "2." to be typed as floats.
-f := abs(----8.0)
-// f := unknown(2)
-// x := core::math::add(a,b)
+// f := -abs(8.0)
+
+// `known_later`/`chrn` not emitting an error like `known` is
+known := 3
+// other := known(2)
+// chrn is resolved fine, the declaration of `chrn` isn't notifying the `chrn` call it should
+// try again
+// The CALL sent the request and it's REMOVED afterwards so then why isn't it reaching the call?
+// Seems like f := chrn is the ONLY thing being seen
+// `f` thinkks it's a variable for some reason? Even though it's a call.
+//
+// If the `Call` is being set as a user, which it IS, it should be checked anyways. Also why is
+// `f` attached to variable ever?
+// IT WAS ONE ASSIGNMENT ISSUE
+f := core::math::abs(-899)
+chrn := 4
+// Add asserts
+
+// Why is it 3assert() if `3 assert` has whitespace?
+three := 2 + 2
+#assert(three == 2 + 2)
+
 a := 6 b := 4
-unknown := 4
+// x := core::math::add(a,b)
 
 // alias x(u: i32) = [log(self)] // If self can go into params (It will) whats the point of effects?
 // "affects" <-

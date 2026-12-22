@@ -76,6 +76,7 @@ use compilation::semantic::config_schemas::{ConfigSchemaKind, get_cfg_schema};
 use crate::analyser::analyze_and_publish_task;
 use crate::analyser::{dependency_snapshots_are_current, resolve_document_modules};
 use crate::document::Document;
+use crate::signature_help::{builtin_params, callable_func, directive_params, signature_label};
 use crate::state::{DocumentCache, DocumentState, STATE_LOCK_TIMEOUT};
 use crate::text::apply_text_change;
 
@@ -666,22 +667,6 @@ fn set_completion_edits(items: &mut [CompletionItem], text: &str, start: usize, 
     }
 }
 
-fn is_call_symbol(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
-    let type_id = match sym.kind {
-        SymbolKind::Type(type_id) => type_id,
-        SymbolKind::Variable(var_id) => {
-            let VariableState::ValueInfo(val_info_id) = compiler.vars[var_id].state else {
-                return false;
-            };
-            compiler.val_infos[val_info_id].type_id
-        }
-        _ => return false,
-    };
-    let mut type_id = type_id;
-    let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
-    matches!(&compiler.types[checked.inner].ty, Type::Func(func) if matches!(func.builtin_kind.form(), FuncForm::Call))
-}
-
 fn is_intrinsic_namespace(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
     matches!(sym.kind, SymbolKind::Namespace)
         && matches!(
@@ -705,7 +690,14 @@ fn symbol_completion_item(
         kind,
         module_suffix && !is_intrinsic_namespace(compiler, sym),
     );
-    if is_call_symbol(compiler, sym) {
+    if let Some(func) = callable_func(compiler, sym) {
+        let signature = signature_label(&item.label, &builtin_params(func));
+        let doc = Document::func_docs(func.builtin_kind);
+        item.documentation = Some(Documentation::MarkupContent(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: doc.compose_with_signature(&signature),
+        }));
+        item.detail = Some(signature);
         item.insert_text = Some(if call_completion {
             if snippet_support {
                 item.insert_text_format = Some(InsertTextFormat::SNIPPET);
@@ -947,6 +939,45 @@ fn resolve_completion_namespace_path(
     }
 
     Some(cursor)
+}
+
+// An unfinished call may have no AST node. Use the completion lookup for its
+// callee, which still has lexer tokens and the analyzed document's scopes.
+pub(crate) fn lookup_unfinished_callee(
+    state: &DocumentState,
+    compiler: &ScriptCompiler,
+    name_id: InternedIdUTF8,
+    offset: usize,
+    preceding_token: Option<ScriptToken>,
+) -> Option<SymbolId> {
+    match preceding_token {
+        Some(ScriptToken::StaticAccess) => {
+            let path = static_access_target_path(state, offset);
+            match resolve_completion_namespace_path(compiler, &path, false)? {
+                CompletionNamespace::Module(mod_id) => {
+                    module_symbol_for_completion(compiler, mod_id, name_id)
+                }
+                CompletionNamespace::Scope(scope_id) => compiler.scopes[scope_id]
+                    .scope
+                    .table
+                    .iter_interned()
+                    .find_map(|(id, sym_id)| (id == name_id).then_some(sym_id)),
+            }
+        }
+        Some(ScriptToken::Dot) => None,
+        _ => {
+            let (section, _) = completion_context(state, offset);
+            scopes::find_sym_id(
+                compiler,
+                scopes_concepts::AssociatedScopeKind::Module(ModuleId::new(0)),
+                name_id,
+                section,
+                scopes_concepts::ScopeLookupPattern::NoRestrictions,
+                scopes_concepts::ScopeLookupPreferenceFlags::none(),
+            )
+            .map(|found| found.found_sym_id)
+        }
+    }
 }
 
 pub(crate) struct ConfigCompletionCandidate {
@@ -1673,6 +1704,11 @@ impl LanguageServer for Backend {
                 tower_lsp::lsp_types::TextDocumentSyncKind::INCREMENTAL,
             )),
             hover_provider: Some(tower_lsp::lsp_types::HoverProviderCapability::Simple(true)),
+            signature_help_provider: Some(tower_lsp::lsp_types::SignatureHelpOptions {
+                trigger_characters: Some(vec!["(".into(), ",".into()]),
+                retrigger_characters: Some(vec![")".into()]),
+                ..Default::default()
+            }),
             definition_provider: Some(tower_lsp::lsp_types::OneOf::Left(true)),
             rename_provider: Some(tower_lsp::lsp_types::OneOf::Left(true)),
             references_provider: Some(tower_lsp::lsp_types::OneOf::Left(true)),
@@ -1802,6 +1838,24 @@ impl LanguageServer for Backend {
             None => return Ok(None),
         };
         Ok(crate::hover::compute_hover(&uri, pos, &state))
+    }
+
+    async fn signature_help(
+        &self,
+        params: tower_lsp::lsp_types::SignatureHelpParams,
+    ) -> jsonrpc::Result<Option<tower_lsp::lsp_types::SignatureHelp>> {
+        let uri = params.text_document_position_params.text_document.uri;
+        let pos = params.text_document_position_params.position;
+        let Some(text) = self.get_document_text(uri.as_ref()) else {
+            return Ok(None);
+        };
+        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+            return Ok(None);
+        };
+        let Some(state) = state_arc.try_read_for(STATE_LOCK_TIMEOUT) else {
+            return Ok(None);
+        };
+        Ok(crate::signature_help::compute_signature_help(&state, pos))
     }
 
     async fn rename(
@@ -2211,12 +2265,15 @@ impl LanguageServer for Backend {
                 .tokens
                 .get(next_index)
                 .is_some_and(|token| token.tok == ScriptToken::OParen);
-            let name_id = DirectivePreprocessSchemaKind::MaxNumericBits.name_id();
+            let kind = DirectivePreprocessSchemaKind::MaxNumericBits;
+            let name_id = kind.name_id();
             let name = state.interner.extract_utf8_str(name_id);
             let mut items = Vec::new();
             if is_directive && name.starts_with(directive_prefix) {
                 let mut item =
                     completion_item(format!("{name}(..)"), CompletionItemKind::FUNCTION, false);
+                let signature =
+                    signature_label(&format!("#{name}"), &directive_params(kind.schema()));
                 item.filter_text = Some(name.to_string());
                 item.insert_text = Some(if has_arguments {
                     name.to_string()
@@ -2230,8 +2287,9 @@ impl LanguageServer for Backend {
                     .expect("max_numeric_bits has hover documentation");
                 item.documentation = Some(Documentation::MarkupContent(MarkupContent {
                     kind: MarkupKind::Markdown,
-                    value: doc.compose(),
+                    value: doc.compose_with_signature(&signature),
                 }));
+                item.detail = Some(signature);
                 items.push(item);
             }
             set_completion_edits(&mut items, &state.text, start_b + 1, end_b);

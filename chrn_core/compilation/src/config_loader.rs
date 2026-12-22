@@ -520,9 +520,6 @@ impl<R: Read> ConfigLoader<'_, R> {
             self.col_tracker.reset_soft();
         }
 
-        //WARN: This is dangerous because it could hide bugs, but it isn't necessarily wrong.
-        //Maybe it shouldn't be here though.
-        //
         // For cases like broken regions there either needs to be a clamp or a complex system where
         // the max length of persistent_buffer shrinks when needed.
         SourceRegion::new(
@@ -565,7 +562,7 @@ impl<R: Read> ConfigLoader<'_, R> {
                 Ok(b_opt) => match b_opt {
                     Some(b) => b,
                     None => {
-                        // Since the looe is just a peek we need to make we need to advance here too
+                        // Since the loop is just a peek we need to make we need to advance here too
                         _ = self.advance();
                         break;
                     }
@@ -626,9 +623,6 @@ impl<R: Read> ConfigLoader<'_, R> {
         MultiCommentResult::Success
     }
 
-    //TODO: Maybe add a refill where it avoids advances entirely and instead just fills the
-    //persistent buffer and reports if it couldn't reach the amount given.
-    // What to return
     /// Returns Ok(`true`) if the full skip was done. Ok(`false`) if reached EOF before full skip.
     fn skip(&mut self, amt: usize) -> Result<bool, std::io::Error> {
         for _ in 0..amt {

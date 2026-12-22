@@ -75,9 +75,13 @@ impl<'a> PendingEnv<'a> {
     }
 }
 
-/// Represents a symbol has users but isn't resolved yet. Mainly exists so that metadata
-/// can be associated with a `Symbol` without making every expr own it's own resolved state, which
-/// would just be noise and wasted byte padding outside of type resolution.
+// Mainly exists so that metadata can be associated with `Symbol` without making every expr own
+// it's own resolved state.
+// Would just be noise and wasted byte padding outside of type resolution.
+/// Represents a symbol that has users but isn't resolved yet.
+/// For `x := y y := 3`, since `y` isn't known yet `y` will be set as `PendingSymbol`, and
+/// the x := y expr itself will be put in `PendingExpr` so that when `y` is resolved the expr the
+/// variable `x` is pointing to will be mutated to being resolved as well.
 #[derive(Debug)]
 pub(super) struct PendingSymbol {
     pub(super) has_const_val: bool,
@@ -170,7 +174,7 @@ pub(super) enum ParentState {
     Error,
 }
 
-/// Helper struct to use for transporting parent-related data rather than using an unnamed tuple.
+/// Helper struct for transporting parent-related data
 #[derive(Debug)]
 pub(super) struct ParentInfo {
     /// The parent's `SymbolId` that is stored as pending

@@ -58,6 +58,7 @@ use lang::types::externs::{
 use tower_lsp::lsp_types;
 
 use crate::document::{self, Document};
+use crate::signature_help::{builtin_params, directive_params, signature_label};
 use crate::state::SemanticEntity;
 use crate::text::position_to_offset;
 
@@ -121,10 +122,12 @@ pub fn compute_hover(
                 .take_while(|token| token.span.start < relative_start)
                 .last();
             let hover_text = if previous.is_some_and(|token| token.tok == ScriptToken::HashSymbol)
-                && DirectivePreprocessSchema::try_from_interned_id(id).is_some()
+                && let Some(schema) = DirectivePreprocessSchema::try_from_interned_id(id)
                 && let Some(doc) = Document::directive_docs(id)
             {
-                doc.compose()
+                let name = state.interner.extract_utf8_str(id);
+                let signature = signature_label(&format!("#{name}"), &directive_params(schema));
+                doc.compose_with_signature(&signature)
             } else {
                 let compiler = state.compiler.as_ref()?;
                 identifier_hover(state, compiler, id, offset)
@@ -412,7 +415,16 @@ fn type_symbol_hover(
         Type::BuiltinTypeInfo(builtin_info) => {
             Document::builtin_type_docs(builtin_info.ty.kind()).compose()
         }
-        Type::Func(func_def) => Document::func_docs(func_def.builtin_kind).compose(),
+        Type::Func(func_def) => {
+            let doc = Document::func_docs(func_def.builtin_kind);
+            if func_def.builtin_kind.form().is_callable() {
+                let name = interner.extract_utf8_str(sym.name_id);
+                let signature = signature_label(name, &builtin_params(func_def));
+                doc.compose_with_signature(&signature)
+            } else {
+                doc.compose()
+            }
+        }
         _ => {
             let t = format_type_declaration(compiler, interner, type_id);
             let is_named_decl =

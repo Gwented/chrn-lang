@@ -1,10 +1,7 @@
-@def import "def.chrn" as burg export let main_stuff = 5 alias b(x,y)=[]#warn let x =5 let z =x+3front->x:i32 ty:str nest->struct str{len:unsized x:i32}#warn@end
-
 @def
-    import "definitions.chrn"
+import "../chrn_core/chrn_tests/examples/module_usage/definitions.chrn"
 
-    // No bit-wise yet
-    let READ_WRITE = definitions.READ
+RW := definitions::READ | definitions::WRITE
 
 
 @end

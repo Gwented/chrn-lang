@@ -131,14 +131,12 @@ impl std::fmt::Debug for SharedU32 {
     }
 }
 
-/// Tracker that stores a "freeze" flag which takes the last bit in it's 32 bits, which allows it to stay 4
-/// bytes instead of memory padding from a `bool`.
+/// Stores a "freeze" flag which takes the last bit in it's 32 bits
 #[derive(Debug, Default, Clone)]
 pub struct FreezeTrackerU32 {
     inner: u32,
 }
 
-// Not necessary. But it would be 8 bytes which would cause the entire program to otherwise combust.
 impl FreezeTrackerU32 {
     const SIGNAL_FLAG: u32 = 0x8000_0000;
     const VAL_MASK: u32 = 0x7FFF_FFFF;

@@ -2,9 +2,9 @@
 // declare exactly as a non-definition centered chrn file would
 
 // Export is required to make these public
-export let READ = 0b00000001
+export let EXEC = 0b00000001
 export let WRITE = 0b00000010
-export let EXEC = 0b00000100
+export let READ = 0b00000100
 
 // Would error with a detailed message regarding privacy
 let MAGIC_STRING = "chrn"
