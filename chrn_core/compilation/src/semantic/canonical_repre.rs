@@ -57,7 +57,7 @@ pub enum IdentOption {
 //TEST: Depending on the scenario the identifier may need to be the specific type
 /// Represents what level of specificity should be used as the identifier of a construct
 ///
-/// For example, `i32` and `i64` would be an internal representation, `ArbitraryInteger` would be a
+/// For example, `i32` and `i64` would be an internal representation, `ArbitraryInt` would be a
 /// general naming for any integer.
 #[derive(Debug, Default, Clone, Copy)]
 pub enum GeneralIdentOption {

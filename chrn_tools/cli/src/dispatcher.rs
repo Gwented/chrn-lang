@@ -79,12 +79,12 @@ fn exec_check(
                         match render_kind.to_flat() {
                             RenderKindFlat::Json | RenderKindFlat::Yaml => None,
                             RenderKindFlat::Terminal => {
-                                "Failed to parse config file".to_string().into()
+                                "failed to parse config file".to_string().into()
                             }
                         }
                     }
                     ConfigLoadError::IO(err) => {
-                        let msg = format!("Process exited unsuccessfully.\nReason: {err}");
+                        let msg = format!("process exited unsuccessfully.\nreason: {err}");
                         msg.into()
                     }
                 };
@@ -111,11 +111,11 @@ fn exec_check(
         Some(&mut compiler_cache),
     ) {
         // Is this redundant? Kinda just want it to say "complete" no "complete:"
-        Ok(_) => Ok("No errors".to_string()),
+        Ok(_) => Ok("no errors".to_string()),
         Err(script_err) => match script_err {
             ScriptError::Parser | ScriptError::Semantic => Err(None),
             ScriptError::IO(e) => {
-                let msg = format!("Process exited unsuccessfully.\nReason: {e}");
+                let msg = format!("process exited unsuccessfully.\nreason: {e}");
                 Err(msg.into())
             }
         },
@@ -194,11 +194,11 @@ fn exec_query(
                     );
 
                     print_diags!(&rendered_diags);
-                    let msg = "Failed to parse config file".to_string();
+                    let msg = "failed to parse config file".to_string();
                     return Err(msg.into());
                 }
                 ConfigLoadError::IO(err) => {
-                    let msg = format!("Process exited unsuccessfully. Reason: {err}");
+                    let msg = format!("process exited unsuccessfully. reason: {err}");
                     return Err(msg.into());
                 }
             },
@@ -237,7 +237,7 @@ fn exec_query(
             }
             // Enforces that only one diagnostic is emitted so this is fine
             ScriptError::IO(e) => {
-                let msg = format!("Process exited unsuccessfully.\nReason: {e}");
+                let msg = format!("process exited unsuccessfully.\nreason: {e}");
                 return Err(msg.into());
             }
         },
@@ -313,7 +313,7 @@ fn exec_embed(
                             msg.into()
                         }
                         ConfigLoadError::IO(err) => {
-                            let msg = format!("Process exited unsuccessfully. Reason: {err}");
+                            let msg = format!("process exited unsuccessfully. reason: {err}");
                             msg.into()
                         }
                     };
@@ -341,7 +341,7 @@ fn exec_embed(
             Err(script_err) => match script_err {
                 ScriptError::Parser | ScriptError::Semantic => Err(None),
                 ScriptError::IO(e) => {
-                    let msg = format!("Process exited unsuccessfully.\nReason: {e}");
+                    let msg = format!("process exited unsuccessfully.\nreason: {e}");
                     Err(msg.into())
                 }
             },
@@ -408,11 +408,11 @@ fn exec_embed(
                 let msg_opt = match init_err.cfg_err {
                     ConfigLoadError::Diagnostic(diag) => {
                         reporter.push_safe(diag);
-                        let msg = "Region formation failed. Could not embed file".to_string();
+                        let msg = "region formation failed. could not embed file".to_string();
                         msg.into()
                     }
                     ConfigLoadError::IO(err) => {
-                        let msg = format!("Process exited unsuccessfully. Reason: {err}");
+                        let msg = format!("process exited unsuccessfully. reason: {err}");
                         msg.into()
                     }
                 };
@@ -477,7 +477,7 @@ fn exec_embed(
     match res {
         Ok(_) => {
             let msg = format!(
-                "Embedded\nsrc: {}\n ↓\ndest: {}",
+                "embedded\nsrc: {}\n ↓\ndest: {}",
                 src_path.display(),
                 dest_path.display()
             );

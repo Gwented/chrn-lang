@@ -343,7 +343,7 @@ async fn test_session_reports_constraint_error_beside_nested_override() {
     let error = diagnostics
         .iter()
         .find(|d| {
-            d.message == "option `idents` expected `List<str>`, found `ArbitraryInteger`"
+            d.message == "option `idents` expected `List<str>`, found `ArbitraryInt`"
         })
         .expect("the invalid option must produce its constraint diagnostic");
     assert_eq!(error.severity, Some(DiagnosticSeverity::ERROR));

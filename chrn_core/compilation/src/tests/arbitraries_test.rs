@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use chrn_utils::id_types::TypeId;
 use dashu_float::DBig;
-use dashu_int::IBig;
+use dashu_int::{IBig, ops::BitTest};
 
 use crate::lexer::notations::IntegerNotation;
 use crate::script_compiler::compiler_consts;
@@ -1161,6 +1161,136 @@ fn arbitrary_int_bitwise_operators() {
     );
 }
 
+fn integer_boundary_operands() -> [ArbitraryIntKind; 17] {
+    [
+        ArbitraryIntKind::I64(i64::MIN),
+        ArbitraryIntKind::I64(i64::MIN + 1),
+        ArbitraryIntKind::I64(-3),
+        ArbitraryIntKind::I64(-1),
+        ArbitraryIntKind::I64(0),
+        ArbitraryIntKind::I64(1),
+        ArbitraryIntKind::I64(2),
+        ArbitraryIntKind::I64(i64::MAX),
+        ArbitraryIntKind::U64(0),
+        ArbitraryIntKind::U64(1),
+        ArbitraryIntKind::U64(i64::MAX as u64),
+        ArbitraryIntKind::U64(1 << 63),
+        ArbitraryIntKind::U64(u64::MAX),
+        ArbitraryIntKind::BigInt(IBig::from(-3)),
+        ArbitraryIntKind::BigInt(IBig::ZERO),
+        ArbitraryIntKind::BigInt(IBig::from(i64::MIN) - 1),
+        ArbitraryIntKind::BigInt(IBig::from(u64::MAX) + 1),
+    ]
+}
+
+#[track_caller]
+fn assert_normalized_int(actual: ArbitraryIntKind, expected: &IBig, case: std::fmt::Arguments<'_>) {
+    // Cross-variant equality on ArbitraryIntKind would also accept a wider representation.
+    let fits_i64 = expected >= &IBig::from(i64::MIN) && expected <= &IBig::from(i64::MAX);
+    let fits_u64 = expected >= &IBig::ZERO && expected <= &IBig::from(u64::MAX);
+    let matches = match &actual {
+        ArbitraryIntKind::I64(value) => fits_i64 && IBig::from(*value) == *expected,
+        ArbitraryIntKind::U64(value) => !fits_i64 && fits_u64 && IBig::from(*value) == *expected,
+        ArbitraryIntKind::BigInt(value) => !fits_i64 && !fits_u64 && value == expected,
+    };
+    assert!(
+        matches,
+        "{case}: expected normalized {expected}, got {actual:?}"
+    );
+}
+
+#[test]
+fn arbitrary_int_operators_match_exact_arithmetic_across_representations() {
+    let operands = integer_boundary_operands();
+    for lhs in &operands {
+        let lhs_exact = lhs.to_bigint();
+        assert_normalized_int(-lhs, &(-&lhs_exact), format_args!("-{lhs:?}"));
+        assert_normalized_int(!lhs, &(!&lhs_exact), format_args!("!{lhs:?}"));
+
+        for rhs in &operands {
+            let rhs_exact = rhs.to_bigint();
+            assert_eq!(lhs.cmp(rhs), lhs_exact.cmp(&rhs_exact), "{lhs:?}, {rhs:?}");
+            assert_eq!(lhs == rhs, lhs_exact == rhs_exact, "{lhs:?}, {rhs:?}");
+
+            macro_rules! check_op {
+                ($op:tt) => {{
+                    let expected = &lhs_exact $op &rhs_exact;
+                    let results = [
+                        lhs.clone() $op rhs.clone(),
+                        lhs.clone() $op rhs,
+                        lhs $op rhs.clone(),
+                        lhs $op rhs,
+                    ];
+                    for (form, result) in results.into_iter().enumerate() {
+                        assert_normalized_int(
+                            result,
+                            &expected,
+                            format_args!("{lhs:?} {} {rhs:?}, ownership form {form}", stringify!($op)),
+                        );
+                    }
+                }};
+            }
+
+            check_op!(+);
+            check_op!(-);
+            check_op!(*);
+            check_op!(&);
+            check_op!(|);
+            check_op!(^);
+            if rhs_exact != IBig::ZERO {
+                check_op!(/);
+                check_op!(%);
+            }
+        }
+    }
+}
+
+#[test]
+fn arbitrary_int_checked_shifts_match_exact_results_and_bit_limits() {
+    for lhs in integer_boundary_operands() {
+        let exact = lhs.to_bigint();
+        // A zero shift intentionally preserves the original representation.
+        for amount in [1_u32, 31, 32, 63, 64, 65, 127, 128] {
+            let left = &exact << amount as usize;
+            let right = &exact >> amount as usize;
+            for rhs in [
+                ArbitraryIntKind::I64(i64::from(amount)),
+                ArbitraryIntKind::U64(u64::from(amount)),
+                ArbitraryIntKind::BigInt(IBig::from(amount)),
+            ] {
+                let left_bits = left.bit_len() as u64;
+                let right_bits = right.bit_len() as u64;
+                let shifted_left =
+                    lhs.checked_shl_with_limit(&rhs, left_bits)
+                        .unwrap_or_else(|err| {
+                            panic!("{lhs:?} << {rhs:?} at {left_bits} bits: {err:?}")
+                        });
+                let shifted_right =
+                    lhs.checked_shr_with_limit(&rhs, right_bits)
+                        .unwrap_or_else(|err| {
+                            panic!("{lhs:?} >> {rhs:?} at {right_bits} bits: {err:?}")
+                        });
+                assert_normalized_int(shifted_left, &left, format_args!("{lhs:?} << {rhs:?}"));
+                assert_normalized_int(shifted_right, &right, format_args!("{lhs:?} >> {rhs:?}"));
+                if left_bits > 0 {
+                    assert_eq!(
+                        lhs.checked_shl_with_limit(&rhs, left_bits - 1),
+                        Err(NumericIntError::LimitExceeded),
+                        "{lhs:?} << {rhs:?}, one bit below the result"
+                    );
+                }
+                if right_bits > 0 {
+                    assert_eq!(
+                        lhs.checked_shr_with_limit(&rhs, right_bits - 1),
+                        Err(NumericIntError::LimitExceeded),
+                        "{lhs:?} >> {rhs:?}, one bit below the result"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn arbitrary_int_helper_constructors_and_conversions() {
     assert!(matches!(int_from_i64(42), ArbitraryIntKind::I64(42)));
@@ -1576,32 +1706,209 @@ fn arbitrary_float_bigfloat_arithmetic_rounds_ties_to_even() {
 }
 
 #[test]
-fn arbitrary_float_binary_operators_support_all_ownership_forms() {
+fn arbitrary_float_binary_operators_support_all_representations_and_ownership_forms() {
+    let finite = |binary: f64, decimal: &str| {
+        [
+            ArbitraryFloatKind::F64(binary),
+            ArbitraryFloatKind::BigFloat(DBig::from_str(decimal).unwrap()),
+        ]
+    };
     macro_rules! assert_all_forms {
-        ($operator:tt, $expected:literal) => {{
-            let lhs = ArbitraryFloatKind::BigFloat(DBig::from_str("7.5").unwrap());
-            let rhs = ArbitraryFloatKind::F64(2.0);
-            let expected = DBig::from_str($expected).unwrap();
-
-            for actual in [
-                lhs.clone() $operator rhs.clone(),
-                lhs.clone() $operator &rhs,
-                &lhs $operator rhs.clone(),
-                &lhs $operator &rhs,
-            ] {
-                assert!(
-                    matches!(actual, ArbitraryFloatKind::BigFloat(ref value) if value == &expected),
-                    "expected BigFloat({expected}), got {actual:?}"
-                );
+        ($lhs:expr, $rhs:expr, $operator:tt, $expected:literal) => {{
+            let expected_f64 = $expected.parse::<f64>().unwrap();
+            let expected_decimal = DBig::from_str($expected).unwrap();
+            for lhs in $lhs {
+                for rhs in $rhs {
+                    let expected_binary = matches!(
+                        (lhs, rhs),
+                        (ArbitraryFloatKind::F64(_), ArbitraryFloatKind::F64(_))
+                    ) || expected_f64 == 0.0;
+                    let results = [
+                        lhs.clone() $operator rhs.clone(),
+                        lhs.clone() $operator rhs,
+                        lhs $operator rhs.clone(),
+                        lhs $operator rhs,
+                    ];
+                    for (form, actual) in results.into_iter().enumerate() {
+                        let matches = match &actual {
+                            ArbitraryFloatKind::F64(value) => {
+                                expected_binary && value.to_bits() == expected_f64.to_bits()
+                            }
+                            ArbitraryFloatKind::BigFloat(value) => {
+                                !expected_binary && value == &expected_decimal
+                            }
+                        };
+                        assert!(
+                            matches,
+                            "{lhs:?} {} {rhs:?}, ownership form {form}: expected {}, got {actual:?}",
+                            stringify!($operator),
+                            $expected,
+                        );
+                    }
+                }
             }
         }};
     }
 
-    assert_all_forms!(+, "9.5");
-    assert_all_forms!(-, "5.5");
-    assert_all_forms!(*, "15");
-    assert_all_forms!(/, "3.75");
-    assert_all_forms!(%, "1.5");
+    let lhs = finite(7.5, "7.500");
+    let rhs = finite(2.0, "2.000");
+    let neg_lhs = finite(-7.5, "-7.500");
+    let neg_rhs = finite(-2.0, "-2.000");
+    assert_all_forms!(&lhs, &rhs, +, "9.5");
+    assert_all_forms!(&rhs, &lhs, +, "9.5");
+    assert_all_forms!(&lhs, &rhs, -, "5.5");
+    assert_all_forms!(&rhs, &lhs, -, "-5.5");
+    assert_all_forms!(&lhs, &neg_rhs, *, "-15");
+    assert_all_forms!(&neg_rhs, &lhs, *, "-15");
+    assert_all_forms!(&lhs, &rhs, /, "3.75");
+    assert_all_forms!(&rhs, &finite(-8.0, "-8.0"), /, "-0.25");
+    assert_all_forms!(&lhs, &rhs, %, "1.5");
+    assert_all_forms!(&rhs, &lhs, %, "2");
+    assert_all_forms!(&neg_lhs, &rhs, %, "-1.5");
+    assert_all_forms!(&lhs, &neg_rhs, %, "1.5");
+    assert_all_forms!(&neg_lhs, &neg_rhs, %, "-1.5");
+    assert_all_forms!(&finite(-8.0, "-8.0"), &rhs, %, "-0");
+    assert_all_forms!(&rhs, &rhs, -, "0");
+}
+
+#[test]
+fn arbitrary_float_mixed_arithmetic_preserves_decimal_precision() {
+    let decimal = ArbitraryFloatKind::BigFloat(DBig::from_str("1.0000000000000000001").unwrap());
+    let tiny = ArbitraryFloatKind::BigFloat(DBig::from_str("1e-400").unwrap());
+    let one = ArbitraryFloatKind::F64(1.0);
+    let two = ArbitraryFloatKind::F64(2.0);
+    for (operation, actual, expected) in [
+        ("decimal + one", &decimal + &one, "2.0000000000000000001"),
+        ("one + decimal", &one + &decimal, "2.0000000000000000001"),
+        ("decimal - one", &decimal - &one, "1e-19"),
+        ("one - decimal", &one - &decimal, "-1e-19"),
+        ("decimal * two", &decimal * &two, "2.0000000000000000002"),
+        ("two * decimal", &two * &decimal, "2.0000000000000000002"),
+        ("decimal / one", &decimal / &one, "1.0000000000000000001"),
+        ("one / tiny", &one / &tiny, "1e400"),
+        ("decimal % one", &decimal % &one, "1e-19"),
+        ("one % decimal", &one % &decimal, "1"),
+        (
+            "decimal % infinity",
+            &decimal % ArbitraryFloatKind::F64(f64::INFINITY),
+            "1.0000000000000000001",
+        ),
+    ] {
+        let expected = DBig::from_str(expected).unwrap();
+        assert!(
+            matches!(&actual, ArbitraryFloatKind::BigFloat(value) if value == &expected),
+            "{operation}: expected BigFloat({expected}), got {actual:?}"
+        );
+    }
+}
+
+#[test]
+fn arbitrary_float_ordering_is_exact_across_representations() {
+    let operands = [
+        (ArbitraryFloatKind::F64(f64::NEG_INFINITY), 0),
+        (ArbitraryFloatKind::BigFloat(DBig::NEG_INFINITY), 0),
+        (
+            ArbitraryFloatKind::BigFloat(DBig::from_str("-1e400").unwrap()),
+            1,
+        ),
+        (ArbitraryFloatKind::F64(-f64::MAX), 2),
+        (ArbitraryFloatKind::F64(-f64::from_bits(1)), 3),
+        (
+            ArbitraryFloatKind::BigFloat(DBig::from_str("-1e-400").unwrap()),
+            4,
+        ),
+        (ArbitraryFloatKind::BigFloat(-DBig::ZERO), 5),
+        (ArbitraryFloatKind::F64(-0.0), 5),
+        (ArbitraryFloatKind::F64(0.0), 5),
+        (ArbitraryFloatKind::BigFloat(DBig::ZERO), 5),
+        (
+            ArbitraryFloatKind::BigFloat(DBig::from_str("1e-400").unwrap()),
+            6,
+        ),
+        (ArbitraryFloatKind::F64(f64::from_bits(1)), 7),
+        (
+            ArbitraryFloatKind::BigFloat(DBig::from_str("0.1").unwrap()),
+            8,
+        ),
+        (ArbitraryFloatKind::F64(0.1), 9),
+        (ArbitraryFloatKind::F64(0.5), 10),
+        (
+            ArbitraryFloatKind::BigFloat(DBig::from_str("0.5").unwrap()),
+            10,
+        ),
+        (ArbitraryFloatKind::F64(f64::MAX), 11),
+        (
+            ArbitraryFloatKind::BigFloat(DBig::from_str("1e400").unwrap()),
+            12,
+        ),
+        (ArbitraryFloatKind::F64(f64::INFINITY), 13),
+        (ArbitraryFloatKind::BigFloat(DBig::INFINITY), 13),
+    ];
+    let nan = ArbitraryFloatKind::F64(f64::NAN);
+    for (lhs, lhs_rank) in &operands {
+        assert_eq!(lhs.partial_cmp(&nan), None, "{lhs:?} compared with NaN");
+        assert_eq!(nan.partial_cmp(lhs), None, "NaN compared with {lhs:?}");
+        assert_ne!(lhs, &nan);
+        assert_ne!(&nan, lhs);
+        for (rhs, rhs_rank) in &operands {
+            assert_eq!(
+                lhs.partial_cmp(rhs),
+                Some(lhs_rank.cmp(rhs_rank)),
+                "{lhs:?} and {rhs:?}"
+            );
+            assert_eq!(lhs == rhs, lhs_rank == rhs_rank, "{lhs:?} and {rhs:?}");
+        }
+    }
+}
+
+#[test]
+fn arbitrary_float_special_arithmetic_matches_ieee() {
+    let operands = [
+        (-2.0, ArbitraryFloatKind::F64(-2.0)),
+        (2.0, ArbitraryFloatKind::F64(2.0)),
+        (-2.0, ArbitraryFloatKind::BigFloat(DBig::from(-2))),
+        (2.0, ArbitraryFloatKind::BigFloat(DBig::from(2))),
+        (-0.0, ArbitraryFloatKind::F64(-0.0)),
+        (0.0, ArbitraryFloatKind::F64(0.0)),
+        (-0.0, ArbitraryFloatKind::BigFloat(-DBig::ZERO)),
+        (0.0, ArbitraryFloatKind::BigFloat(DBig::ZERO)),
+        (f64::INFINITY, ArbitraryFloatKind::F64(f64::INFINITY)),
+        (
+            f64::NEG_INFINITY,
+            ArbitraryFloatKind::F64(f64::NEG_INFINITY),
+        ),
+        (f64::INFINITY, ArbitraryFloatKind::BigFloat(DBig::INFINITY)),
+        (
+            f64::NEG_INFINITY,
+            ArbitraryFloatKind::BigFloat(DBig::NEG_INFINITY),
+        ),
+        (f64::NAN, ArbitraryFloatKind::F64(f64::NAN)),
+    ];
+
+    for (a, lhs) in &operands {
+        for (b, rhs) in &operands {
+            macro_rules! check_op {
+                ($op:tt) => {{
+                    let expected = a $op b;
+                    let result = lhs $op rhs;
+                    let case = format_args!("{lhs:?} {} {rhs:?}", stringify!($op));
+                    if expected.is_nan() {
+                        assert!(matches!(result, ArbitraryFloatKind::F64(value) if value.is_nan()),
+                            "{case}: expected F64(NaN), got {result:?}");
+                    } else {
+                        assert_eq!(result.to_bits(), expected.to_bits(), "{case}: {result:?}");
+                    }
+                }};
+            }
+            if !a.is_finite() || !b.is_finite() || *a == 0.0 || *b == 0.0 {
+                check_op!(+);
+                check_op!(-);
+                check_op!(*);
+                check_op!(/);
+                check_op!(%);
+            }
+        }
+    }
 }
 
 #[test]
@@ -1821,6 +2128,25 @@ fn arbitrary_float_conversions_use_ieee_rounding_and_exact_binary_values() {
         ArbitraryFloatKind::F64(-f64::MAX).into_bigfloat(),
         Some(-exact_max)
     );
+}
+
+#[test]
+fn arbitrary_float_decimal_round_trip_covers_all_finite_binary64_exponents() {
+    let fractions = [0, 1, 2, 1 << 26, (1 << 51) - 1, 1 << 51, (1 << 52) - 1];
+    for exponent in 0_u64..0x7ff {
+        for fraction in fractions {
+            for sign in [0, 1 << 63] {
+                let bits = sign | (exponent << 52) | fraction;
+                let binary = ArbitraryFloatKind::F64(f64::from_bits(bits));
+                let decimal = ArbitraryFloatKind::BigFloat(binary.to_bigfloat().unwrap());
+                assert_eq!(
+                    decimal.to_bits(),
+                    bits,
+                    "binary64 round trip for {bits:#018x}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

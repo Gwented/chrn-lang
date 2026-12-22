@@ -18,7 +18,7 @@ pub static BUILTIN_TYPE_ARRAY: [&str; 27] = [
 
 // lang or compilation?
 // BuiltinTypeKind having a general_name method seems reasonable. Maybe
-pub const GENERAL_INTEGER_NAME: &str = "ArbitraryInteger";
+pub const GENERAL_INTEGER_NAME: &str = "ArbitraryInt";
 pub const GENERAL_FLOAT_NAME: &str = "ArbitraryFloat";
 
 #[derive(Debug, Clone)]

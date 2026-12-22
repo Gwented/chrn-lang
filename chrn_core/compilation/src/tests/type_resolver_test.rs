@@ -1211,7 +1211,7 @@ fn standing_expr_rejects_nested_list_and_scalar_mismatch() {
     assert_eq!(diagnostic.level, DiagnosticLevel::Error);
     assert_eq!(
         diagnostic.core_msg,
-        "expected `List`, found `ArbitraryInteger`"
+        "expected `List`, found `ArbitraryInt`"
     );
     assert_eq!(diagnostic.annotations.len(), 1);
     assert_eq!(diagnostic.annotations[0].kind, AnnotationKind::Primary);

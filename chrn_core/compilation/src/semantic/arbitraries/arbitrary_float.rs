@@ -165,8 +165,11 @@ impl ArbitraryFloatKind {
                 Some(DBig::NEG_INFINITY)
             }
         } else if v == 0.0 {
-            let zero = if v.is_sign_negative() { "-0" } else { "0" };
-            DBig::from_str(zero).ok()
+            Some(if v.is_sign_negative() {
+                -DBig::ZERO
+            } else {
+                DBig::ZERO
+            })
         } else {
             let bits = v.to_bits();
             let negative = bits >> 63 != 0;

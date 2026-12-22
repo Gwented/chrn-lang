@@ -2,7 +2,6 @@ use chrn_utils::id_types::{TypeId, ValueId};
 use lang::types::builtins::BuiltinType;
 
 use crate::{
-    id_tag_decls::FuncDefTag,
     parser::ast::ast_concepts::BinaryOp,
     script_compiler::{ScriptCompiler, compiler_consts},
     semantic::{
@@ -71,7 +70,7 @@ fn infer_val_type_and_list_depth(compiler: &ScriptCompiler, val: &Value) -> (Typ
     (type_id, depth)
 }
 
-/// Returns `TypeId` in wrapped `List` `depth` times iff `depth` > 0
+/// Returns `TypeId`, wrapped with type `List` `depth` times, iff `depth` > 0
 fn wrap_in_list_types(compiler: &mut ScriptCompiler, mut type_id: TypeId, depth: usize) -> TypeId {
     for _ in 0..depth {
         type_id = compiler.push_ty(TypeInfo::new(

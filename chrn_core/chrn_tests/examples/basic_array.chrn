@@ -35,7 +35,7 @@ fake := "2"
 
 // Need floar() and seal()
 // Maybe we should allow "2." to be typed as floats.
-f := abs(8.0)
+f := abs(----8.0)
 // f := unknown(2)
 // x := core::math::add(a,b)
 a := 6 b := 4
@@ -64,12 +64,12 @@ e#3 := add(2, 2) // Should be 3
 // HOW DOES IT KNOW MY NAME??
 // c_str:="chrn"[4]
 chrn_arr := ['c', 'h', 'e', 'r', 'n']
-//type `Tuple<ArbitraryInteger, ArbitraryInteger, ArbitraryInteger, str, ArbitraryInteger>` 
-//cannot apply `==` to type `Tuple<ArbitraryInteger, str, ArbitraryInteger, str, ArbitraryInteger>`
+//type `Tuple<ArbitraryInt, ArbitraryInt, ArbitraryInt, str, ArbitraryInt>`
+//cannot apply `==` to type `Tuple<ArbitraryInt, str, ArbitraryInt, str, ArbitraryInt>`
 //
 //Still looks bad, maybe `Arbitrary*` is too long of a prefix.
-//type `(ArbitraryInteger, ArbitraryInteger, ArbitraryInteger, str, ArbitraryInteger)` 
-//cannot apply `==` to type `(ArbitraryInteger, str, ArbitraryInteger, str, ArbitraryInteger)`
+//type `(ArbitraryInt, ArbitraryInt, ArbitraryInt, str, ArbitraryInt)`
+//cannot apply `==` to type `(ArbitraryInt, str, ArbitraryInt, str, ArbitraryInt)`
 @end
 
 
@@ -93,7 +93,7 @@ print(x: i32, x: char)
 
 // Need this
 // let x = f128::MAX
-// let x: List<ArbitraryInteger> = [[24]]
+// let x: List<ArbitraryInt> = [[24]]
 
 // Should have a note to put keywords that can only be used in a particular section to be put in
 // said section.

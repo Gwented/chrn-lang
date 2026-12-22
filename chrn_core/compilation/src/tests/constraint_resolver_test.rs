@@ -352,9 +352,9 @@ fn operator_mismatch_diagnostics_use_canonical_types() {
     ] {
         let res = resolve_single_module(src, Stage::Type);
         for (expected_msg, expected_note) in [
-            ("cannot apply `!` to type `ArbitraryInteger`", "use `~`"),
+            ("cannot apply `!` to type `ArbitraryInt`", "use `~`"),
             (
-                "type `bool` cannot apply `*` to type `ArbitraryInteger`",
+                "type `bool` cannot apply `*` to type `ArbitraryInt`",
                 "`bool` is not an integer internally",
             ),
         ] {
@@ -414,17 +414,17 @@ fn arithmetic_error_test() {
     expect_err("let X = [1, 2] != [true, false]", "cannot apply");
     expect_err(
         "let X = true & 1",
-        "type `bool` cannot apply `&` to type `ArbitraryInteger`",
+        "type `bool` cannot apply `&` to type `ArbitraryInt`",
     );
     expect_err(
         "let X = 1 | false",
-        "type `ArbitraryInteger` cannot apply `|` to type `bool`",
+        "type `ArbitraryInt` cannot apply `|` to type `bool`",
     );
     expect_err("let X = false & ((1 / 0) == 0)", "cannot divide by zero");
     expect_err("let X = true | ((1 / 0) == 0)", "cannot divide by zero");
     expect_err(
         "let X = (1, 2) == [1, 2]",
-        "type `Tuple<ArbitraryInteger, ArbitraryInteger>` cannot apply `==` to type `List<ArbitraryInteger>`",
+        "type `Tuple<ArbitraryInt, ArbitraryInt>` cannot apply `==` to type `List<ArbitraryInt>`",
     );
 
     // Bitwise NOT follows two's complement sign semantics (~x = -x - 1) across all variants:

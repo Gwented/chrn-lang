@@ -12,7 +12,7 @@ use compilation::script_compiler::reporter::Reporter;
 use crate::renderer::{self, render_kind::RenderKind};
 
 //TEST:
-pub(super) const EMBED_FAILURE_MSG: &str = "Failed to embed file";
+pub(super) const EMBED_FAILURE_MSG: &str = "failed to embed file";
 
 // The ordering of each footer insertion is on purpose
 
