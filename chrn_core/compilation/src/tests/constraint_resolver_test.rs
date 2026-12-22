@@ -5,6 +5,8 @@ use crate::semantic::arbitraries::{
     ArbitraryFloatKind, float_from_f64, int_from_i32, int_from_u32,
 };
 use crate::semantic::evaluator::{BinaryOpResult, apply_binary_op, apply_binary_op_with_limit};
+use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
+use chrn_utils::source_utils::source_span::SourceSpan;
 
 /// Values the compiler generates before any user code, one per intrinsic constant such as
 /// `i8::MAX`. User values start after them.
@@ -490,6 +492,40 @@ fn arithmetic_error_test() {
             | BinaryOpResult::NumericLimitExceeded => {
                 panic!("expected InvalidShift for `1 << -1`")
             }
+        }
+    }
+}
+
+#[test]
+fn deferred_arithmetic_errors_label_both_operands() {
+    for (src, msg, operands) in [
+        (
+            "let X = 10 / ZERO\nlet ZERO = 0",
+            "cannot divide by zero",
+            ["10", "ZERO"],
+        ),
+        (
+            "let X = 1 << SHIFT\nlet SHIFT = -1",
+            "shift amount is out of range",
+            ["1", "SHIFT"],
+        ),
+    ] {
+        let resolution = resolve_single_module(src, Stage::Type);
+        assert_eq!(resolution.err_count(), 1, "{src}: {:?}", resolution.ty);
+        assert_eq!(resolution.ty.err_count(), 1, "{src}");
+        let diagnostic = &resolution.ty.diags[0];
+        assert_eq!(diagnostic.level, DiagnosticLevel::Error);
+        assert_eq!(diagnostic.core_msg, msg);
+        assert_eq!(diagnostic.annotations.len(), operands.len());
+        for (annotation, operand) in diagnostic.annotations.iter().zip(operands) {
+            let start = src.find(operand).unwrap() as u32;
+            let span = SourceSpan::new(
+                SourceRegionId::new(0),
+                start,
+                start + operand.len() as u32,
+            );
+            assert_eq!(annotation.kind, AnnotationKind::Primary);
+            assert_eq!(annotation.span, span, "{src}: {operand}");
         }
     }
 }

@@ -47,7 +47,7 @@ use crate::lookup::scopes::scopes_concepts::{
 use crate::lookup::scopes::{self, scopes_helpers};
 use crate::parser::ast::ast_concepts::{
     AbstractConfig, AbstractConfigKind, AbstractDirectiveUnparameterized,
-    AstConfigMemberMetadataKind,
+    AstConfigMemberMetadataKind, BinaryOp, UnaryOp,
 };
 use crate::parser::ast::ast_exprs::{AstExpr, PathSegment};
 use crate::parser::ast::ast_stmts::AstStmt;
@@ -103,6 +103,12 @@ const PENDING_SYMBOL_EXPECTED: &str = "Pending symbol should still be queued";
 const USER_IMPL_EXPECTED: &str = "Should be user impls only";
 const ACCESSED_TYPE_SPAN_EXPECTED: &str =
     "Type searched for a member should have a declaration span";
+
+enum BinaryResolution {
+    // Registration can use the inferred type while an operand is still unknown.
+    Pending(Option<TypeId>),
+    Resolved(TypeId, Option<ValueId>),
+}
 
 /// Resolves types and builds the rest of compilation units that can be const
 /// evaluated. Does so by mutating the compiler given, and maintaining context to retain it's last
@@ -3011,51 +3017,13 @@ impl<'res> TypeResolver<'res> {
         //TODO: Should use the booleans to prevent costly traversal operations
         match &pending_env.compiler.exprs[current_expr_id].expr_hir {
             ExprHir::Unary { op, operand } => {
-                // Getting the operand that could be resolved (Might be guarnteed but um..e)
-                let operand_expr = &pending_env.compiler.exprs[*operand];
-
-                let is_unknown = pending_env.compiler.check_unknown(operand_expr.type_id);
-                // This means that we reached an expression inside of a resolved expression that is
-                // not fully resolved yet, which is fine.
-                if is_unknown {
+                let Some((new_type_id, const_val_id)) =
+                    Self::resolve_unary(pending_env.compiler, pending_env.cfg, *op, *operand)?
+                else {
                     return Ok((false, false));
-                }
-
-                has_resolved_ty = true;
-
-                let const_val_id_opt = operand_expr.const_val_id(pending_env.compiler);
-
-                // Basic validation of expression to see if it's const or runtime
-                let const_val_opt = if let Some(const_val_id) = const_val_id_opt {
-                    let const_val = &pending_env.compiler.vals[const_val_id];
-                    has_const_val = true;
-                    let operand_span = operand_expr.meta.expect_user().span;
-                    match evaluator::apply_unary_op_with_limit(
-                        *op,
-                        const_val,
-                        (pending_env.cfg.max_numeric_bits()) as u64,
-                    ) {
-                        UnaryOpResult::Output(val) => Some(val),
-                        res @ UnaryOpResult::NumericLimitExceeded => {
-                            return Err(res
-                                .to_numeric_limit_exceeded(
-                                    operand_span,
-                                    pending_env.cfg.max_numeric_bits(),
-                                )
-                                .into());
-                        }
-                        res @ UnaryOpResult::Invalid => {
-                            let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
-                            let err =
-                                res.to_unary_op_mismatch(sp_operand, operand_expr.type_id, *op);
-                            return Err(PresetErr::from(err).into());
-                        }
-                    }
-                } else {
-                    None
                 };
-
-                let new_type_id = operand_expr.type_id;
+                has_resolved_ty = true;
+                has_const_val |= const_val_id.is_some();
 
                 // Should this be deferred or new?
                 //
@@ -3067,125 +3035,29 @@ impl<'res> TypeResolver<'res> {
                 // Mutating inner value so that the symbol using this value reflects the new
                 let inner_val = &mut pending_env.compiler.val_infos[expr.val_info_id];
                 pending_env.compiler.types[inner_val.type_id].ty = Type::Deferred(new_type_id);
-                inner_val.const_val_id = if let Some(val) = const_val_opt {
-                    let val_id = pending_env.compiler.vals.push(val);
-                    Some(val_id)
-                } else {
-                    None
-                };
+                inner_val.const_val_id = const_val_id;
             }
             ExprHir::BinaryExpr { lhs, op, rhs } => {
-                //TODO: Considering a span vector so that they dont need to be duplicated or
-                //computed by going inside items anymore.
-
-                let lhs_expr = &pending_env.compiler.exprs[*lhs];
-                let rhs_expr = &pending_env.compiler.exprs[*rhs];
-
-                let is_unknown = if pending_env.compiler.check_unknown(lhs_expr.type_id)
-                    || pending_env.compiler.check_unknown(rhs_expr.type_id)
-                {
-                    true
-                } else {
-                    false
-                };
-
-                // This means that we reached an expression inside of a resolved expression that is
-                // not fully resolved yet
-                if is_unknown {
+                let BinaryResolution::Resolved(new_type_id, const_val_id) = Self::resolve_binary(
+                    pending_env.compiler,
+                    pending_env.cfg,
+                    pending_env.interner,
+                    *op,
+                    *lhs,
+                    *rhs,
+                )?
+                else {
                     return Ok((false, false));
-                }
-
+                };
                 has_resolved_ty = true;
+                has_const_val |= const_val_id.is_some();
 
-                // Composing this so it can be matched cleanly for if const eval can be performed
-                let lhs_val_id_opt = lhs_expr.const_val_id(pending_env.compiler);
-                let rhs_val_id_opt = rhs_expr.const_val_id(pending_env.compiler);
-
-                // This just checks if both are const, not if they were comptaible in the first
-                // place. So, if it's not a comptaible binary, that could either mean 2 + "hi" or 2
-                // + x where we just don't know x yet
-                let const_val_opt: Option<Value> = match (lhs_val_id_opt, rhs_val_id_opt) {
-                    (Some(lhs_const_val_id), Some(rhs_const_val_id)) => {
-                        let lhs_const_val = &pending_env.compiler.vals[lhs_const_val_id];
-                        let rhs_const_val = &pending_env.compiler.vals[rhs_const_val_id];
-                        has_const_val = true;
-                        let lhs_span = lhs_expr.meta.expect_user().span;
-                        let rhs_span = rhs_expr.meta.expect_user().span;
-
-                        match evaluator::apply_binary_op_with_limit(
-                            pending_env.compiler,
-                            lhs_const_val,
-                            *op,
-                            rhs_const_val,
-                            pending_env.interner,
-                            (pending_env.cfg.max_numeric_bits()) as u64,
-                        ) {
-                            BinaryOpResult::Output(val) => Some(val),
-                            res @ BinaryOpResult::DivideByZero => {
-                                let err = res.to_divide_by_zero(lhs_span, rhs_span);
-                                return Err(PresetErr::from(err).into());
-                            }
-                            res @ BinaryOpResult::InvalidShift => {
-                                let err = res.to_invalid_shift(lhs_span, rhs_span);
-                                return Err(PresetErr::from(err).into());
-                            }
-                            res @ BinaryOpResult::NumericLimitExceeded => {
-                                return Err(res
-                                    .to_numeric_limit_exceeded(
-                                        lhs_span,
-                                        rhs_span,
-                                        pending_env.cfg.max_numeric_bits(),
-                                    )
-                                    .into());
-                            }
-                            res @ BinaryOpResult::Invalid => {
-                                let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
-                                let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
-                                let err = res.to_binary_op_mismatch(
-                                    sp_lhs,
-                                    lhs_expr.type_id,
-                                    sp_rhs,
-                                    rhs_expr.type_id,
-                                    *op,
-                                );
-                                return Err(PresetErr::from(err).into());
-                            }
-                        }
-                    }
-                    _ => None,
-                };
-
-                //WARN: Suspicious
-                let new_type_id: TypeId = if let Some(const_val) = &const_val_opt {
-                    inference::infer_type_from_val(pending_env.compiler, const_val)
-                } else {
-                    // The is_unknown params are a bit odd
-                    inference::infer_type_from_binary_op(
-                        lhs_expr.type_id,
-                        rhs_expr.type_id,
-                        false,
-                        *op,
-                        false,
-                    )
-                    .expect(PROVEN_INVARIANT)
-                };
-
-                //NOTE: Only the type of the expression is altered here, the rest is the inner
-                //value
                 let expr = &mut pending_env.compiler.exprs[current_expr_id];
-                // Assigning directly since this is a newly created type id..
                 expr.type_id = new_type_id;
-                // dbg!(expr.type_id, new_type_id);
-                // compiler.types[expr.type_id ].ty = panic!();
 
                 let inner_val_info = &mut pending_env.compiler.val_infos[expr.val_info_id];
                 inner_val_info.type_id = new_type_id;
-                // compiler.types[inner_val.type_id ].ty = Type::Deferred(new_type_id);
-                inner_val_info.const_val_id = if let Some(val) = const_val_opt {
-                    Some(pending_env.compiler.vals.push(val))
-                } else {
-                    None
-                };
+                inner_val_info.const_val_id = const_val_id;
             }
             ExprHir::Call { .. } => {
                 if !has_const_val {
@@ -3972,75 +3844,19 @@ impl<'res> TypeResolver<'res> {
                     env,
                 )?;
 
-                let lhs_expr = &self.compiler.exprs[lhs_id];
-                let rhs_expr = &self.compiler.exprs[rhs_id];
-
-                let lhs_is_unknown = self.compiler.check_unknown(lhs_expr.type_id);
-                let rhs_is_unknown = self.compiler.check_unknown(rhs_expr.type_id);
-
-                // Can't look at the word "clean" the same again.
-
-                // Composing this so it can be matched cleanly for if const eval can be performed
-                let lhs_val_id_opt = lhs_expr.const_val_id(self.compiler);
-                let rhs_val_id_opt = rhs_expr.const_val_id(self.compiler);
-
-                // This just checks if both are const, not if they were comptaible in the first
-                // place. So, if it's not a comptaible binary, that could either mean 2 + "hi" or 2
-                // + x where we just don't know x yet
-                let const_val_opt: Option<Value> = match (lhs_val_id_opt, rhs_val_id_opt) {
-                    //TODO: Should this try to catch invalid types being used here like functions?
-                    //It ignores them right now since they don't have a const val, which just means
-                    //the output is `None` rather than an error
-                    (Some(lhs_const_val_id), Some(rhs_const_val_id)) => {
-                        let lhs_const_val = &self.compiler.vals[lhs_const_val_id];
-                        let rhs_const_val = &self.compiler.vals[rhs_const_val_id];
-                        let lhs_span = lhs_expr.meta.expect_user().span;
-                        let rhs_span = rhs_expr.meta.expect_user().span;
-
-                        match evaluator::apply_binary_op_with_limit(
-                            self.compiler,
-                            lhs_const_val,
-                            *op,
-                            rhs_const_val,
-                            self.interner,
-                            (self.cfg.max_numeric_bits()) as u64,
-                        ) {
-                            BinaryOpResult::Output(val) => Some(val),
-                            res @ BinaryOpResult::DivideByZero => {
-                                let err = res.to_divide_by_zero(lhs_span, rhs_span);
-                                return Err(PresetErr::from(err).into());
-                            }
-                            res @ BinaryOpResult::InvalidShift => {
-                                let err = res.to_invalid_shift(lhs_span, rhs_span);
-                                return Err(PresetErr::from(err).into());
-                            }
-                            res @ BinaryOpResult::NumericLimitExceeded => {
-                                return Err(res
-                                    .to_numeric_limit_exceeded(
-                                        lhs_span,
-                                        rhs_span,
-                                        self.cfg.max_numeric_bits(),
-                                    )
-                                    .into());
-                            }
-                            // If either are unknown then that would mean it can't confidentally
-                            // say the resolution failed since neither have definitive values yet.
-                            res @ BinaryOpResult::Invalid if !lhs_is_unknown && !rhs_is_unknown => {
-                                let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
-                                let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
-                                let err = res.to_binary_op_mismatch(
-                                    sp_lhs,
-                                    lhs_expr.type_id,
-                                    sp_rhs,
-                                    rhs_expr.type_id,
-                                    *op,
-                                );
-                                return Err(PresetErr::from(err).into());
-                            }
-                            _ => None,
-                        }
+                let resolution = Self::resolve_binary(
+                    self.compiler,
+                    self.cfg,
+                    self.interner,
+                    *op,
+                    lhs_id,
+                    rhs_id,
+                )?;
+                let (type_id_opt, const_val_id) = match resolution {
+                    BinaryResolution::Pending(type_id_opt) => (type_id_opt, None),
+                    BinaryResolution::Resolved(type_id, const_val_id) => {
+                        (Some(type_id), const_val_id)
                     }
-                    _ => None,
                 };
 
                 let val_info_id = self.compiler.val_infos.make_id();
@@ -4050,23 +3866,6 @@ impl<'res> TypeResolver<'res> {
                     lhs: lhs_id,
                     op: *op,
                     rhs: rhs_id,
-                };
-
-                let lhs_type_id = self.compiler.exprs[lhs_id].type_id;
-                let rhs_type_id = self.compiler.exprs[rhs_id].type_id;
-
-                // Tries two levels of inference before allocating an unknown type id
-                let type_id_opt: Option<TypeId> = if let Some(const_val) = &const_val_opt {
-                    Some(inference::infer_type_from_val(self.compiler, const_val))
-                } else {
-                    // The is_unknown params are a bit odd
-                    inference::infer_type_from_binary_op(
-                        lhs_type_id,
-                        rhs_type_id,
-                        lhs_is_unknown,
-                        *op,
-                        rhs_is_unknown,
-                    )
                 };
 
                 // NOTE: Defer location
@@ -4099,12 +3898,6 @@ impl<'res> TypeResolver<'res> {
                     vec![lhs_id, rhs_id],
                 );
 
-                let const_val_id = if let Some(val) = const_val_opt {
-                    let val_id = self.compiler.vals.push(val);
-                    Some(val_id)
-                } else {
-                    None
-                };
                 let val_info = ValueInfo::new(type_id, expr_id, const_val_id);
 
                 self.compiler.exprs.push(resolved_expr);
@@ -4168,43 +3961,7 @@ impl<'res> TypeResolver<'res> {
                     env,
                 )?;
 
-                let operand_expr = &self.compiler.exprs[operand_id];
-
-                let is_unknown = self.compiler.check_unknown(operand_expr.type_id);
-
-                let const_val_id_opt = operand_expr.const_val_id(self.compiler);
-                let const_val_opt = if let Some(const_val_id) = const_val_id_opt {
-                    let const_val = &self.compiler.vals[const_val_id];
-                    let operand_span = operand_expr.meta.expect_user().span;
-
-                    match evaluator::apply_unary_op_with_limit(
-                        unary.op,
-                        const_val,
-                        self.cfg.max_numeric_bits() as u64,
-                    ) {
-                        UnaryOpResult::Output(val) => Some(val),
-                        res @ UnaryOpResult::NumericLimitExceeded => {
-                            return Err(res
-                                .to_numeric_limit_exceeded(
-                                    operand_span,
-                                    self.cfg.max_numeric_bits(),
-                                )
-                                .into());
-                        }
-                        res @ UnaryOpResult::Invalid if !is_unknown => {
-                            let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
-                            let err = res.to_unary_op_mismatch(
-                                sp_operand,
-                                operand_expr.type_id,
-                                unary.op,
-                            );
-                            return Err(PresetErr::from(err).into());
-                        }
-                        _ => None,
-                    }
-                } else {
-                    None
-                };
+                let resolved = Self::resolve_unary(self.compiler, self.cfg, unary.op, operand_id)?;
 
                 let val_info_id = self.compiler.val_infos.make_id();
                 let unary_expr_id = self.compiler.exprs.make_id();
@@ -4215,8 +3972,8 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 //NOTE: Defer location
-                let type_id = if const_val_opt.is_some() {
-                    operand_expr.type_id
+                let (type_id, const_val_id) = if let Some((type_id, Some(val_id))) = resolved {
+                    (type_id, Some(val_id))
                 } else {
                     //FIX:
                     // Need to have this explanation somewhere general, but the reason this makes a
@@ -4225,7 +3982,7 @@ impl<'res> TypeResolver<'res> {
                     // For example, if - wait why is this required built-in not pointing to unknown
                     // then?
                     let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
-                    self.compiler.push_ty(ty_info)
+                    (self.compiler.push_ty(ty_info), None)
                 };
 
                 let resolved_expr = ResolvedExpr::new(
@@ -4239,16 +3996,8 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.exprs[operand_id].user = Some(unary_expr_id);
 
-                let const_val_id = if let Some(val) = const_val_opt {
-                    let val_id = self.compiler.vals.push(val);
-                    Some(val_id)
-                } else {
-                    None
-                };
                 let val_info = ValueInfo::new(type_id, unary_expr_id, const_val_id);
                 self.compiler.val_infos.push(val_info);
-
-                // Self::resolve_unary(self.compiler, self.cfg, self.interner, unary_expr_id);
 
                 Ok(unary_expr_id)
             }
@@ -4281,10 +4030,7 @@ impl<'res> TypeResolver<'res> {
                 caller,
                 args: arg_exprs,
             } => {
-                // The "Call" in "Call(x, y)"
-
-                //TODO: We need to make sure this is actually a function's expr id
-                //Is there question as to if this is a function? Aare we halluciatninating?
+                // May or may not be a callable type
                 let caller_id = self.register_expr(
                     parent_sym_id_opt,
                     caller,
@@ -4294,10 +4040,6 @@ impl<'res> TypeResolver<'res> {
                     scope_type,
                     env,
                 )?;
-                //TODO: type id assignment is wrong here, we should be basing this off the
-                //call's result not literally giving the function definition's type id to this.
-                //We don't know the type id of the result until we know the function and the inputs
-                //as a whole.
                 let mut call_arg_ids: Vec<ExprId> = Vec::with_capacity(arg_exprs.len());
 
                 for sp_expr in arg_exprs {
@@ -4310,11 +4052,11 @@ impl<'res> TypeResolver<'res> {
                         scope_type,
                         env,
                     )?;
-                    // dbg!(&self.compiler.val_infos[self.compiler.exprs[arg].val_info_id]);
-
                     call_arg_ids.push(arg);
                 }
 
+                // Allocates early because `resolve_call` relies on an already existing
+                // `ExprHir::Call`
                 let type_id = self
                     .compiler
                     .push_ty(TypeInfo::new(Type::Unknown, env.current_mod));
@@ -4328,6 +4070,8 @@ impl<'res> TypeResolver<'res> {
 
                 let val_info_id = self.compiler.val_infos.make_id();
 
+                // The arguments count as inputs still because `x = add(2,3)` was created from the 2
+                // and 3 exprs even though the output would technically just be a number.
                 let inputs = call_arg_ids.clone();
 
                 let expr_hir = ExprHir::Call {
@@ -4538,6 +4282,7 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
+            //TODO: Share code
             AstExpr::Array(array_expr) => {
                 //NOTE: Need to store List type id
                 let mut array: Vec<ExprId> = Vec::with_capacity(array_expr.elements.len());
@@ -4700,51 +4445,118 @@ impl<'res> TypeResolver<'res> {
         }
     }
 
-    // fn resolve_unary(
-    //     compiler: &mut ScriptCompiler,
-    //     cfg: &ChrnConfig,
-    //     interner: &mut Intern,
-    //     unary_expr_id: ExprId,
-    // ) -> Result<Value, PresetErr> {
-    //     let ExprHir::Unary(unary) = compiler.exprs[unary_expr_id].expr_hir else {
-    //         unreachable!("See me after class >:[");
-    //     };
-    //     let operand_expr = &compiler.exprs[operand_id];
-    //
-    //     let is_unknown = compiler.check_unknown(operand_expr.type_id);
-    //
-    //     let operand_val_info = compiler.val_infos[operand_expr.val_info_id];
-    //
-    //     let const_val_opt = if let Some(const_val_id) = operand_val_info.const_val_id {
-    //         let const_val = compiler.vals[const_val_id];
-    //         let operand_span = operand_expr.meta.expect_user().span;
-    //
-    //         match evaluator::apply_unary_op_with_limit(
-    //             unary.op,
-    //             const_val,
-    //             self.cfg.max_numeric_bits() as u64,
-    //         ) {
-    //             UnaryOpResult::Output(val) => Some(val),
-    //             UnaryOpResult::NumericLimitExceeded => {
-    //                 return Err(PresetErr::NumericLimitExceeded {
-    //                     spans: NumericLimitSpans::Unary(operand_span),
-    //                     max_bits: self.cfg.max_numeric_bits(),
-    //                 });
-    //             }
-    //             UnaryOpResult::Invalid if !is_unknown => {
-    //                 return Err(MathError::UnaryOpMismatch {
-    //                     sp_operand: SpannedContainer::new(const_val.kind(), operand_span),
-    //                     operand_type_id: operand_expr.type_id,
-    //                     op: unary.op,
-    //                 })?;
-    //             }
-    //             _ => None,
-    //         }
-    //     } else {
-    //         None
-    //     };
-    //     todo!()
-    // }
+    /// Returns `None` while the operand type is unknown.
+    fn resolve_unary(
+        compiler: &mut ScriptCompiler,
+        cfg: &ChrnConfig,
+        op: UnaryOp,
+        operand_id: ExprId,
+    ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErrReturn> {
+        let operand_expr = &compiler.exprs[operand_id];
+        let type_id = operand_expr.type_id;
+        if compiler.check_unknown(type_id) {
+            return Ok(None);
+        }
+
+        let Some(const_val_id) = operand_expr.const_val_id(compiler) else {
+            return Ok(Some((type_id, None)));
+        };
+
+        let const_val = &compiler.vals[const_val_id];
+        let operand_span = operand_expr.meta.expect_user().span;
+        let max_bits = cfg.max_numeric_bits();
+        match evaluator::apply_unary_op_with_limit(op, const_val, max_bits as u64) {
+            UnaryOpResult::Output(val) => {
+                let val_id = compiler.vals.push(val);
+                Ok(Some((type_id, Some(val_id))))
+            }
+            res @ UnaryOpResult::NumericLimitExceeded => {
+                Err(res.to_numeric_limit_exceeded(operand_span, max_bits).into())
+            }
+            res @ UnaryOpResult::Invalid => {
+                let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
+                let err = res.to_unary_op_mismatch(sp_operand, type_id, op);
+                Err(PresetErr::from(err).into())
+            }
+        }
+    }
+
+    fn resolve_binary(
+        compiler: &mut ScriptCompiler,
+        cfg: &ChrnConfig,
+        interner: &mut Intern,
+        op: BinaryOp,
+        lhs_id: ExprId,
+        rhs_id: ExprId,
+    ) -> Result<BinaryResolution, PresetErrReturn> {
+        let lhs_expr = &compiler.exprs[lhs_id];
+        let rhs_expr = &compiler.exprs[rhs_id];
+        let lhs_type_id = lhs_expr.type_id;
+        let rhs_type_id = rhs_expr.type_id;
+        let lhs_is_unknown = compiler.check_unknown(lhs_type_id);
+        let rhs_is_unknown = compiler.check_unknown(rhs_type_id);
+
+        if lhs_is_unknown || rhs_is_unknown {
+            let type_id_opt = inference::infer_type_from_binary_op(
+                lhs_type_id,
+                rhs_type_id,
+                lhs_is_unknown,
+                op,
+                rhs_is_unknown,
+            );
+            return Ok(BinaryResolution::Pending(type_id_opt));
+        }
+
+        //TODO: Should this try to catch invalid non-constant types, such as functions?
+        let lhs_const_val_id = lhs_expr.const_val_id(compiler);
+        let rhs_const_val_id = rhs_expr.const_val_id(compiler);
+        let (Some(lhs_const_val_id), Some(rhs_const_val_id)) = (lhs_const_val_id, rhs_const_val_id)
+        else {
+            let type_id =
+                inference::infer_type_from_binary_op(lhs_type_id, rhs_type_id, false, op, false)
+                    .expect(PROVEN_INVARIANT);
+            return Ok(BinaryResolution::Resolved(type_id, None));
+        };
+
+        let lhs_const_val = &compiler.vals[lhs_const_val_id];
+        let rhs_const_val = &compiler.vals[rhs_const_val_id];
+        //TODO: Considering a span vector so that they dont need to be duplicated or
+        //computed by going inside items anymore.
+        let lhs_span = lhs_expr.meta.expect_user().span;
+        let rhs_span = rhs_expr.meta.expect_user().span;
+        let max_bits = cfg.max_numeric_bits();
+        match evaluator::apply_binary_op_with_limit(
+            compiler,
+            lhs_const_val,
+            op,
+            rhs_const_val,
+            interner,
+            max_bits as u64,
+        ) {
+            BinaryOpResult::Output(val) => {
+                let type_id = inference::infer_type_from_val(compiler, &val);
+                let val_id = compiler.vals.push(val);
+                Ok(BinaryResolution::Resolved(type_id, Some(val_id)))
+            }
+            res @ BinaryOpResult::DivideByZero => {
+                let err = res.to_divide_by_zero(lhs_span, rhs_span);
+                Err(PresetErr::from(err).into())
+            }
+            res @ BinaryOpResult::InvalidShift => {
+                let err = res.to_invalid_shift(lhs_span, rhs_span);
+                Err(PresetErr::from(err).into())
+            }
+            res @ BinaryOpResult::NumericLimitExceeded => Err(res
+                .to_numeric_limit_exceeded(lhs_span, rhs_span, max_bits)
+                .into()),
+            res @ BinaryOpResult::Invalid => {
+                let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
+                let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
+                let err = res.to_binary_op_mismatch(sp_lhs, lhs_type_id, sp_rhs, rhs_type_id, op);
+                Err(PresetErr::from(err).into())
+            }
+        }
+    }
 
     //TODO: Maybe
     // enum ResolutionOutput {

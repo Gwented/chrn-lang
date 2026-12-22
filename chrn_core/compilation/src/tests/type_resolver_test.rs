@@ -5,7 +5,6 @@ use crate::script_compiler::compiler_consts::{
     CORE_BIGFLOAT, CORE_BIGINT, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_U64, CORE_UNKNOWN,
 };
 use crate::semantic::arbitraries::{ArbitraryIntKind, int_from_i64};
-use crate::semantic::evaluator::is_compatible_binary;
 use crate::semantic::hir::hir_concepts::Type;
 use crate::semantic::hir::hir_exprs::{ExprHir, ResolvedExpr};
 use crate::semantic::hir::hir_impls::ImplMemberKind;
@@ -78,6 +77,54 @@ fn chrn_config_default_uses_max_numeric_bits_constant() {
     );
 }
 
+#[test]
+fn binary_registration_keeps_its_inferred_type_while_an_operand_is_pending() {
+    let src = "
+        let LEFT_SUM = PENDING_LEFT + 1
+        let PENDING_LEFT = LEFT_SUM
+        let RIGHT_SUM = 1 + PENDING_RIGHT
+        let PENDING_RIGHT = RIGHT_SUM
+    ";
+    let resolution = resolve_single_module(src, Stage::Type);
+    let compiler = &resolution.compiler;
+    for (sum, pending, expr_src, pending_is_lhs) in [
+        ("LEFT_SUM", "PENDING_LEFT", "PENDING_LEFT + 1", true),
+        ("RIGHT_SUM", "PENDING_RIGHT", "1 + PENDING_RIGHT", false),
+    ] {
+        let msg = format!("`{pending}` depends on itself through `{sum}`");
+        assert!(
+            resolution.ty.diags.iter().any(|diag| diag.core_msg == msg),
+            "expected {msg:?}: {:?}",
+            resolution.ty
+        );
+        let (expr, lhs, rhs) = compiler
+            .exprs
+            .iter()
+            .find_map(|expr| {
+                let ExprHir::BinaryExpr { lhs, rhs, .. } = expr.expr_hir else {
+                    return None;
+                };
+                let span = expr.meta.expect_user().span;
+                (&src[span.range_exclusive_usize()] == expr_src).then_some((expr, lhs, rhs))
+            })
+            .unwrap_or_else(|| panic!("expected the registered sum for {expr_src}"));
+        let (pending_id, known_id) = if pending_is_lhs {
+            (lhs, rhs)
+        } else {
+            (rhs, lhs)
+        };
+        assert!(
+            compiler.check_unknown(compiler.exprs[pending_id].type_id),
+            "{sum}"
+        );
+        assert_eq!(compiler.exprs[known_id].type_id, CORE_I64, "{sum}");
+        assert_eq!(expr.type_id, CORE_I64, "{sum}");
+        let val_info = &compiler.val_infos[expr.val_info_id];
+        assert_eq!(val_info.type_id, CORE_I64, "{sum}");
+        assert!(val_info.const_val_id.is_none(), "{sum}");
+    }
+}
+
 /// Protects the magnitude-bit boundary: 255 needs exactly eight bits, while 256 needs nine.
 #[test]
 fn type_resolver_enforces_configured_integer_literal_limit() {
@@ -92,21 +139,57 @@ fn type_resolver_enforces_configured_integer_literal_limit() {
     assert_numeric_limit_error("let X = 256", 8, &[(8, 11, "256")]);
 }
 
-/// Protects result checking after arithmetic on individually valid operands.
 #[test]
-fn type_resolver_rejects_multiplication_result_above_numeric_limit() {
+fn type_resolver_enforces_numeric_limit_for_unary_results() {
     let accepted = resolve_single_module_with_config(
-        "let X = 15 * 17",
+        "let DIRECT = ~254\nlet FORWARD = ~OPERAND\nlet OPERAND = 254",
         Stage::Type,
         config_with_numeric_limit(8),
     )
     .expect_ok();
-    assert!(matches!(
-        accepted.value_of("X"),
-        Value::ArbitraryInt(ArbitraryIntKind::I64(255))
-    ));
+    for name in ["DIRECT", "FORWARD"] {
+        assert!(
+            matches!(
+                accepted.value_of(name),
+                Value::ArbitraryInt(ArbitraryIntKind::I64(-255))
+            ),
+            "{name}"
+        );
+    }
+
+    assert_numeric_limit_error("let X = ~255", 8, &[(9, 12, "255")]);
+    assert_numeric_limit_error(
+        "let X = ~OPERAND\nlet OPERAND = 255",
+        8,
+        &[(9, 16, "OPERAND")],
+    );
+}
+
+/// Protects result checking after arithmetic on individually valid operands.
+#[test]
+fn type_resolver_rejects_multiplication_result_above_numeric_limit() {
+    let accepted = resolve_single_module_with_config(
+        "let DIRECT = 15 * 17\nlet FORWARD = LEFT * RIGHT\nlet LEFT = 15\nlet RIGHT = 17",
+        Stage::Type,
+        config_with_numeric_limit(8),
+    )
+    .expect_ok();
+    for name in ["DIRECT", "FORWARD"] {
+        assert!(
+            matches!(
+                accepted.value_of(name),
+                Value::ArbitraryInt(ArbitraryIntKind::I64(255))
+            ),
+            "{name}"
+        );
+    }
 
     assert_numeric_limit_error("let X = 16 * 16", 8, &[(8, 10, "16"), (13, 15, "16")]);
+    assert_numeric_limit_error(
+        "let X = LEFT * RIGHT\nlet LEFT = 16\nlet RIGHT = 16",
+        8,
+        &[(8, 12, "LEFT"), (15, 20, "RIGHT")],
+    );
 }
 
 /// Protects the pre-allocation left-shift bound as well as its exact accepted edge.
