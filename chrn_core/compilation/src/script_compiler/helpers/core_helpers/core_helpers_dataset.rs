@@ -5,7 +5,13 @@ use chrn_utils::{
     intern::{self, UTF8Tag},
 };
 use dashu_int::IBig;
-use lang::types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType};
+use lang::types::{
+    boundaries::TypeBoundaryFlags,
+    builtins::{
+        BuiltinType, FloatMetadataValue, FloatMetadataValueRange, IntegerMetadataValue,
+        IntegerMetadataValueRange,
+    },
+};
 
 use crate::{
     lookup::scopes::scopes_concepts::ScopeType,
@@ -23,7 +29,10 @@ use crate::{
         hir_concepts::TypeKind,
         hir_symbols::{
             BuiltinFuncKind,
-            hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
+            hir_funcs::{
+                FloatConstraint, FloatMetadataValueRangeWithInterval, FuncArgTypeConstraint,
+                FuncArgValConstraint, HigherFuncArgConstraint, IntegerConstraint, IntervalKind,
+            },
         },
     },
 };
@@ -1190,20 +1199,15 @@ const fn new_core_func(
     kind: BuiltinFuncKind,
     type_constraints: TypeBoundaryFlags,
     affects_type_constraint: bool,
-    arg_constraints: InstantiationFuncArgLayout,
+    arg_layout: InstantiationFuncArgLayout,
 ) -> InstantiationSymbolBase {
-    let func = InstantiationFunc::new(
-        kind,
-        type_constraints,
-        affects_type_constraint,
-        arg_constraints,
-    );
+    let func = InstantiationFunc::new(kind, type_constraints, affects_type_constraint, arg_layout);
     new_core_type(name_id, InstantiationTypeKind::Func(func), None)
 }
 const fn new_core_math_func(
     name_id: InternedId,
     kind: BuiltinFuncKind,
-    args: &'static [InstantiationFuncArg; 2],
+    args: &'static [InstantiationFuncArg],
 ) -> InstantiationSymbolBase {
     new_core_func(
         name_id,
@@ -1215,7 +1219,7 @@ const fn new_core_math_func(
 }
 
 //TODO: After functions are changed. After. After. After. Afton.
-pub static MATH_NAMESPACE: [InstantiationSymbolBase; 4] = [
+pub static MATH_NAMESPACE: [InstantiationSymbolBase; 6] = [
     new_core_math_func(
         intern::INTERNED_ADD,
         BuiltinFuncKind::Add,
@@ -1236,43 +1240,134 @@ pub static MATH_NAMESPACE: [InstantiationSymbolBase; 4] = [
         BuiltinFuncKind::Div,
         &[DIV_ARG, DIV_ARG],
     ),
+    new_core_func(
+        intern::INTERNED_LOG,
+        BuiltinFuncKind::Log,
+        TypeBoundaryFlags::all(),
+        false,
+        InstantiationFuncArgLayout::new(
+            &[
+                // base > 1
+                InstantiationFuncArg::new(
+                    FLOAT_ARG_TY_CONSTRAINTS,
+                    &[FuncArgValConstraint::FloatConstraint(FloatConstraint::new(
+                        Some(FloatMetadataValueRangeWithInterval::new(
+                            IntervalKind::Exclusive,
+                            IntervalKind::Exclusive,
+                            FloatMetadataValueRange::new(
+                                FloatMetadataValue::F64(1.),
+                                FloatMetadataValue::Inf,
+                            ),
+                        )),
+                    ))],
+                ),
+                // x > 0
+                InstantiationFuncArg::new(
+                    FLOAT_ARG_TY_CONSTRAINTS,
+                    &[FuncArgValConstraint::FloatConstraint(FloatConstraint::new(
+                        Some(FloatMetadataValueRangeWithInterval::new(
+                            IntervalKind::Exclusive,
+                            IntervalKind::Exclusive,
+                            FloatMetadataValueRange::new(
+                                FloatMetadataValue::F64(0.),
+                                FloatMetadataValue::Inf,
+                            ),
+                        )),
+                    ))],
+                ),
+            ],
+            &[HigherFuncArgConstraint::AllSameFuncType],
+        ),
+    ),
+    new_core_func(
+        intern::INTERNED_ILOG,
+        BuiltinFuncKind::ILog,
+        TypeBoundaryFlags::all(),
+        false,
+        InstantiationFuncArgLayout::new(
+            &[
+                // base >= 2
+                InstantiationFuncArg::new(
+                    INTEGER_ARG_TY_CONSTRAINTS,
+                    &[FuncArgValConstraint::IntegerConstraint(
+                        IntegerConstraint::new(Some(IntegerMetadataValueRange::new(
+                            IntegerMetadataValue::U64(2),
+                            IntegerMetadataValue::Inf,
+                        ))),
+                    )],
+                ),
+                // x >= 1
+                InstantiationFuncArg::new(
+                    INTEGER_ARG_TY_CONSTRAINTS,
+                    &[FuncArgValConstraint::IntegerConstraint(
+                        IntegerConstraint::new(Some(IntegerMetadataValueRange::new(
+                            IntegerMetadataValue::U64(1),
+                            IntegerMetadataValue::Inf,
+                        ))),
+                    )],
+                ),
+            ],
+            &[HigherFuncArgConstraint::AllSameFuncType],
+        ),
+    ),
 ];
 
-const ADD_ARG: InstantiationFuncArg =
-    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
+const ADD_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
+    &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
         TypeKind::Boundaries(TypeBoundaryFlags::ADD),
-    ))]);
-
-const SUB_ARG: InstantiationFuncArg =
-    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
-        TypeKind::Boundaries(TypeBoundaryFlags::SUB),
-    ))]);
-
-const MULT_ARG: InstantiationFuncArg =
-    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
-        TypeKind::Boundaries(TypeBoundaryFlags::MULT),
-    ))]);
-
-const DIV_ARG: InstantiationFuncArg =
-    InstantiationFuncArg::new(&[FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(
-        TypeKind::Boundaries(TypeBoundaryFlags::DIV),
-    ))]);
-
-const CHARACTER_MAPPABLE_ARG_LAYOUT: InstantiationFuncArgLayout = InstantiationFuncArgLayout::new(
-    &[InstantiationFuncArg::new(&[
-        FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
-            TypeBoundaryFlags::CHARACTER_MAPPABLE,
-        ))),
-    ])],
+    ))],
     &[],
 );
 
-const RANGE_ARG: InstantiationFuncArg = InstantiationFuncArg::new(&[
-    FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
-        TypeBoundaryFlags::NUMERIC,
-    ))),
-    FuncArgConstraint::SameTypeAsSelf,
-]);
+const SUB_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
+    &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::SUB),
+    ))],
+    &[],
+);
+
+const MULT_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
+    &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::MULT),
+    ))],
+    &[],
+);
+
+const DIV_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
+    &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::DIV),
+    ))],
+    &[],
+);
+
+const INTEGER_ARG_TY_CONSTRAINTS: &[FuncArgTypeConstraint] =
+    &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+        TypeKind::Boundaries(TypeBoundaryFlags::INTEGER),
+    ))];
+
+const FLOAT_ARG_TY_CONSTRAINTS: &[FuncArgTypeConstraint] = &[FuncArgTypeConstraint::ExpectedType(
+    ExpectedKindType::Kind(TypeKind::Boundaries(TypeBoundaryFlags::FLOAT)),
+)];
+
+const CHARACTER_MAPPABLE_ARG_LAYOUT: InstantiationFuncArgLayout = InstantiationFuncArgLayout::new(
+    &[InstantiationFuncArg::new(
+        &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+            TypeKind::Boundaries(TypeBoundaryFlags::CHARACTER_MAPPABLE),
+        ))],
+        &[],
+    )],
+    &[],
+);
+
+const RANGE_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
+    &[
+        FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
+            TypeBoundaryFlags::NUMERIC,
+        ))),
+        FuncArgTypeConstraint::SameTypeAsSelf,
+    ],
+    &[],
+);
 
 /// Loaded by `load_core_funcs`. Must be done after compile-time types are loaded.
 pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 7] = [
@@ -1327,12 +1422,15 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 7] = [
         TypeBoundaryFlags::COMPARABLE,
         true, // affects_type_constraint
         InstantiationFuncArgLayout::new(
-            &[InstantiationFuncArg::new(&[
-                FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(
-                    TypeBoundaryFlags::COMPARABLE,
-                ))),
-                FuncArgConstraint::SameTypeAsSelf,
-            ])],
+            &[InstantiationFuncArg::new(
+                &[
+                    FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+                        TypeKind::Boundaries(TypeBoundaryFlags::COMPARABLE),
+                    )),
+                    FuncArgTypeConstraint::SameTypeAsSelf,
+                ],
+                &[],
+            )],
             &[],
         ),
     ),

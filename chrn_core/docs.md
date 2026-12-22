@@ -237,7 +237,7 @@ It is recommended that `=>` is used for `override NAME=>types {}` to avoid nesti
 
 ## Operators
 
-### Prefix/Unary Operations
+### Unary Operations
 `!`: NOT
 `-`: NEGATE
 `~`: bit NOT

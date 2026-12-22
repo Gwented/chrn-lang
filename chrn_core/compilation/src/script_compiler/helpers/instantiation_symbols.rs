@@ -18,7 +18,10 @@ use crate::{
             hir_impls::FuncSpecificType,
             hir_symbols::{
                 BuiltinFuncKind, FuncDef, FuncDefKind, Symbol, SymbolKind, SymbolOrigin,
-                hir_funcs::{FuncArg, FuncArgConstraint, FuncArgLayout, HigherFuncArgConstraint},
+                hir_funcs::{
+                    FuncArg, FuncArgLayout, FuncArgTypeConstraint, FuncArgValConstraint,
+                    HigherFuncArgConstraint,
+                },
             },
         },
         values::Value,
@@ -223,7 +226,7 @@ impl InstantiationFuncArgLayout {
         let args = self
             .args
             .iter()
-            .map(|arg| FuncArg::new(arg.constraints.to_vec()))
+            .map(|arg| FuncArg::new(arg.ty_constraints.to_vec(), arg.val_constraints.to_vec()))
             .collect();
         FuncArgLayout::new(args, self.higher_arg_constraints.to_vec())
     }
@@ -232,12 +235,19 @@ impl InstantiationFuncArgLayout {
 /// Compile-time schema for `FuncArg`
 #[derive(Debug)]
 pub struct InstantiationFuncArg {
-    pub constraints: &'static [FuncArgConstraint],
+    pub ty_constraints: &'static [FuncArgTypeConstraint],
+    pub val_constraints: &'static [FuncArgValConstraint],
 }
 
 impl InstantiationFuncArg {
-    pub const fn new(constraints: &'static [FuncArgConstraint]) -> Self {
-        Self { constraints }
+    pub const fn new(
+        ty_constraints: &'static [FuncArgTypeConstraint],
+        val_constraints: &'static [FuncArgValConstraint],
+    ) -> Self {
+        Self {
+            ty_constraints,
+            val_constraints,
+        }
     }
 }
 

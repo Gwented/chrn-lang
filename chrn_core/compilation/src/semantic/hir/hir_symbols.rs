@@ -613,6 +613,10 @@ pub enum BuiltinFuncKind {
     Sub,
     Mult,
     Div,
+    Log,
+    ILog,
+    // ILog,
+    // Ln
 }
 
 /// All functions are generic. Holds info of which generic type should be interpreted as the return
@@ -642,10 +646,17 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::Sub => intern::INTERNED_SUB,
             BuiltinFuncKind::Mult => intern::INTERNED_MULT,
             BuiltinFuncKind::Div => intern::INTERNED_DIV,
+            BuiltinFuncKind::Log => intern::INTERNED_LOG,
+            BuiltinFuncKind::ILog => intern::INTERNED_ILOG,
         };
         id.into_tagged::<UTF8Tag>()
     }
 
+    // It depends on the actual return type though. If we insert logn(2, 8) we will get an int,
+    // input 9 is float, maybe we just return float by default? require ilogn?
+    //
+    // Could make it so we just delay inference until we get a return type. <- Like this idea but
+    // we'll just do float by default for now.
     pub fn ret_type_behavior(self) -> RetTypeBehavior {
         match self {
             //Not sure about this
@@ -660,6 +671,8 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::StartsW
             | BuiltinFuncKind::EndsW
             | BuiltinFuncKind::Equals => RetTypeBehavior::Only(FuncSpecificType::Bool),
+            BuiltinFuncKind::Log => RetTypeBehavior::Only(FuncSpecificType::Float),
+            BuiltinFuncKind::ILog => RetTypeBehavior::Only(FuncSpecificType::Integer),
         }
     }
 
@@ -673,7 +686,9 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Add
             | BuiltinFuncKind::Sub
             | BuiltinFuncKind::Mult
-            | BuiltinFuncKind::Div => FuncForm::Call,
+            | BuiltinFuncKind::Div
+            | BuiltinFuncKind::Log
+            | BuiltinFuncKind::ILog => FuncForm::Call,
             BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => FuncForm::Predicate,
         }
     }
@@ -702,6 +717,8 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::Sub => ChrnClassified::Hyphen,
             BuiltinFuncKind::Mult => ChrnClassified::Asterisk,
             BuiltinFuncKind::Div => ChrnClassified::Slash,
+            BuiltinFuncKind::Log => ChrnClassified::FuncLog,
+            BuiltinFuncKind::ILog => ChrnClassified::FuncILog,
         }
     }
 }

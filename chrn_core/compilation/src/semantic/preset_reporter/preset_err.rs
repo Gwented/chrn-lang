@@ -18,7 +18,7 @@ use crate::{
             },
             hir_symbols::{
                 BuiltinFuncKind, SymbolKindFlat,
-                hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
+                hir_funcs::{FuncArgTypeConstraint, HigherFuncArgConstraint},
             },
         },
         values::ValueKind,
@@ -68,7 +68,7 @@ pub enum PresetErr {
     },
     Index(IndexError),
     FuncConstraintMismatch {
-        constraint: FuncArgConstraint,
+        constraint: FuncArgTypeConstraint,
         classified_ty: ChrnClassified,
         spans: Vec<SourceSpan>,
     },
@@ -86,7 +86,7 @@ pub enum PresetErr {
     // },
     /// Constraint, amount of incorrect params found, spans
     DirectiveCountMismatch {
-        constraint: FuncArgConstraint,
+        constraint: FuncArgTypeConstraint,
         count: u32,
         spans: Vec<SourceSpan>,
     },
@@ -285,14 +285,14 @@ pub enum FuncError {
 pub enum FuncConstraints {
     /// Constraint, found type, function kind, spans
     FuncConstraintMismatch {
-        constraint: FuncArgConstraint,
+        constraint: FuncArgTypeConstraint,
         classified_ty: ChrnClassified,
         func_kind: BuiltinFuncKind,
         spans: Vec<SourceSpan>,
     },
     /// Constraint, function type, amount of incorrect params found, spans
     ArgCountMismatch {
-        constraint: FuncArgConstraint,
+        constraint: FuncArgTypeConstraint,
         func_kind: BuiltinFuncKind,
         count: u32,
         spans: Vec<SourceSpan>,

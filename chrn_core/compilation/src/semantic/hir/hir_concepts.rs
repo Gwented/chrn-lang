@@ -379,6 +379,9 @@ impl BuiltinTypeInfo {
     }
 }
 
+//TODO: There's IntegerMetadataValue and IntegerRangeKind with different range semantics. Should
+//converge on one eventually.
+
 // No idea where to put this.
 /// Range that may be arbitrary or operate off of set bit sizes.
 #[derive(Debug, Clone, PartialEq, Eq)]

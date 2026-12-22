@@ -728,6 +728,36 @@ fn type_resolver_evaluates_call_with_two_forward_arguments() {
 }
 
 #[test]
+fn type_resolver_rejects_log_arguments_outside_their_bounds() {
+    let cases = [
+        (
+            "BASE := log(1.0, 2.0)\nARG := log(2.0, 0.0)",
+            "float",
+            ["1.0", "0.0"],
+        ),
+        (
+            "BASE := ilog(1, 1)\nARG := ilog(2, 0)",
+            "integer",
+            ["1", "0"],
+        ),
+    ];
+    for (src, arg_kind, args) in cases {
+        let resolution = resolve_single_module(src, Stage::Type);
+        assert_eq!(resolution.ty.err_count(), 2, "{:?}", resolution.ty);
+
+        for (diag, arg) in resolution.ty.diags.iter().zip(args) {
+            assert_eq!(
+                diag.core_msg,
+                format!("{arg_kind} argument is outside the allowed range")
+            );
+            assert_eq!(diag.annotations.len(), 1);
+            let span = diag.annotations[0].span.range_exclusive_usize();
+            assert_eq!(&src[span], arg);
+        }
+    }
+}
+
+#[test]
 fn type_resolver_evaluates_immediate_and_pending_indexes() {
     let resolution = resolve_single_module(
         "let DIRECT = [[10, 11], [20, 21]][0][1]

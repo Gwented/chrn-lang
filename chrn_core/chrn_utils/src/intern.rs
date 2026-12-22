@@ -179,6 +179,8 @@ pub const INTERNED_ADD: InternedId = InternedId::new(164);
 pub const INTERNED_SUB: InternedId = InternedId::new(165);
 pub const INTERNED_DIV: InternedId = InternedId::new(166);
 pub const INTERNED_MULT: InternedId = InternedId::new(167);
+pub const INTERNED_LOG: InternedId = InternedId::new(168);
+pub const INTERNED_ILOG: InternedId = InternedId::new(169);
 
 // Collection,
 // CharacterMappable,
@@ -369,9 +371,11 @@ pub static PRELOADED_STRINGS: [(&str, InternedId); INTERNER_PRELOAD_LEN] = [
     ("sub", INTERNED_SUB),
     ("div", INTERNED_DIV),
     ("mult", INTERNED_MULT),
+    ("log", INTERNED_LOG),
+    ("ilog", INTERNED_ILOG),
 ];
 
-pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_MULT.id + 1) as usize;
+pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_ILOG.id + 1) as usize;
 
 #[derive(Debug)]
 struct InternedOffsetData {

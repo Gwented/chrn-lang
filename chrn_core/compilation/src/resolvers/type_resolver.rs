@@ -79,7 +79,7 @@ use crate::semantic::hir::hir_impls::{
     OptionAssignmentMember, OptionAssignmentRoot,
 };
 use crate::semantic::hir::hir_symbols::hir_funcs::{
-    FuncArgConstraint, FuncArgLayout, HigherFuncArgConstraint,
+    FuncArgLayout, FuncArgTypeConstraint, FuncArgValConstraint, HigherFuncArgConstraint,
 };
 use crate::semantic::hir::hir_symbols::{
     FuncDefKind, Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata,
@@ -2993,6 +2993,8 @@ impl<'res> TypeResolver<'res> {
         Ok(can_remove)
     }
 
+    // Follows general pattern of: expr.type = new_type_id, get expr's val_info, val_info.type_id =
+    // new_type_id, val_info.const_val = new_const_val_id.
     /// A version of `register_expr`
     ///
     /// Returns an `Ok(true)` upon fully resolving a tree of expressions.
@@ -4507,7 +4509,6 @@ impl<'res> TypeResolver<'res> {
             return Ok(BinaryResolution::Pending(type_id_opt));
         }
 
-        //TODO: Should this try to catch invalid non-constant types, such as functions?
         let lhs_const_val_id = lhs_expr.const_val_id(compiler);
         let rhs_const_val_id = rhs_expr.const_val_id(compiler);
         let (Some(lhs_const_val_id), Some(rhs_const_val_id)) = (lhs_const_val_id, rhs_const_val_id)
@@ -4611,14 +4612,20 @@ impl<'res> TypeResolver<'res> {
             return Err(preset_err.into());
         }
 
-        let Type::Func(func_def) = &compiler.types[caller_type_id].ty else {
-            unreachable!("Checked above")
+        let func_def = match &compiler.types[caller_type_id].ty {
+            Type::Func(func_def) => func_def,
+            // Need to re-evaluate what an alias is supposed to prove
+            // Invariants:
+            // - Aliases ALWAYS return bool
+            Type::Alias(alias_def) => todo!(),
+            _ => unreachable!(),
         };
+
+        let arg_layout = &func_def.arg_layout;
 
         if !has_resolved_ty {
             let mut preset_errs = Vec::new();
 
-            let arg_layout = &func_def.arg_layout;
             if arg_layout.args.len() != args.len() {
                 //TODO: Maybe expand span
                 let span = if args.is_empty() {
@@ -4648,12 +4655,13 @@ impl<'res> TypeResolver<'res> {
             let mut prev_func_ty_opt: Option<FuncSpecificType> = None;
 
             // Maybe this should be a function in `constraints`
+            // This should be a functionnn probablyyyy
             for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
                 let call_arg_expr = &compiler.exprs[call_arg_expr_id];
                 let val_info = &compiler.val_infos[call_arg_expr.val_info_id];
-                for constraint in &func_arg.constraints {
+                for constraint in &func_arg.ty_constraints {
                     match constraint {
-                        FuncArgConstraint::ExpectedType(expected) => {
+                        FuncArgTypeConstraint::ExpectedType(expected) => {
                             if !typechecker::is_expected_ty(compiler, *expected, val_info.type_id) {
                                 let span = call_arg_expr.meta.expect_user().span;
                                 // Emits `Expected `
@@ -4665,7 +4673,11 @@ impl<'res> TypeResolver<'res> {
                                 continue;
                             }
                         }
-                        FuncArgConstraint::SameTypeAsSelf => todo!(),
+                        //TODO: There are constraints that can be checked while only knowing the type.
+                        // There are ones that can be checked while only the value is known. We must
+                        // separate where each are stored so that we can run them during appropriate
+                        // segments. :)
+                        FuncArgTypeConstraint::SameTypeAsSelf => todo!(),
                     }
                 }
 
@@ -4701,6 +4713,7 @@ impl<'res> TypeResolver<'res> {
                 prev_func_ty_opt = Some(current_func_ty);
             }
 
+            //TODO: Not sure about how this works entirely
             for higher_constraint in &arg_layout.higher_arg_constraints {
                 match higher_constraint {
                     // What if during the above loop we collected info like if all were matching just in
@@ -4756,17 +4769,72 @@ impl<'res> TypeResolver<'res> {
             ret_ty
         };
 
-        let inferred_type_id = inference::infer_type_from_func_specifc(ret_ty);
+        let inferred_type_id = inference::infer_type_from_func_specific(ret_ty);
 
+        //TODO: Val constraints
         // -- Separaet efunction -- e
-        for expr_id in args.iter().copied() {
-            let expr = &compiler.exprs[expr_id];
-            if expr.const_val_id(compiler).is_none() {
+        // Concernign part is that we could be running these value checks several times. Maybe if we
+        // get more expensive checks like jsut collect Vec<ValueId> BEFORE doing the checks.
+        // Wouldn't allocation be longer than the checks themselves though?
+        for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
+            let expr = &compiler.exprs[call_arg_expr_id];
+            let Some(const_val_id) = expr.const_val_id(compiler) else {
                 return Ok(Some((inferred_type_id, None)));
+            };
+            let val = &compiler.vals[const_val_id];
+
+            for constraint in &func_arg.val_constraints {
+                match constraint {
+                    FuncArgValConstraint::IntegerConstraint(integer_constraint) => {
+                        let Value::ArbitraryInt(int_val) = val else {
+                            unreachable!("{PROVEN_INVARIANT}");
+                        };
+                        if !integer_constraint.in_left_range(int_val)
+                            || !integer_constraint.in_right_range(int_val)
+                        {
+                            let core_msg = "integer argument is outside the allowed range";
+                            let span = expr.meta.expect_user().span;
+                            let builder = SourceDiagnostic::builder(
+                                None,
+                                DiagnosticLevel::Error,
+                                core_msg,
+                                env.region.src_id,
+                            )
+                            .add_annotation(
+                                span,
+                                AnnotationKind::Primary,
+                                None,
+                            );
+                            return Err(PresetErr::General(builder).into());
+                        }
+                    }
+                    FuncArgValConstraint::FloatConstraint(float_constraint) => {
+                        let Some(range) = &float_constraint.range else {
+                            continue;
+                        };
+                        let Value::ArbitraryFloat(float_val) = val else {
+                            unreachable!("{PROVEN_INVARIANT}");
+                        };
+                        if !range.in_left_range(float_val) || !range.in_right_range(float_val) {
+                            let core_msg = "float argument is outside the allowed range";
+                            let span = expr.meta.expect_user().span;
+                            let builder = SourceDiagnostic::builder(
+                                None,
+                                DiagnosticLevel::Error,
+                                core_msg,
+                                env.region.src_id,
+                            )
+                            .add_annotation(
+                                span,
+                                AnnotationKind::Primary,
+                                None,
+                            );
+                            return Err(PresetErr::General(builder).into());
+                        }
+                    }
+                }
             }
         }
-        //TODO: What if the conversion to preset error functions that require spanning info made you
-        //contractually agree to give a struct of spans and metadata for all possible variants?
         let val = resolution_helpers::resolve_func_ret_preset(
             compiler,
             func_def.builtin_kind,

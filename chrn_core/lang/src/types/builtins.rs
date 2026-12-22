@@ -756,7 +756,29 @@ pub enum FloatMetadataValue {
     Inf,
 }
 
-//NOTE: May re-use `IntegerRangeKind`
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub struct IntegerMetadataValueRange {
+    pub start: IntegerMetadataValue,
+    pub end: IntegerMetadataValue,
+}
+
+impl IntegerMetadataValueRange {
+    pub const fn new(start: IntegerMetadataValue, end: IntegerMetadataValue) -> Self {
+        Self { start, end }
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FloatMetadataValueRange {
+    pub start: FloatMetadataValue,
+    pub end: FloatMetadataValue,
+}
+
+impl FloatMetadataValueRange {
+    pub const fn new(start: FloatMetadataValue, end: FloatMetadataValue) -> Self {
+        Self { start, end }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct IntegerMetadata {
     pub min: IntegerMetadataValue,

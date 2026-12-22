@@ -1,11 +1,17 @@
 use dashu_float::DBig;
 use dashu_int::IBig;
-use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
+use lang::types::builtins::{
+    BuiltinType, BuiltinTypeKind, FloatMetadataValue, FloatMetadataValueRange,
+    IntegerMetadataValue, IntegerMetadataValueRange,
+};
 
 use crate::{
     constraints::can_be_type_builtin,
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
+        hir::hir_symbols::hir_funcs::{
+            FloatMetadataValueRangeWithInterval, IntegerConstraint, IntervalKind,
+        },
         type_metadata,
         values::Value,
     },
@@ -51,6 +57,26 @@ fn builtin_integer_ranges_accept_endpoints_and_reject_adjacent_values() {
 }
 
 #[test]
+fn integer_argument_range_includes_both_endpoints() {
+    let constraint = IntegerConstraint::new(Some(IntegerMetadataValueRange::new(
+        IntegerMetadataValue::I128(i128::MIN),
+        IntegerMetadataValue::U128(u128::MAX),
+    )));
+    let min = IBig::from(i128::MIN);
+    let max = IBig::from(u128::MAX);
+    for (val, in_left, in_right) in [
+        (&min - 1, false, true),
+        (min, true, true),
+        (max.clone(), true, true),
+        (max + 1, true, false),
+    ] {
+        let val = ArbitraryIntKind::BigInt(val);
+        assert_eq!(constraint.in_left_range(&val), in_left, "{val:?}");
+        assert_eq!(constraint.in_right_range(&val), in_right, "{val:?}");
+    }
+}
+
+#[test]
 fn builtin_float_ranges_use_both_bounds_and_keep_bigfloat_unbounded() {
     let meta = type_metadata::get_type_metadata_builtin(&BuiltinType::F16);
     for (val, expected) in [
@@ -84,4 +110,23 @@ fn builtin_float_ranges_use_both_bounds_and_keep_bigfloat_unbounded() {
         let val = Value::ArbitraryFloat(ArbitraryFloatKind::BigFloat(DBig::from(val)));
         assert!(can_be_type_builtin(&meta, &val));
     }
+}
+
+#[test]
+fn float_argument_range_skips_unbounded_endpoints() {
+    let upper_bounded = FloatMetadataValueRangeWithInterval::new(
+        IntervalKind::Exclusive,
+        IntervalKind::Exclusive,
+        FloatMetadataValueRange::new(FloatMetadataValue::Inf, FloatMetadataValue::F64(0.0)),
+    );
+    let lower_bounded = FloatMetadataValueRangeWithInterval::new(
+        IntervalKind::Exclusive,
+        IntervalKind::Exclusive,
+        FloatMetadataValueRange::new(FloatMetadataValue::F64(0.0), FloatMetadataValue::Inf),
+    );
+
+    assert!(upper_bounded.in_left_range(&ArbitraryFloatKind::F64(f64::NEG_INFINITY)));
+    assert!(lower_bounded.in_right_range(&ArbitraryFloatKind::F64(f64::INFINITY)));
+    assert!(!upper_bounded.in_right_range(&ArbitraryFloatKind::F64(0.0)));
+    assert!(!lower_bounded.in_left_range(&ArbitraryFloatKind::F64(0.0)));
 }

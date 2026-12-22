@@ -88,7 +88,6 @@ pub enum DirectiveClass {
     /// Has no special properties to process
     Standard,
     /// Has preprocess properties
-    ///
     Preprocess,
 }
 

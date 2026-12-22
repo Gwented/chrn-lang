@@ -17,7 +17,7 @@ use chrn_utils::{
 };
 use lang::{
     chrn_classified::{ChrnClassifiable, ChrnClassified},
-    types::{boundaries::TypeBoundaryFlags, builtins::BuiltinType},
+    types::builtins::BuiltinType,
 };
 
 use crate::{
@@ -44,7 +44,7 @@ use crate::{
                 DirectivePreprocessSchema, DirectiveUnparameterized,
             },
             hir_impls::{ConfigMember, ConfigMemberMetadataKind, ConfigRootKind},
-            hir_symbols::{MemberSymbolKind, hir_funcs::FuncArgConstraint},
+            hir_symbols::{MemberSymbolKind, hir_funcs::FuncArgTypeConstraint},
         },
         preset_reporter::{
             self,
@@ -1851,7 +1851,7 @@ impl<'a> ConstraintResolver<'a> {
         parent_span: SourceSpan,
         cond_expr_id: ExprId,
         expr_id_args: &[ExprId],
-        arg_constraints: &[FuncArgConstraint],
+        arg_constraints: &[FuncArgTypeConstraint],
         // Maybe a more explicit state of Recoverabilitiy as an enum of some sort would be better
         // eventually or at least a wrapper
     ) -> Result<(), Vec<PresetErr>> {

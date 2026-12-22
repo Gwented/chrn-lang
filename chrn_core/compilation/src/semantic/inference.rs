@@ -14,7 +14,7 @@ use crate::{
 use super::hir::{hir_impls::FuncSpecificType, hir_symbols::FuncDefKind};
 
 /// Infers a type using `FuncSpecificType`
-pub(crate) fn infer_type_from_func_specifc(ty: FuncSpecificType) -> TypeId {
+pub(crate) fn infer_type_from_func_specific(ty: FuncSpecificType) -> TypeId {
     match ty {
         FuncSpecificType::Integer => compiler_consts::CORE_I64,
         FuncSpecificType::Float => compiler_consts::CORE_F64,

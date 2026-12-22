@@ -14,7 +14,7 @@ use lang::types::builtins::{BuiltinType, BuiltinTypeKind};
 use crate::chrn_config::ChrnConfig;
 use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::semantic::evaluator::{self, BinaryOpResult};
-use crate::semantic::hir::hir_symbols::BuiltinFuncKind;
+use crate::semantic::hir::hir_symbols::{BuiltinFuncKind, hir_funcs};
 use crate::semantic::resolution::resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult};
 use crate::semantic::values::CONST_VALUE_EXPECTED;
 use crate::{
@@ -457,6 +457,9 @@ pub fn resolve_static_access(
 
 //TEST:
 /// Expects the argument count to have been checked and each argument to have a const value.
+///
+/// This should NOT be called unless the constraints of the actual function were already checked
+/// through `TypeResolver::resolve_call`
 pub fn resolve_func(
     compiler: &ScriptCompiler,
     kind: BuiltinFuncKind,
@@ -525,13 +528,28 @@ pub fn resolve_func(
             };
             ResolveFuncResult::Preset(preset_err)
         }
-        BuiltinFuncKind::IsEmpty => todo!(),
+        BuiltinFuncKind::IsEmpty => {
+            hir_funcs::intrinsic_is_empty();
+            todo!();
+        }
         BuiltinFuncKind::IsWhitespace => todo!(),
         BuiltinFuncKind::Contains => todo!(),
         BuiltinFuncKind::Range => todo!(),
         BuiltinFuncKind::StartsW => todo!(),
         BuiltinFuncKind::EndsW => todo!(),
         BuiltinFuncKind::Equals => todo!(),
+        // Function already constrains base > 1
+        // Need unbounded log ::::::
+        BuiltinFuncKind::Log => {
+            let base = &compiler.exprs[args[0]];
+            let x = &compiler.exprs[args[1]];
+            todo!()
+        }
+        BuiltinFuncKind::ILog => {
+            let base = &compiler.exprs[args[0]];
+            let x = &compiler.exprs[args[1]];
+            todo!()
+        }
     }
 }
 

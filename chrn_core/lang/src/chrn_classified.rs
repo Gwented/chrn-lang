@@ -89,6 +89,8 @@ pub enum ChrnClassified {
     Hyphen,
     Asterisk,
     Slash,
+    FuncLog,
+    FuncILog,
     CAngleBracket,
     OAngleBracket,
     GreaterOrEq,
@@ -275,6 +277,8 @@ impl Display for ChrnClassified {
             ChrnClassified::For => "for",
             ChrnClassified::DirectiveIgnoreIdent => "ignore_ident",
             ChrnClassified::Virtual => "virtual",
+            ChrnClassified::FuncLog => "log",
+            ChrnClassified::FuncILog => "ilog",
         };
         write!(f, "{out}")
     }

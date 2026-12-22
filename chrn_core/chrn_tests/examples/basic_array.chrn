@@ -20,16 +20,32 @@ fake := "2"
 // convenience?
 // Emits "expected `+`, found `char` " maybe insert classified before the `+` and have `+` be `Add`
 // cast()
-f := add(sub(a, b), 2)
+//
+// I think we should abandon the idea of `IsEmpty` calls and such.
+// Instead of `Equals(2)` we'll do `self == 2`. Decided against this initially because doing
+// `self !=, ||, ...` felt redundant but are we really going to add these specific functions
+// just because of that? Is `self` a global keyword or contextual keyword?
+// PKL DOES DO THAT I WAS NOT AWARE. Lets just keep aliases where you can define alias
+// range which can look like `alias range(x) = [x >= 0, x <= 255]` where you call `range(self)`
+// Maybe we'll have some built-in aliases then.
+
+// If an alias as a const condiiton it should send a warn that states if it the entire alias
+// is able to be constant, or no actually. Consider it
+// alias call(y: i32) = []
+
+// Need floar() and seal()
+// Maybe we should allow "2." to be typed as floats.
+f := log(2.0, 8.0)
 // f := unknown(2)
 // x := core::math::add(a,b)
 a := 6 b := 4
 unknown := 4
 
-// alias x(u: i32) = [log(self)] // If self can go into params (It will) whats the point of affects?
+// alias x(u: i32) = [log(self)] // If self can go into params (It will) whats the point of effects?
+// "affects" <-
 
 // Ignore this ignore this entirely DO NOT LOOK AT THIS
-// fn x(): i32 = []
+// fn x(): i32 = {}
 
 @end
 e#3 := add(2, 2) // Should be 3
@@ -42,19 +58,6 @@ e#3 := add(2, 2) // Should be 3
 // if it's used but it CAN be unknown if there's no dangerous usage. May just keep this as an error
 //let x = [] + 2
 //let y = []
-export wat := "ふわふわタイム〜"[0]
-z := "ふわふわタイム〜"[1] == wat
-// alias z(x: i32)=[]b:=2
-
-// Kinda want to be able to resolve these even though you can't just type empty exprs in a valid 
-// manner.
-// chrn_str := "chrn"
-// chrn_str[0]
-/*
-x:=3
-y:=4
-z:=x == y
-*/
 
 // still need an `Error::Expr` state or something alike. Huge missing piece. You know you should
 // realy do this. Gwented.
@@ -67,10 +70,6 @@ chrn_arr := ['c', 'h', 'e', 'r', 'n']
 //Still looks bad, maybe `Arbitrary*` is too long of a prefix.
 //type `(ArbitraryInteger, ArbitraryInteger, ArbitraryInteger, str, ArbitraryInteger)` 
 //cannot apply `==` to type `(ArbitraryInteger, str, ArbitraryInteger, str, ArbitraryInteger)`
-
-tuppy := (2, 3, 4, "beep" , 6) == (2, "hi", 4, "beep" ,  6)
-//wuppy := (2, 2) != (2, 2)
-array := [2, 2] == [2, 2]
 @end
 
 

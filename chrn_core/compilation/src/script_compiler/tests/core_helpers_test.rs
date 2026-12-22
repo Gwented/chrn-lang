@@ -45,7 +45,7 @@ use crate::{
         hir_symbols::{
             BuiltinFuncKind, RetTypeBehavior, Symbol, SymbolKind, SymbolOrigin, VarDef,
             VariableMetadata, VariableState,
-            hir_funcs::{FuncArgConstraint, HigherFuncArgConstraint},
+            hir_funcs::{FuncArgTypeConstraint, HigherFuncArgConstraint},
         },
     },
     semantic::values::{Value, ValueInfo},
@@ -417,7 +417,7 @@ fn core_funcs_follow_boundaries() {
         );
         for (arg_idx, (arg, core_arg)) in layout.args.iter().zip(core_layout.args).enumerate() {
             assert_eq!(
-                arg.constraints, core_arg.constraints,
+                arg.ty_constraints, core_arg.ty_constraints,
                 "constraints for argument {arg_idx} at {type_id:?}"
             );
         }
@@ -568,10 +568,15 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
         assert!(func_def.instances.is_empty(), "{kind:?}");
         let layout = &func_def.arg_layout;
         assert_eq!(layout.args.len(), 2, "{kind:?}");
-        let constraint =
-            FuncArgConstraint::ExpectedType(ExpectedKindType::Kind(TypeKind::Boundaries(boundary)));
+        let constraint = FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+            TypeKind::Boundaries(boundary),
+        ));
         for arg in &layout.args {
-            assert_eq!(arg.constraints, [constraint], "{kind:?}");
+            assert_eq!(
+                arg.ty_constraints,
+                std::slice::from_ref(&constraint),
+                "{kind:?}"
+            );
         }
         assert_eq!(
             layout.higher_arg_constraints,

@@ -124,7 +124,7 @@ pub(crate) fn resolve_func_ret_preset(
     interner: &mut Intern,
     cfg: &ChrnConfig,
 ) -> Result<Value, PresetErr> {
-    // May contain more variants so doesn't directly convert
+    // May contain more variants, so doesn't directly convert
     match resolution::resolve_func(compiler, kind, args, interner, cfg) {
         ResolveFuncResult::Val(v) => Ok(v),
         ResolveFuncResult::Preset(preset_err) => Err(preset_err),
