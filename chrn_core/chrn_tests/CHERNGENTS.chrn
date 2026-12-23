@@ -12,7 +12,7 @@ front->
     // Maybe just call these "VarDefined"?
     // Maybe internally static access accepts up to `types` since nothing exists past the last `::`?
     // x: CHERNGENTS::CHERNGENTS::core::types::
-    x: nil [StartsW(2, 3)] #warn
+    x: nil [starts_w(2, 3)] #warn
 // Do we need unions? Or at least, can we? Rust enums ARE tagged unions, but coupling those maybe wont
 // make sense? Maybe instead of allowing enums to give themselves types, if we are to translate union
 // to crust it-

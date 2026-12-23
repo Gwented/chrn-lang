@@ -721,14 +721,14 @@ fn config_option_completion_inserts_assignment_syntax() {
 #[tokio::test(start_paused = true)]
 async fn condition_function_completion_respects_client_snippet_support() {
     let workspace = TempWorkspace::new("condition_call_completion");
-    let text = "nest->\nstruct Record { value: i32 [core::funcs::Ran] }\n";
+    let text = "nest->\nstruct Record { value: i32 [core::funcs::ran] }\n";
     let uri = workspace.uri("main.chrn");
-    let mut position = position_of(text, "Ran", 0);
+    let mut position = position_of(text, "ran", 0);
     position.character += 3;
 
     for (supports_snippets, expected_text, expected_format) in [
-        (false, "Range()", None),
-        (true, "Range($0)", Some(InsertTextFormat::SNIPPET)),
+        (false, "range()", None),
+        (true, "range($0)", Some(InsertTextFormat::SNIPPET)),
     ] {
         let mut session = Session::new_with_snippet_support(supports_snippets).await;
         session.open(&uri, text).await;
@@ -738,8 +738,8 @@ async fn condition_function_completion_respects_client_snippet_support() {
         };
         let item = items
             .iter()
-            .find(|item| item.label == "Range(..)")
-            .unwrap_or_else(|| panic!("Range is offered in a condition: {items:?}"));
+            .find(|item| item.label == "range(..)")
+            .unwrap_or_else(|| panic!("range is offered in a condition: {items:?}"));
         assert_eq!(item.kind, Some(CompletionItemKind::FUNCTION));
         assert_eq!(item.insert_text.as_deref(), Some(expected_text));
         assert_eq!(item.insert_text_format, expected_format);
@@ -758,15 +758,15 @@ fn predicate_completion_preserves_existing_arguments_after_trivia() {
             let mut session = Session::new_with_snippet_support(true).await;
 
             for (name, call, replaced) in [
-                ("space", "Ran (1, 5)", "Ran"),
-                ("comment", "Rang /* bounds */ (1, 5)", "Rang"),
+                ("space", "ran (1, 5)", "ran"),
+                ("comment", "rang /* bounds */ (1, 5)", "rang"),
             ] {
                 let text = format!("nest->\nstruct Record {{ value: i32 [core::funcs::{call}] }}\n");
                 let uri = workspace.uri(&format!("{name}.chrn"));
                 session.open(&uri, &text).await;
                 let start = position_of(&text, replaced, 0);
                 let mut position = start;
-                position.character += "Ran".len() as u32;
+                position.character += "ran".len() as u32;
                 let Some(CompletionResponse::Array(items)) =
                     session.completion(&uri, position, None).await
                 else {
@@ -774,8 +774,8 @@ fn predicate_completion_preserves_existing_arguments_after_trivia() {
                 };
                 let item = items
                     .iter()
-                    .find(|item| item.label == "Range(..)")
-                    .unwrap_or_else(|| panic!("{call}: Range is offered: {items:?}"));
+                    .find(|item| item.label == "range(..)")
+                    .unwrap_or_else(|| panic!("{call}: range is offered: {items:?}"));
                 assert_eq!(item.insert_text_format, None, "{call}");
                 let Some(CompletionTextEdit::Edit(edit)) = &item.text_edit else {
                     panic!("{call}: expected an edit for the predicate name");
@@ -783,7 +783,7 @@ fn predicate_completion_preserves_existing_arguments_after_trivia() {
                 let mut end = start;
                 end.character += replaced.len() as u32;
                 assert_eq!(edit.range, Range::new(start, end), "{call}");
-                assert_eq!(edit.new_text, "Range", "{call}");
+                assert_eq!(edit.new_text, "range", "{call}");
             }
         });
 }
@@ -1156,7 +1156,7 @@ fn callable_completion_reports_parameter_names_and_types() {
             let workspace = TempWorkspace::new("callable_completion_details");
             let text = "let magnitude = core::math::ab\n\
                         let logarithm = core::math::il\n\
-                        let chosen = core::funcs::Ran\n";
+                        let chosen = core::funcs::ran\n";
             let uri = workspace.uri("main.chrn");
             let mut session = Session::new_with_snippet_support(true).await;
             session.open(&uri, text).await;
@@ -1177,11 +1177,11 @@ fn callable_completion_reports_parameter_names_and_types() {
                     Some("ilog"),
                 ),
                 (
-                    "::Ran",
-                    "Range(..)",
-                    "Range(start: Numeric + type of self, end: Numeric + type of self)",
+                    "::ran",
+                    "range(..)",
+                    "range(start: Numeric + type of self, end: Numeric + type of self)",
                     "Planned predicate for checking a value or length against a range; not implemented",
-                    Some("Range"),
+                    Some("range"),
                 ),
             ] {
                 let mut position = position_of(text, typed, 0);

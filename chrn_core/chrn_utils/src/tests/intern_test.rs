@@ -91,45 +91,45 @@ fn keyword_intern_alignment() {
         "INTERNED_FALSE (14) should be 'false'"
     );
     assert_eq!(
-        "IsEmpty",
+        "is_empty",
         interner
             .extract_utf8_str(intern::INTERNED_IS_EMPTY.into_tagged::<UTF8Tag>()),
-        "INTERNED_IS_EMPTY (15) should be 'IsEmpty'"
+        "INTERNED_IS_EMPTY should be 'is_empty'"
     );
     assert_eq!(
-        "IsWhitespace",
+        "is_whitespace",
         interner.extract_utf8_str(
             intern::INTERNED_IS_WHITESPACE.into_tagged::<UTF8Tag>()
         ),
-        "INTERNED_IS_WHITESPACE (16) should be 'IsWhitespace'"
+        "INTERNED_IS_WHITESPACE should be 'is_whitespace'"
     );
     assert_eq!(
-        "Range",
+        "range",
         interner.extract_utf8_str(intern::INTERNED_RANGE.into_tagged::<UTF8Tag>()),
-        "INTERNED_RANGE (17) should be 'Range'"
+        "INTERNED_RANGE should be 'range'"
     );
     assert_eq!(
-        "StartsW",
+        "starts_w",
         interner
             .extract_utf8_str(intern::INTERNED_STARTSW.into_tagged::<UTF8Tag>()),
-        "INTERNED_STARTSW (18) should be 'StartsW'"
+        "INTERNED_STARTSW should be 'starts_w'"
     );
     assert_eq!(
-        "EndsW",
+        "ends_w",
         interner.extract_utf8_str(intern::INTERNED_ENDSW.into_tagged::<UTF8Tag>()),
-        "INTERNED_ENDSW (19) should be 'EndsW'"
+        "INTERNED_ENDSW should be 'ends_w'"
     );
     assert_eq!(
-        "Contains",
+        "contains",
         interner
             .extract_utf8_str(intern::INTERNED_CONTAINS.into_tagged::<UTF8Tag>()),
-        "INTERNED_CONTAINS (20) should be 'Contains'"
+        "INTERNED_CONTAINS should be 'contains'"
     );
     assert_eq!(
-        "Equals",
+        "equals",
         interner
             .extract_utf8_str(intern::INTERNED_EQUALS.into_tagged::<UTF8Tag>()),
-        "INTERNED_EQUALS (21) should be 'Equals'"
+        "INTERNED_EQUALS should be 'equals'"
     );
 }
 

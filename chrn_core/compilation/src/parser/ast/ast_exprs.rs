@@ -81,14 +81,16 @@ impl ArrayExpr {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum TypeExpr {
     Var(InternedIdUTF8),
     Path(Vec<SpannedContainer<PathSegment>>),
     Generic(AbstractGeneric),
 }
 
-#[derive(Debug, Clone)]
+//TODO: Do we give this `Expr`? It's supposed to be a generic thing that could have anything in
+//between so?
+#[derive(Debug)]
 pub enum PathSegment {
     Ident(InternedIdUTF8),
     Generic(AbstractGeneric),
@@ -103,7 +105,7 @@ pub enum PathSegment {
 //     }
 // }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct AbstractGeneric {
     pub base: InternedIdUTF8,
     // Change to tuple or something alike since max 2?

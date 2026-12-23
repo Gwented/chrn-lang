@@ -89,6 +89,7 @@ impl MemberResolver<'_> {
                 | CompilationUnit::TypeDef(_)
                 | CompilationUnit::Alias(_)
                 | CompilationUnit::Var(_)
+                | CompilationUnit::FreeExprHir(_)
                 | CompilationUnit::ConfigRoot(_) => (),
             }
             ident_tracker.clear();

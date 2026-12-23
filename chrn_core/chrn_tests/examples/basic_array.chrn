@@ -21,8 +21,8 @@ fake := "2"
 // Emits "expected `+`, found `char` " maybe insert classified before the `+` and have `+` be `Add`
 // cast()
 //
-// I think we should abandon the idea of `IsEmpty` calls and such.
-// Instead of `Equals(2)` we'll do `self == 2`. Decided against this initially because doing
+// I think we should abandon the idea of `is_empty` calls and such.
+// Instead of `equals(2)` we'll do `self == 2`. Decided against this initially because doing
 // `self !=, ||, ...` felt redundant but are we really going to add these specific functions
 // just because of that? Is `self` a global keyword or contextual keyword?
 // PKL DOES DO THAT I WAS NOT AWARE. Lets just keep aliases where you can define alias
@@ -45,15 +45,21 @@ known := 3
 // chrn := 4
 // Add asserts
 
-// Why is it 3assert() if `3 assert` has whitespace?
-// We might need to use semicolons. 
-// Why is the static assert being seen as next to it? It's not calling it. it's not even
-// syntactically valid to do that
-three := 2 + 2
-cassert := static_assert((z + 2) == 3)
-z := 2 + x
+// CHOOOOOSE
+// static_assert(three == (2 + 2))
+// _ := static_assert(three == (2 + 2))
+
+
+// This doesn't report immediately because functions require that everything inside of it is
+// evaluated BEFORE actually checking anything. This is so that duplicate diagnostics regarding
+// the type not being a function aren't sent which would then require a more complex  tracking
+// of what diagnostics were sent or not.
+//cassert := static_assert((z + 2) == 3)
 // cassert := static_assert(three == (2 + 2))
 // Need to be able to have single statements like this
+
+
+static_assert(2 == 3)
 
 a := 6 b := 4
 // x := core::maeh::add(a,b)
@@ -64,10 +70,8 @@ a := 6 b := 4
 // Ignore this ignore this entirely DO NOT LOOK AT THIS
 // fn x(): i32 = {}
 
-@end
 e#3 := add(2, 2) // Should be 3
 
-@end
 // Are you sure?
 // lazy bind ""
 
@@ -152,8 +156,8 @@ for Enum=>e {
 }
 
 for front capacity {
-    // Fix non-const functions like IsEmpty being let through.
-    // default_val = [IsEmpty]
+    // Fix non-const functions like is_empty being let through.
+    // default_val = [is_empty]
     // It thinks it's getting a lists of lists as input, but it's supposed to just be one list.
     // This needs a compile-time description of the type of list it wants.
 

@@ -224,7 +224,7 @@ Use `::` to access exported declarations."#,
 **Values and aliases (alias analysis unfinished):**
 ```chrn
 export let LIMIT = 42
-export alias NonEmpty() = [!IsEmpty]
+export alias NonEmpty() = [!is_empty]
 ```
 
 **Structs and enums:**
@@ -270,14 +270,14 @@ Declare aliases in the neutral section and call them inside a condition block. P
 
 **Reusable predicates:**
 ```chrn
-alias NonBlank() = [!IsEmpty, !IsWhitespace]
+alias NonBlank() = [!is_empty, !is_whitespace]
 front->
     name: str [NonBlank()]
 ```
 
 **Conditions with a directive:**
 ```chrn
-alias WarnIfEmpty() = [!IsEmpty] #warn
+alias WarnIfEmpty() = [!is_empty] #warn
 front->
     tag: str [WarnIfEmpty()]
 ```
@@ -418,8 +418,8 @@ struct Address { city: str }
 **Conditions and directives (condition analysis unfinished):**
 ```chrn
 front->
-    name: str [!IsEmpty]
-    separator: str [IsWhitespace] #warn
+    name: str [!is_empty]
+    separator: str [is_whitespace] #warn
 ```
 Conditions constrain serialized data. Directives select diagnostic or serialization behavior."#,
         ),
@@ -785,7 +785,7 @@ pub static BUILTIN_TYPE_DOCS: [Document; 27] = [
 /// Indexed by [`BuiltinFuncKind`] discriminant via [`Document::func_docs`].
 pub static FUNC_DOCS: [Document; 15] = [
     Document {
-        key: "IsEmpty",
+        key: "is_empty",
         description: "Checks whether a string or collection has length zero",
         example: Some(
             r#"Condition analysis is unfinished. Use this predicate without parentheses. Prefix it with `!` to require a nonempty value.
@@ -793,91 +793,91 @@ pub static FUNC_DOCS: [Document; 15] = [
 **String:**
 ```chrn
 front->
-    placeholder: str [IsEmpty]
-    name: str [!IsEmpty]
+    placeholder: str [is_empty]
+    name: str [!is_empty]
 ```
 
 **Collections:**
 ```chrn
 front->
-    names: List<str> [!IsEmpty]
-    tags: Set<str> [!IsEmpty]
-    scores: Map<str, i32> [!IsEmpty]
-    coordinate: Tuple<i32, i32> [!IsEmpty]
+    names: List<str> [!is_empty]
+    tags: Set<str> [!is_empty]
+    scores: Map<str, i32> [!is_empty]
+    coordinate: Tuple<i32, i32> [!is_empty]
 ```"#,
         ),
     },
     Document {
-        key: "IsWhitespace",
+        key: "is_whitespace",
         description: "Checks whether a string contains only Unicode whitespace",
         example: Some(
-            r#"Condition analysis is unfinished. Use this predicate without parentheses. `!IsWhitespace` requires at least one non-whitespace character.
+            r#"Condition analysis is unfinished. Use this predicate without parentheses. `!is_whitespace` requires at least one non-whitespace character.
 
 **Whitespace-only string:**
 ```chrn
 front->
-    separator: str [IsWhitespace]
+    separator: str [is_whitespace]
 ```
 
 **Nonblank string:**
 ```chrn
 front->
-    name: str [!IsEmpty, !IsWhitespace]
+    name: str [!is_empty, !is_whitespace]
 ```"#,
         ),
     },
     Document {
-        key: "Contains",
+        key: "contains",
         description: "Planned predicate for checking whether a value contains an argument; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nfront->\n    project: str [Contains(\"chrn\")]\n```",
+            "**Planned syntax:**\n```chrn\nfront->\n    project: str [contains(\"chrn\")]\n```",
         ),
     },
     Document {
-        key: "Range",
+        key: "range",
         description: "Planned predicate for checking a value or length against a range; not implemented",
         example: Some(
-            "The lower bound is inclusive; the upper bound is exclusive. Numbers use their value; strings and collections use their length.\n\n**Planned number check:**\n```chrn\nfront->\n    percentage: f64 [Range(0.0, 100.0)]\n```\n\n**Planned string length check:**\n```chrn\nfront->\n    username: str [Range(1, 25)]\n```",
+            "The lower bound is inclusive; the upper bound is exclusive. Numbers use their value; strings and collections use their length.\n\n**Planned number check:**\n```chrn\nfront->\n    percentage: f64 [range(0.0, 100.0)]\n```\n\n**Planned string length check:**\n```chrn\nfront->\n    username: str [range(1, 25)]\n```",
         ),
     },
     Document {
-        key: "StartsW",
+        key: "starts_w",
         description: "Planned predicate for checking a value's prefix; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nfront->\n    resource: str [StartsW(\"chrn:\")]\n```",
+            "**Planned syntax:**\n```chrn\nfront->\n    resource: str [starts_w(\"chrn:\")]\n```",
         ),
     },
     Document {
-        key: "EndsW",
+        key: "ends_w",
         description: "Planned predicate for checking a value's suffix; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nfront->\n    config_file: str [EndsW(\".chrn\")]\n```",
+            "**Planned syntax:**\n```chrn\nfront->\n    config_file: str [ends_w(\".chrn\")]\n```",
         ),
     },
     Document {
-        key: "Equals",
+        key: "equals",
         description: "Planned predicate for equality with an argument; not implemented",
         example: Some(
-            "**Planned syntax:**\n```chrn\nlet required_version = 2\nfront->\n    version: u32 [Equals(required_version)]\n```",
+            "**Planned syntax:**\n```chrn\nlet required_version = 2\nfront->\n    version: u32 [equals(required_version)]\n```",
         ),
     },
     Document {
-        key: "Add",
+        key: "add",
         description: "Planned intrinsic for addition",
         example: None,
     },
     Document {
-        key: "Sub",
+        key: "sub",
         description: "Planned intrinsic for subtraction",
         example: None,
     },
     Document {
-        key: "Mult",
+        key: "mult",
         description: "Planned intrinsic for multiplication",
         example: None,
     },
     Document {
-        key: "Div",
+        key: "div",
         description: "Planned intrinsic for division",
         example: None,
     },
@@ -917,7 +917,7 @@ pub static DIRECTIVE_DOCS: [Document; 3] = [
             r#"**One value:**
 ```chrn
 front->
-    name: str [!IsEmpty] #warn
+    name: str [!is_empty] #warn
 ```
 
 **Whole struct (analysis unfinished):**
@@ -937,7 +937,7 @@ enum Choice { First: str Second: str } #warn
 ```chrn
 alias ApplyDirective() = #warn
 front->
-    name: str [!IsEmpty, ApplyDirective()]
+    name: str [!is_empty, ApplyDirective()]
 ```"#,
         ),
     },

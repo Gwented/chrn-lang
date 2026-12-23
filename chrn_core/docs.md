@@ -96,9 +96,9 @@ This can be applied to [`struct`](#structural-types), [`enum`](#structural-types
 // Maybe putting this first isn't the best idea..
 ```chrn
 // Can apply a condition and directive to itself (More later)
-alias ShortDefault() = [IsWhitespace]
+alias ShortDefault() = [is_whitespace]
 
-alias LongDefault(x: UnsignedInteger, y: UnsignedInteger) = [!IsEmpty, Range(x, y), StartsW("ch") EndsW("ern") Contains("chrn")] #warn
+alias LongDefault(x: UnsignedInteger, y: UnsignedInteger) = [!is_empty, range(x, y), starts_w("ch") ends_w("ern") contains("chrn")] #warn
 
 front->
     special_string: str [LongDefault(0, 5)]
@@ -326,9 +326,9 @@ nest->
 ## Functions/Predicates
 - Functions/Predicates are a functionality only available within conditions
 
-`IsEmpty`: Checks if the given array or string has a length of 0.
+`is_empty`: Checks if the given array or string has a length of 0.
 
-`IsWhitespace`: Checks if a string is only white-space within UTF-8 standards
+`is_whitespace`: Checks if a string is only white-space within UTF-8 standards
 
 ## Functions
 
@@ -336,19 +336,19 @@ nest->
 
 # Does not exist yet
 
-`Equals(Thing)`: Checks serialized value for equality against given argument
+`equals(Thing)`: Checks serialized value for equality against given argument
 
-`Range(inclusive, exclusive)`: Checks if the data being viewed matches the range given. For arrays and strings, this checks the length. For numbers, this checks the numeric value.
+`range(inclusive, exclusive)`: Checks if the data being viewed matches the range given. For arrays and strings, this checks the length. For numbers, this checks the numeric value.
 
-`Contains(DynType)`: Checks if the data being viewed contains the given literal or numeric.
+`contains(DynType)`: Checks if the data being viewed contains the given literal or numeric.
 // Would need to retain notation if this would need to be done
-Contains("chrn") | Contains(1xF)
+contains("chrn") | contains(1xF)
 
-`StartsW(DynType)`: Checks if the data being viewed starts with the given literal or numeric.
+`starts_w(DynType)`: Checks if the data being viewed starts with the given literal or numeric.
 
-`EndsW(DynType)`: Checks if the data being viewed ends with the given literal or numeric.
+`ends_w(DynType)`: Checks if the data being viewed ends with the given literal or numeric.
 
-`Regex("0-9a-zA-Z*")`
+`regex("0-9a-zA-Z*")`
 
 # Does not exist yet
 
@@ -377,7 +377,7 @@ Searchable sections: `neutral`
 import "definitions.chrn"
 
 let fact = 2 + 2 == 3
-export alias default() = [IsEmpty]
+export alias default() = [is_empty]
 
 // Neutral cannot be used after this
 front->
@@ -389,7 +389,7 @@ front->
 
 `front` allows for:
 - Defining serialized data
-- Using [conditions](#predicate-keywords) ([[IsWhitespace, Regex("a-zA-Z")]])
+- Using [conditions](#predicate-keywords) ([[is_whitespace, regex("a-zA-Z")]])
 - Using [directives](#directives) (`#warn`, `#ignore`)
 
 Searchable sections: `nest` and `neutral`
@@ -411,7 +411,7 @@ front->
 
 `nest` allows for:
 - Defining nested data
-- Expressing [type boundaries](#predicate-keywords) ([[IsWhitespace, Equals("Hi")]])
+- Expressing [type boundaries](#predicate-keywords) ([[is_whitespace, equals("Hi")]])
 - Using [directives](#directives) (`#warn`, `#ignore`)
 
 Searchable sections: `front`, `nest` and `neutral`
@@ -673,7 +673,7 @@ complex->
 
 # DOES NOT EXIST
 `#ignore_rm`: (Would remove anything that didn't align under constraint rather than crash or warn.)
-// Maybe collapse some conditions into serialization options. Seems easier to do, "skip_if = self == 30" than timeout: u64 [Equals(30)] #skip_if or [Equals(30) #skip_if, ] Ok maybe this doesn't look that bad.
+// Maybe collapse some conditions into serialization options. Seems easier to do, "skip_if = self == 30" than timeout: u64 [equals(30)] #skip_if or [equals(30) #skip_if, ] Ok maybe this doesn't look that bad.
 // What if we threw the concept of conditions INTO options?
 `#skip_if`: Um
 # DOES NOT EXIST
@@ -706,7 +706,7 @@ Directives can even further enhance conditions where (NOT DONE YET BUT WOULD REF
 
 ```chrn
 alias gopher(x: Numeric, y: Numeric) =
-    [!IsEmpty, Range(x = 0, y = 5), StartsW("ch") EndsW("ern") Contains("chrn")] #warn
+    [!is_empty, range(x = 0, y = 5), starts_w("ch") ends_w("ern") contains("chrn")] #warn
 
 front->
     special_stir: str [gopher(2, _)] // defaults to (2, 5)
@@ -726,12 +726,12 @@ stuff := cherning::MAGIC_NUMBER * 2
 front->
 name: str
 age: u8 #warn
-pets: List<Pet> [!IsEmpty, Range(5, 15)]
+pets: List<Pet> [!is_empty, range(5, 15)]
 opinionated_c: core::i32
 
 nest->
 struct Pet {
-    name: str [!IsWhitespace]
+    name: str [!is_whitespace]
     color: Color
 }
 

@@ -668,5 +668,5 @@ fn qualified_user_module_does_not_gain_implicit_builtin_values() {
 
 #[test]
 fn qualified_core_predicate_functions_resolve() {
-    resolve_single_module("front->\n field: str [core::funcs::IsEmpty]", Stage::Type).expect_ok();
+    resolve_single_module("front->\n field: str [core::funcs::is_empty]", Stage::Type).expect_ok();
 }

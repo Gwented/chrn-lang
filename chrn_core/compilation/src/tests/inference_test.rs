@@ -533,7 +533,7 @@ fn infer_intrinsic_namespace_constant_test() {
 //         // Predicate constraint checking is not implemented; type resolution still exercises
 //         // intrinsic constants used as predicate arguments.
 //         (
-//             "let CONSTANT = f64::MIN\nfront->\n    field: i8 [Range(i8::MIN, i8::MAX)]",
+//             "let CONSTANT = f64::MIN\nfront->\n    field: i8 [range(i8::MIN, i8::MAX)]",
 //             Stage::Type,
 //         ),
 //     ];

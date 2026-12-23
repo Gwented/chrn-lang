@@ -504,6 +504,7 @@ impl ChrnClassifiable for FuncDef {
     }
 }
 
+/// Metadata for `FuncDef`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FuncDefFlags {
     flags: u32,
@@ -512,9 +513,9 @@ pub struct FuncDefFlags {
 impl FuncDefFlags {
     pub const NONE: Self = Self::new(0);
     //TODO: After alias find out if this should be removed. VERY close to removal.
-    /// Given: `x: i32 [IsEmpty]`
-    /// IsEmpty's usage in this example directly depends on the type of self.
-    /// But given "Log(x)", it would not be dependent on self, meaning it should be ignored
+    /// Given: `x: i32 [is_empty]`
+    /// is_empty's usage in this example directly depends on the type of self.
+    /// But given "log(x)", it would not be dependent on self, meaning it should be ignored
     pub const FLAG_AFFECTS_TYPE_CONSTRAINT: Self = Self::new(1 << 0);
     /// Calls to this function require constant evaluation.
     pub const FLAG_NEEDS_CONST_EVAL: Self = Self::new(1 << 1);

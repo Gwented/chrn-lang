@@ -702,6 +702,7 @@ impl DocumentState {
             let mut collector = RefCollector::new(compiler, &self.tokens, &mut map);
             for item in ast.items() {
                 match item {
+                    Item::FreeExpr(expr) => collector.expr_refs(expr),
                     Item::Decl(AbstractDecl::Var(v)) => collector.expr_refs(&v.spanned_expr),
                     Item::Decl(AbstractDecl::TypeDef(def)) => {
                         collector.type_refs(&def.sp_ty_expr);

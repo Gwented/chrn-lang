@@ -1294,7 +1294,7 @@ fn qualified_core_paths_map_each_segment_to_its_namespace_symbol() {
         .unwrap()
         .block_on(async {
             let workspace = TempWorkspace::new("qualified_core_semantics");
-            let text = "@def\nlet limit = core::types::i8::MAX\nlet callable = core::funcs::Range\nnest->\nstruct Record { value: core::types::i8 }\n@end\n";
+            let text = "@def\nlet limit = core::types::i8::MAX\nlet callable = core::funcs::range\nnest->\nstruct Record { value: core::types::i8 }\n@end\n";
             let uri = workspace.uri("main.chrn");
             let mut session = Session::new().await;
             let diagnostics = session.open(&uri, text).await;
@@ -1332,7 +1332,7 @@ fn qualified_core_paths_map_each_segment_to_its_namespace_symbol() {
                 else {
                     panic!("funcs namespace");
                 };
-                let range_sym_id = find_in_scope(funcs_scope_id, "Range");
+                let range_sym_id = find_in_scope(funcs_scope_id, "range");
                 let core_entity = SemanticEntity::Module(core_mod_id);
                 let types_entity = SemanticEntity::Symbol(types_sym_id);
                 let i8_entity = SemanticEntity::Symbol(i8_sym_id);
@@ -1347,11 +1347,11 @@ fn qualified_core_paths_map_each_segment_to_its_namespace_symbol() {
                         ],
                     ),
                     (
-                        "core::funcs::Range",
+                        "core::funcs::range",
                         vec![
                             ("core", core_entity),
                             ("funcs", SemanticEntity::Symbol(funcs_sym_id)),
-                            ("Range", SemanticEntity::Symbol(range_sym_id)),
+                            ("range", SemanticEntity::Symbol(range_sym_id)),
                         ],
                     ),
                     (
@@ -1379,10 +1379,10 @@ fn qualified_core_paths_map_each_segment_to_its_namespace_symbol() {
                 }
             }
             let hover = session
-                .hover(&uri, position_of(text, "Range", 0))
+                .hover(&uri, position_of(text, "range", 0))
                 .await
                 .expect("qualified function reference hovers");
-            assert!(hover_text(&hover).contains("Range"), "{}", hover_text(&hover));
+            assert!(hover_text(&hover).contains("range"), "{}", hover_text(&hover));
         });
 }
 

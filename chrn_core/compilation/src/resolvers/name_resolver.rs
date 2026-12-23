@@ -1,6 +1,6 @@
 use chrn_utils::{
     err_codes::ErrorCode,
-    id_types::{AstId, ImplId, SymbolId, TypeId, id_tags::TaggedId},
+    id_types::{AstId, ExprId, FreeExprId, ImplId, SymbolId, TypeId, id_tags::TaggedId},
     intern::Intern,
     source_utils::source_diagnostic::{
         DiagnosticLevel, SourceDiagnostic, SourceDiagnosticSink, SourceDiagnosticSummary,
@@ -16,10 +16,13 @@ use crate::{
         TypeDefTag, VarTag,
     },
     lookup::scopes::scopes_concepts::{Scope, ScopeInfo, ScopeLookupPattern, ScopeType},
-    parser::ast::ast_concepts::{
-        AbstractAlias, AbstractConfig, AbstractConfigKind, AbstractDecl,
-        AbstractDirectiveParameterized, AbstractEnum, AbstractImpl, AbstractStruct,
-        AbstractTypeDef, AbstractVar, Item,
+    parser::ast::{
+        ast_concepts::{
+            AbstractAlias, AbstractConfig, AbstractConfigKind, AbstractDecl,
+            AbstractDirectiveParameterized, AbstractEnum, AbstractImpl, AbstractStruct,
+            AbstractTypeDef, AbstractVar, Item,
+        },
+        ast_exprs::AstExpr,
     },
     resolvers::{
         USER_SYMBOL_EXPECTED, resolver_env::RegistrationEnv, resolver_state::CompilerStage,
@@ -32,6 +35,7 @@ use crate::{
             hir_directives::{
                 DirectiveParameterizedHir, DirectivePreprocessKind, DirectivePreprocessSchema,
             },
+            hir_exprs::FreeExprHir,
             hir_impls::{
                 ConfigRoot, ConfigRootCommon, ConfigRootKind, ConfigRootMetadataKind, ImplHir,
                 ImplHirKind,
@@ -138,6 +142,10 @@ impl NamespaceResolver<'_> {
                             }
                         }
                     }
+                    Item::FreeExpr(expr) => {
+                        let free_expr_id = self.register_free_expr(expr, ast_id, scope_type, env);
+                        CompilationUnit::FreeExprHir(free_expr_id)
+                    }
                 };
 
                 comp_units.push(comp_unit);
@@ -151,6 +159,26 @@ impl NamespaceResolver<'_> {
         summary.append_summary(&mut self.summary);
 
         (comp_units, summary)
+    }
+
+    /// Registers `FreeExpr`
+    fn register_free_expr(
+        &mut self,
+        expr: &SpannedContainer<AstExpr>,
+        ast_id: AstId,
+        scope_type: ScopeType,
+        env: &RegistrationEnv,
+    ) -> FreeExprId {
+        let free_expr_id = self.compiler.free_exprs.make_id();
+        let free_expr = FreeExprHir::new(
+            free_expr_id,
+            SpannedContainer::new(None, expr.span),
+            Some(ast_id),
+            SymbolOrigin::Module(env.current_mod),
+            scope_type,
+        );
+        self.compiler.free_exprs.push(free_expr);
+        free_expr_id
     }
 
     /// Registers `DirectiveParameterized` as a directive

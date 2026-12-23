@@ -39,7 +39,7 @@ use crate::parser::parser_state::ParserState;
 use crate::semantic::hir::hir_impls::ConfigRootMetadataKind;
 use chrn_utils::id_types::InternedIdUTF8;
 use chrn_utils::intern::Intern;
-use chrn_utils::source_utils::source_diagnostic::SourceDiagnosticSummary;
+use chrn_utils::source_utils::source_diagnostic::{SourceDiagnosticSink, SourceDiagnosticSummary};
 use chrn_utils::source_utils::source_region::SourceRegion;
 use chrn_utils::source_utils::source_span::SourceSpan;
 use chrn_utils::utils::containers::SpannedContainer;
@@ -413,6 +413,24 @@ pub fn parse(
                     }
                 }
             },
+            // The neutral section allows standalone calls such as `static_assert(...)`.
+            Token::Id(_) => {
+                if !is_priv {
+                    let export = ctx.peek_behind(1);
+                    let (diag, _) = ctx.create_diag_builder(
+                        &export,
+                        "cannot use `export` on a free expression".into(),
+                    );
+                    ctx.summary.push_diag(diag.build());
+                }
+                let Ok(expr) = parse_expr(&mut ctx, 0, &budget, interner) else {
+                    continue;
+                };
+
+                if is_priv {
+                    ast_info.push_item(SectionKind::Neutral, Item::FreeExpr(expr));
+                }
+            }
             Token::HashSymbol => {
                 ctx.advance_tok();
 
@@ -445,6 +463,8 @@ pub fn parse(
             t => {
                 // Interesting name..
                 let (branch, allowed_msg) = if state.is_neutral() {
+                    //TODO: It's either this or allow "_ = thing"
+                    // parse_ambiguous_expr(&mut ctx, &budget, interner);
                     (NeutralBranch::Searching.into(), "a statement or section")
                 } else {
                     (SectionBranch::Searching.into(), "a section")
@@ -968,6 +988,9 @@ fn parse_cfg_expr(
     Ok(AbstractConfig::new(kind, lookup_pat, stmts, cfg_members))
 }
 
+// I believe ambig expr didn't cover exprs before as to lower complexity at the time since
+// identifier Expr was never required. Now that it is we need it here for lone statements, calls,
+// etc.
 /// Handles a scenario where what is about to be parsed could be an expr or type expr later in
 /// resolution, so it's kept in it's current form.
 fn parse_ambiguous_expr(
@@ -1045,8 +1068,8 @@ fn handle_cfg_metadata(
     let new_meta = if is_root {
         //TODO: Suspicious
         // It can only be complex otherwise semantically so this default to complex.
-        let meta = if let Some(m) = current_root_meta_opt {
-            m.clone()
+        let meta = if let Some(m) = *current_root_meta_opt {
+            m
         } else {
             ConfigRootMetadataKind::Complex
         };

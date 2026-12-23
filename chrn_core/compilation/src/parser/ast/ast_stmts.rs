@@ -45,7 +45,7 @@ impl AbstractOptionAssignment {
 ///
 /// "TypeExpr, TypeExpr, TypeExpr = TypeExpr"
 /// "i32, u32 = java::int"
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct AbstractTypeMultiAssign {
     // Need better terms
     /// -> (i32, u32, u8) = java::int

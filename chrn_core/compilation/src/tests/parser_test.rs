@@ -7,6 +7,7 @@ use crate::parser::ast::ast_concepts::{
 use crate::parser::ast::ast_exprs::{AstExpr, PathSegment, TypeExpr};
 use crate::parser::ast::ast_stmts::AstStmt;
 use chrn_utils::id_types::AstId;
+use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
 use lang::chrn_classified::ChrnClassifiable;
 
 const FRONT_SECTION_EXPECTED: &str = "expected a front section";
@@ -137,6 +138,31 @@ fn parse_param_directive_argument_delimiters() {
 // =============================================================================
 // Neutral-section tests
 // =============================================================================
+
+#[test]
+fn parse_free_expr_rejects_export_and_recovers() {
+    let text = "export static_assert(true)\nstatic_assert(false)\nlet unrelated = 1";
+    let (ast, diags, interner) = parse_text_with_diags(text);
+    assert_eq!(diags.len(), 1, "{diags:?}");
+    let diag = &diags[0];
+    assert_eq!(diag.level, DiagnosticLevel::Error);
+    assert_eq!(diag.core_msg, "cannot use `export` on a free expression");
+    assert_eq!(diag.annotations.len(), 1);
+    let annotation = &diag.annotations[0];
+    assert_eq!(annotation.kind, AnnotationKind::Primary);
+    assert_eq!(&text[annotation.span.range_exclusive_usize()], "export");
+
+    let items = section_items(&ast, SectionKind::Neutral);
+    assert_eq!(items.len(), 2);
+    let next_expr = ast.get_free_expr(items[0]);
+    assert_eq!(
+        &text[next_expr.span.range_exclusive_usize()],
+        "static_assert(false)"
+    );
+    let var = ast.get_var(items[1]);
+    assert_eq!(interner.extract_utf8_str(var.name_id), "unrelated");
+    assert!(var.is_priv);
+}
 
 #[test]
 fn parse_bind() {
@@ -1064,7 +1090,7 @@ fn parse_expr_call_with_args() {
 
 #[test]
 fn parse_predicate_call_preserves_conditions_and_following_declarations() {
-    let text = "front->\nfield: i8 [Range(i8::MIN, i8::MAX), !IsEmpty()]\nafter: bool";
+    let text = "front->\nfield: i8 [range(i8::MIN, i8::MAX), !is_empty()]\nafter: bool";
     let (ast, diags, interner) = parse_text_with_diags(text);
     assert!(diags.is_empty(), "{diags:?}");
     let items = section_items(&ast, SectionKind::Front);
@@ -1075,15 +1101,15 @@ fn parse_predicate_call_preserves_conditions_and_following_declarations() {
     let range = &field.conds[0];
     assert_eq!(
         &text[range.span.range_exclusive_usize()],
-        "Range(i8::MIN, i8::MAX)"
+        "range(i8::MIN, i8::MAX)"
     );
     let AstExpr::Call { caller: func, args } = &range.inner else {
-        panic!("expected Range call, got {:?}", range.inner);
+        panic!("expected range call, got {:?}", range.inner);
     };
     let AstExpr::Var(id) = func.inner else {
-        panic!("expected Range callee, got {:?}", func.inner);
+        panic!("expected range callee, got {:?}", func.inner);
     };
-    assert_eq!(interner.extract_utf8_str(id), "Range");
+    assert_eq!(interner.extract_utf8_str(id), "range");
     assert_eq!(args.len(), 2);
     for (arg, expected) in args.iter().zip(["MIN", "MAX"]) {
         let AstExpr::StaticAccess(path) = &arg.inner else {
@@ -1107,16 +1133,16 @@ fn parse_predicate_call_preserves_conditions_and_following_declarations() {
     };
     assert_eq!(unary.op, UnaryOp::Not);
     let AstExpr::Call { caller: func, args } = &unary.sp_expr.inner else {
-        panic!("expected IsEmpty call, got {:?}", unary.sp_expr.inner);
+        panic!("expected is_empty call, got {:?}", unary.sp_expr.inner);
     };
     assert!(args.is_empty());
     let AstExpr::Var(id) = func.inner else {
-        panic!("expected IsEmpty callee, got {:?}", func.inner);
+        panic!("expected is_empty callee, got {:?}", func.inner);
     };
-    assert_eq!(interner.extract_utf8_str(id), "IsEmpty");
+    assert_eq!(interner.extract_utf8_str(id), "is_empty");
     assert_eq!(
         &text[field.conds[1].span.range_exclusive_usize()],
-        "!IsEmpty()"
+        "!is_empty()"
     );
     let after = ast.get_typedef(items[1]);
     assert_eq!(interner.extract_utf8_str(after.name_id), "after");
@@ -2160,12 +2186,12 @@ fn parse_nest_enum_with_variant_conditions() {
 // Span hardening tests
 // =============================================================================
 
-/// Verify that every item's name_span is non-empty (start < end) and
-/// that the region_id is consistent.
+/// Verify that every item's name or expression span is non-empty (start < end).
 #[test]
 fn all_spans_are_non_empty() {
     let text = r#"
         let x = 42
+        static_assert(x == 42)
         alias f() = [true]
         front->
             a: i32
@@ -2182,6 +2208,7 @@ fn all_spans_are_non_empty() {
     let items: &[_] = ast.items();
     for item in items {
         let span = match item {
+            Item::FreeExpr(expr) => expr.span,
             Item::Decl(decl) => decl.span(),
             Item::Impl(AbstractImpl::Config(cfg)) => cfg_name_span(cfg),
             Item::Impl(AbstractImpl::Directive(directive)) => directive.sp_name_id.span,

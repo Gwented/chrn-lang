@@ -83,7 +83,7 @@ impl AstInfo {
     pub fn get_impl(&self, ast_id: AstId) -> &AbstractImpl {
         match &self.items[ast_id] {
             Item::Impl(abs_impl) => abs_impl,
-            Item::Decl(_) => unreachable!(),
+            Item::FreeExpr(_) | Item::Decl(_) => unreachable!(),
         }
     }
 
@@ -129,7 +129,7 @@ impl AstInfo {
                 AbstractImpl::Directive(abs_direct) => abs_direct,
                 _ => unreachable!(),
             },
-            Item::Decl(_) => unreachable!(),
+            Item::FreeExpr(_) | Item::Decl(_) => unreachable!(),
         }
     }
 
@@ -171,6 +171,15 @@ impl AstInfo {
         }
     }
 
+    pub fn get_free_expr(&self, ast_id: AstId) -> &SpannedContainer<AstExpr> {
+        match &self.items[ast_id] {
+            item => match item {
+                Item::FreeExpr(expr) => expr,
+                _ => unreachable!(),
+            },
+        }
+    }
+
     pub fn get_name_span(&self, ast_id: AstId) -> SourceSpan {
         match &self.items[ast_id] {
             item => match item {
@@ -190,6 +199,7 @@ impl AstInfo {
 /// Ast item
 #[derive(Debug)]
 pub enum Item {
+    FreeExpr(SpannedContainer<AstExpr>),
     Decl(AbstractDecl),
     Impl(AbstractImpl),
 }
@@ -646,7 +656,7 @@ pub enum ConfigRootKindFlat {
     Override,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum AbstractConfigKind {
     /// Name attached to root
     Root(Vec<SpannedContainer<PathSegment>>, ConfigRootMetadataKind),
@@ -658,7 +668,7 @@ pub enum AbstractConfigKind {
 }
 
 /// For allowing one config to hold different metadata depending on the context
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum AstConfigMemberMetadataKind {
     Complex(AstConfigComplexMetadata),
     Override(AstConfigOverrideMetadata),

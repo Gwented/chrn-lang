@@ -21,8 +21,8 @@ use chrn_utils::PROVEN_INVARIANT;
 use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
-    AstId, DirectiveId, ExprId, ImplId, ImplMemberId, InternedId, InternedIdUTF8, MemberId,
-    ModuleId, ScopeId, SymbolId, TypeId, ValueId, ValueInfoId,
+    AstId, DirectiveId, ExprId, FreeExprId, ImplId, ImplMemberId, InternedId, InternedIdUTF8,
+    MemberId, ModuleId, ScopeId, SymbolId, TypeId, ValueId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -72,7 +72,7 @@ use crate::semantic::evaluator::{BinaryOpResult, UnaryOpResult};
 use crate::semantic::hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo, TypeKind};
 use crate::semantic::hir::hir_directives::{DirectiveClass, DirectivePreprocessSchema};
 use crate::semantic::hir::hir_exprs::{
-    ExprHir, Param, PossibleMember, ResolvedExpr, ResolvedExprMetadata, UserResolvedExprMetadata,
+    ExprHir, Param, ResolvedExpr, ResolvedExprMetadata, UserResolvedExprMetadata,
 };
 use crate::semantic::hir::hir_impls::{
     ConfigMember, ConfigMemberCommon, ConfigMemberComplexMetadata, ConfigMemberMetadataKind,
@@ -233,6 +233,9 @@ impl<'res> TypeResolver<'res> {
                 }
                 CompilationUnit::DirectiveParameterized(impl_id) => {
                     self.resolve_parameterized_directive(impl_id, env)
+                }
+                CompilationUnit::FreeExprHir(free_expr_id) => {
+                    self.resolve_free_expr(free_expr_id, env)
                 }
             }
             ident_tracker.clear();
@@ -523,6 +526,42 @@ impl<'res> TypeResolver<'res> {
         let mut summary = SourceDiagnosticSummary::default();
         summary.append_summary(&mut self.summary);
         summary
+    }
+
+    fn resolve_free_expr(&mut self, free_expr_id: FreeExprId, env: &ResolverEnv) {
+        let free_expr = &self.compiler.free_exprs[free_expr_id];
+        let ast_id = free_expr.ast_id.expect(USER_SYMBOL_EXPECTED);
+        let scope_ty = free_expr.scope_origin;
+        let sp_ast_expr = env.ast_info.get_free_expr(ast_id);
+
+        let initial_scope = AssociatedScopeKind::Module(env.current_mod);
+
+        let expr_id = match self.register_expr(
+            None,
+            sp_ast_expr,
+            None,
+            initial_scope,
+            ScopeLookupPattern::NoRestrictions,
+            scope_ty,
+            env,
+        ) {
+            Ok(id) => id,
+            Err(preset_err) => {
+                preset_reporter::report_preset_return(
+                    self.compiler,
+                    &mut self.summary,
+                    preset_err,
+                    env.region,
+                    self.cfg,
+                    self.interner,
+                );
+                return;
+            }
+        };
+        let free_expr = &mut self.compiler.free_exprs[free_expr_id];
+        debug_assert!(free_expr.sp_expr_id_opt.inner.is_none());
+
+        free_expr.sp_expr_id_opt.inner = Some(expr_id);
     }
 
     fn resolve_parameterized_directive(
@@ -1535,8 +1574,7 @@ impl<'res> TypeResolver<'res> {
         // if "override" is typed, which is covered.
         // This means that members need to carry how they want to be looked up.
         for abs_cfg_memb in &abs_cfg_root.cfg_members {
-            let AbstractConfigKind::Member(sp_memb_name_id, meta_kind) = abs_cfg_memb.kind.clone()
-            else {
+            let AbstractConfigKind::Member(sp_memb_name_id, meta_kind) = &abs_cfg_memb.kind else {
                 unreachable!()
             };
 
@@ -1915,7 +1953,7 @@ impl<'res> TypeResolver<'res> {
         env: &ResolverEnv,
     ) -> ImplMemberId {
         let AbstractConfigKind::Member(sp_parent_name_id, parent_ast_meta_kind) =
-            parent_abs_cfg.kind.clone()
+            &parent_abs_cfg.kind
         else {
             unreachable!()
         };
@@ -2302,7 +2340,7 @@ impl<'res> TypeResolver<'res> {
                 let parent_type_id_opt = self.compiler.get_type_id_from_memb_id(ctx.memb_id);
                 for abs_cfg_memb in &parent_abs_cfg.cfg_members {
                     let AbstractConfigKind::Member(sp_memb_name_id, memb_ast_meta_kind) =
-                        abs_cfg_memb.kind.clone()
+                        &abs_cfg_memb.kind
                     else {
                         unreachable!()
                     };
@@ -2531,7 +2569,7 @@ impl<'res> TypeResolver<'res> {
                                 // only use options.
                                 if let Some(first) = parent_abs_cfg.cfg_members.first() {
                                     let AbstractConfigKind::Member(sp_memb_name_id, _) =
-                                        first.kind.clone()
+                                        &first.kind
                                     else {
                                         unreachable!()
                                     };
@@ -2634,7 +2672,7 @@ impl<'res> TypeResolver<'res> {
 
                 for abs_cfg_memb in &parent_abs_cfg.cfg_members {
                     let AbstractConfigKind::Member(sp_memb_name_id, memb_ast_meta_kind) =
-                        abs_cfg_memb.kind.clone()
+                        &abs_cfg_memb.kind
                     else {
                         unreachable!()
                     };
@@ -2642,7 +2680,7 @@ impl<'res> TypeResolver<'res> {
                     let override_sym_id = match scopes_helpers::find_sym_id_ret_preset(
                         self.compiler,
                         ns,
-                        sp_memb_name_id,
+                        sp_memb_name_id.clone(),
                         scope_type,
                         ScopeLookupPattern::NamespaceOnly,
                         ScopeLookupPreferenceFlags::new_namespace(),
@@ -3102,7 +3140,11 @@ impl<'res> TypeResolver<'res> {
                         pending_env.interner,
                         res_env,
                         current_expr_id,
-                    )?;
+                    )
+                    //TODO: Fix the envs then uunnunremove this
+                    .inspect_err(|_| {
+                        pending_env.needs_const_eval.remove(&current_expr_id);
+                    })?;
 
                     // Will be applied when actually possible
                     // Needs or else it won't report if it's not resolved in time
@@ -4217,30 +4259,9 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
-            AstExpr::MemberAccess(abs_member_access) => {
-                match self.resolve_member(
-                    parent_sym_id_opt,
-                    &abs_member_access.base,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )? {
-                    // Maybe this shouldn't be allowed here since parsing types is different from
-                    // parinsg expressions within this resolver, meaning this should be an error
-                    //
-                    // But also, this is literally impossible since only `nest` sections can
-                    // actually access types, but expressions use types to check for if a value is
-                    // searchable so is it still needed?
-                    PossibleMember::Type(type_id) => {
-                        todo!("Type id");
-                    }
-                    PossibleMember::Var(val_info_id) => {
-                        unimplemented!("Nothing matches this case yet");
-                    }
-                    PossibleMember::Nothing => todo!("Unresolved"),
-                }
+            AstExpr::MemberAccess(_) => {
+                // TODO:
+                Err(PresetErr::UndefinedMember(spanned_expr.span).into())
             }
             AstExpr::StaticAccess(spanned_segments) => {
                 let info = resolution_helpers::resolve_static_access_ret_preset(
@@ -4902,60 +4923,6 @@ impl<'res> TypeResolver<'res> {
 
         let info = ResolveCallSuccess::Info(final_type_id, Some(val_id));
         Ok((info, NeedsConstEvalState::Remove))
-    }
-
-    // Umm...
-    fn resolve_member(
-        &mut self,
-        sym_parent: Option<SymbolId>,
-        member: &SpannedContainer<AstExpr>,
-        local_scope: Option<ScopeId>,
-        associated_scope: AssociatedScopeKind,
-        lookup_pat: ScopeLookupPattern,
-        scope_type: ScopeType,
-        env: &ResolverEnv,
-    ) -> Result<PossibleMember, PresetErr> {
-        let lookup_pref =
-            ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into());
-        // panic!();
-
-        if let Ok(expr_id) = self.register_expr(
-            sym_parent,
-            member,
-            local_scope,
-            associated_scope,
-            lookup_pat,
-            scope_type,
-            env,
-        ) {
-            let resolved_expr = &self.compiler.exprs[expr_id];
-
-            todo!();
-        }
-
-        if let AstExpr::Var(name_id) = member.inner {
-            if let Some(sym_id) = scopes::find_sym_id(
-                self.compiler,
-                todo!(),
-                name_id,
-                scope_type,
-                lookup_pat,
-                lookup_pref,
-            ) {
-                todo!();
-                // let type_id = self.compiler.symbols[sym_id ];
-                // return Ok(PossibleMember::Type(type_id));
-            } else {
-                let msg = format!(
-                    "could not find `{}` as a module or value",
-                    self.interner.extract_utf8_str(name_id)
-                );
-
-                return Err(PresetErr::General(todo!()));
-            }
-        }
-
-        Err(PresetErr::UndefinedMember(member.span))
     }
 
     /// Helper that checks for dependency cycle

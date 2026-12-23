@@ -96,6 +96,8 @@ impl<'a> ConstraintResolver<'a> {
                 CompilationUnit::DirectiveParameterized(impl_id) => {
                     self.resolve_param_directive(impl_id, env)
                 }
+                // Doesn't really do anything since it's just a plain expr
+                CompilationUnit::FreeExprHir(_) => (),
             }
         }
 
@@ -833,7 +835,7 @@ impl<'a> ConstraintResolver<'a> {
     // Check that only functions that align with the alias's specific type is used if there is a
     // "Default" expression inside, which just means if all params are not of type `Unknown`
     //
-    // Need constraints to be added if anything like Range, IsEmpty, etc is used which would mean
+    // Need constraints to be added if anything like range, is_empty, etc is used which would mean
     // that the alias must be a number or CharacterMappable
 
     // Alias should probably be ran first by default
@@ -1439,8 +1441,8 @@ impl<'a> ConstraintResolver<'a> {
         //                 };
         //
         //                 // Checking if say, ch: char, aligns with each condition given. Where, is
-        //                 // IsEmpty was used it would not be a `Collection` type, but if
-        //                 // `IsWhitespace` was used it would be fine
+        //                 // is_empty was used it would not be a `Collection` type, but if
+        //                 // `is_whitespace` was used it would be fine
         //                 // for inner_cond_expr_id in &alias_def.conds {
         //
         //                 //WARN: I think this is wrong

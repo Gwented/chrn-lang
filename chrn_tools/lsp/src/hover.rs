@@ -91,7 +91,7 @@ pub fn compute_hover(
     let span_end = crate::text::rel_to_abs_offset(token.span.end, state.script_start) as usize;
     let hover_text = match token.tok {
         ScriptToken::Def => format!(
-            "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nfront->\n    value: str [!IsEmpty]\n@end\n{{ \"value\": \"configured\" }}\n```",
+            "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nfront->\n    value: str [!is_empty]\n@end\n{{ \"value\": \"configured\" }}\n```",
             document::HOVER_DASHES
         ),
         ScriptToken::End => format!(

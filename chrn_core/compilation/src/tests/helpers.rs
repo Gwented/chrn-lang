@@ -419,6 +419,7 @@ pub(super) fn run_stages(
         for env in envs.iter().flatten() {
             ty.merge(ty_resolver.resolve(env));
         }
+        ty.merge(ty_resolver.finish());
     }
 
     if upto == Stage::Type {

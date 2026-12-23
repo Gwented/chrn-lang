@@ -1,12 +1,48 @@
 use chrn_utils::{
-    id_types::{AstId, ExprId, SymbolId, TypeId, ValueId, ValueInfoId},
+    id_types::{AstId, ExprId, FreeExprId, SymbolId, TypeId, ValueId, ValueInfoId},
     source_utils::source_span::SourceSpan,
+    utils::containers::SpannedContainer,
 };
 
 use crate::{
+    lookup::scopes::scopes_concepts::ScopeType,
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     script_compiler::ScriptCompiler,
+    semantic::hir::hir_symbols::SymbolOrigin,
 };
+
+// Entire arena for a single new concept that lets you do something you can already
+// do
+/// AstExpr that was unnamed HIR
+#[derive(Debug)]
+pub struct FreeExprHir {
+    pub self_id: FreeExprId,
+    /// If `None` after `TypeResolver` then it's resolution failed
+    pub sp_expr_id_opt: SpannedContainer<Option<ExprId>>,
+    //err span purposes
+    /// `AstId` of `self`
+    pub ast_id: Option<AstId>,
+    pub sym_origin: SymbolOrigin,
+    pub scope_origin: ScopeType,
+}
+
+impl FreeExprHir {
+    pub const fn new(
+        self_id: FreeExprId,
+        sp_expr_id_opt: SpannedContainer<Option<ExprId>>,
+        ast_id: Option<AstId>,
+        sym_origin: SymbolOrigin,
+        scope_origin: ScopeType,
+    ) -> Self {
+        Self {
+            self_id,
+            sp_expr_id_opt,
+            ast_id,
+            sym_origin,
+            scope_origin,
+        }
+    }
+}
 
 // Maybe this should be a member?
 #[derive(Debug)]
@@ -131,12 +167,4 @@ pub enum ExprHir {
     Array(Vec<ExprId>),
     /// Tuple of elements, e.g., `(1, true)`
     Tuple(Vec<ExprId>),
-}
-
-//TEST:
-pub(crate) enum PossibleMember {
-    Type(TypeId),
-    // Member(MemberId),
-    Var(ValueInfoId),
-    Nothing,
 }

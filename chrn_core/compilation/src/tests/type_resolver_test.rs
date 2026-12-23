@@ -2,7 +2,8 @@ use super::helpers::*;
 use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::resolvers::typechecker::{check_val_aligns_with_ty, is_same_ty};
 use crate::script_compiler::compiler_consts::{
-    CORE_BIGFLOAT, CORE_BIGINT, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_U64, CORE_UNKNOWN,
+    CORE_BIGFLOAT, CORE_BIGINT, CORE_BOOL, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_U64,
+    CORE_UNKNOWN,
 };
 use crate::semantic::arbitraries::{ArbitraryIntKind, int_from_i64};
 use crate::semantic::hir::hir_concepts::Type;
@@ -11,7 +12,7 @@ use crate::semantic::hir::hir_impls::ImplMemberKind;
 use crate::semantic::hir::hir_symbols::SymbolKind;
 use crate::semantic::values::ValueInfo;
 use crate::walk_type_id_deferred;
-use chrn_utils::id_types::{TypeId, ValueId};
+use chrn_utils::id_types::{FreeExprId, TypeId, ValueId};
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
 use chrn_utils::source_utils::source_span::SourceSpan;
 use lang::types::builtins::BuiltinType;
@@ -724,6 +725,90 @@ fn type_resolver_evaluates_call_with_two_forward_arguments() {
     assert!(
         matches!(&val, Value::ArbitraryInt(found) if *found == int_from_i64(10)),
         "f should resolve to 10, got {val:?}"
+    );
+}
+
+#[test]
+fn free_exprs_resolve_calls_and_non_call_expressions() {
+    let source = "static_assert(offset == 2)\nlet offset = 2\noffset + 1";
+    let (compiler, _) = compile_and_resolve_single_module(source);
+    assert_eq!(compiler.free_exprs.len(), 2);
+
+    let call = &compiler.free_exprs[FreeExprId::new(0)].sp_expr_id_opt;
+    assert_eq!(
+        &source[call.span.range_exclusive_usize()],
+        "static_assert(offset == 2)"
+    );
+    let call_expr = &compiler.exprs[call.inner.expect("free call should resolve")];
+    assert_eq!(call_expr.meta.expect_user().span, call.span);
+    assert!(matches!(call_expr.expr_hir, ExprHir::Call { .. }));
+    assert_eq!(call_expr.type_id, CORE_BOOL);
+    let call_value = call_expr
+        .const_val_id(&compiler)
+        .expect("static_assert should evaluate");
+    assert!(matches!(compiler.vals[call_value], Value::Bool(true)));
+
+    let sum = &compiler.free_exprs[FreeExprId::new(1)].sp_expr_id_opt;
+    assert_eq!(&source[sum.span.range_exclusive_usize()], "offset + 1");
+    let sum_expr = &compiler.exprs[sum.inner.expect("free addition should resolve")];
+    assert_eq!(sum_expr.meta.expect_user().span, sum.span);
+    let sum_value = sum_expr
+        .const_val_id(&compiler)
+        .expect("addition should evaluate");
+    assert!(matches!(
+        &compiler.vals[sum_value],
+        Value::ArbitraryInt(value) if *value == int_from_i64(3)
+    ));
+}
+
+#[test]
+fn free_expr_reports_failed_static_assert_and_resolves_the_next_expression() {
+    let source = "static_assert(2 == 3)\nstatic_assert(true)";
+    let resolution = resolve_single_module(source, Stage::Constraint);
+    assert_eq!(resolution.err_count(), 1, "{:?}", resolution.ty);
+    assert_eq!(resolution.ty.diags.len(), 1);
+    let diag = &resolution.ty.diags[0];
+    assert_eq!(diag.level, DiagnosticLevel::Error);
+    assert_eq!(diag.core_msg, "assertion failed");
+    assert_eq!(diag.annotations.len(), 1);
+    let annotation = &diag.annotations[0];
+    assert_eq!(annotation.kind, AnnotationKind::Primary);
+    assert_eq!(&source[annotation.span.range_exclusive_usize()], "2 == 3");
+
+    let compiler = &resolution.compiler;
+    assert_eq!(compiler.free_exprs.len(), 2);
+    let failed_call = &compiler.free_exprs[FreeExprId::new(0)].sp_expr_id_opt;
+    assert!(failed_call.inner.is_none());
+    let next_call = &compiler.free_exprs[FreeExprId::new(1)].sp_expr_id_opt;
+    assert_eq!(
+        &source[next_call.span.range_exclusive_usize()],
+        "static_assert(true)"
+    );
+    let next_expr_id = next_call
+        .inner
+        .expect("next free expression should resolve");
+    let next_expr = &compiler.exprs[next_expr_id];
+    let next_value = next_expr
+        .const_val_id(compiler)
+        .expect("next static_assert should evaluate");
+    assert!(matches!(compiler.vals[next_value], Value::Bool(true)));
+}
+
+#[test]
+fn free_expr_reports_static_assert_failure_after_forward_reference_resolves() {
+    let source = "let is_ready = offset == 2\nstatic_assert(is_ready)\nlet offset = 3";
+    let resolution = resolve_single_module(source, Stage::Type);
+    assert_eq!(resolution.err_count(), 1, "{:?}", resolution.ty);
+    let diag = &resolution.ty.diags[0];
+    assert_eq!(diag.level, DiagnosticLevel::Error);
+    assert_eq!(diag.core_msg, "assertion failed");
+    assert_eq!(diag.annotations.len(), 1);
+    let annotation = &diag.annotations[0];
+    assert_eq!(annotation.kind, AnnotationKind::Primary);
+    let arg_start = source.rfind("is_ready").unwrap();
+    assert_eq!(
+        annotation.span.range_exclusive_usize(),
+        arg_start..arg_start + "is_ready".len()
     );
 }
 

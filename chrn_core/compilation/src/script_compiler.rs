@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrn_utils::id_types::{InternedId, ValueId};
+use chrn_utils::id_types::{FreeExprId, InternedId, ValueId};
 pub mod compiler_consts;
 
 pub(crate) mod helpers;
@@ -29,6 +29,7 @@ use crate::script_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
 };
 use crate::semantic::canonical_repre::IdentOption;
+use crate::semantic::hir::hir_exprs::FreeExprHir;
 use crate::semantic::hir::hir_impls::{FuncInstance, FuncInstanceKey};
 use crate::semantic::values::Value;
 use crate::{
@@ -92,8 +93,11 @@ pub struct ScriptCompiler {
     pub vals: Arena<Value, ValueId>,
     /// Held `Exprs`s
     pub exprs: Arena<ResolvedExpr, ExprId>,
+    /// Held `FreeExprHir`s
+    pub free_exprs: Arena<FreeExprHir, FreeExprId>,
     /// Held `Symbol`s
     pub syms: Arena<Symbol, SymbolId>,
+    /// Cached keys
     pub func_instance_key_to_func_instance: HashMap<FuncInstanceKey, FuncInstance>,
     /// Held `ImplHir`s
     pub impls: Arena<ImplHir, ImplId>,
@@ -172,6 +176,7 @@ impl ScriptCompiler {
             sym_membs: Arena::new(),
             impls: Arena::new(),
             impl_membs: Arena::new(),
+            free_exprs: Arena::new(),
             func_instance_key_to_func_instance: HashMap::new(),
             vars: Arena::with_capacity(ns_counts.variables),
             cfgs: Arena::new(),

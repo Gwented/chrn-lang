@@ -10,8 +10,8 @@
 
 // In this scenario, it should see that equals x is used, meaning it's numeric.
 // It sees y is startsW, filters, Numeric is all that's left since that's all they have in common.
-// IsEmpty is entirely only usable for CharacterMappable, so it would just error.
-// alias default(x: Numeric, y: Ranged) = [Equals(x), StartsW(y), IsEmpty]
+// is_empty is entirely only usable for CharacterMappable, so it would just error.
+// alias default(x: Numeric, y: Ranged) = [equals(x), starts_w(y), is_empty]
 
 // let /*comment*/ x/* inline*/ = /* last*/ 3 let z =x+3
 
@@ -34,7 +34,7 @@ let x = 5*/
 // a number, then those can't be lowered to anything with confidence really.
 
 // alias default(x: i32.MAX.SUPER<T>) = []
-// alias frosted(used) = [IsEmpty, Contains(used)]
+// alias frosted(used) = [is_empty, contains(used)]
 
 // Renderer should test:
 // Multi-line.
@@ -52,7 +52,7 @@ let as = n
 */
 
 // Should be a @#*($) an error
-// let i = 3 + IsEmpty
+// let i = 3 + is_empty
 
 // import "../chrn_core/chrn_tests/def.chrn" as defs
 // Technically imports from anywhere in the file work, but it won't compile even though it does technically
@@ -66,7 +66,7 @@ front->
 // import "../../chrn_core/chrn_tests/core.chrn"
     nest->
         enum Opt {
-                // o: Equals
+                // o: equals
                 o: char
             }
         struct Forb {
@@ -223,7 +223,7 @@ front->
     // Does not error if an argument using a type different from the current type is used
 nest->
     // Arguments correctly error upon being given a self referential type that depends on itself
-    // satisfying something like IsEmpty.
+    // satisfying something like is_empty.
     struct Doof {
         lang_inner: i32 []
         b: i32 []

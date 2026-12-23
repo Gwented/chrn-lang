@@ -1,13 +1,13 @@
 @def
     front->
-        name: str [!IsEmpty]
+        name: str [!is_empty]
         age: u8
         failed_startups: Set<str>
         map: Map<u32, str>
         account: Account
     nest->
         struct Account {
-            balance: BigFloat [Range(0.0, 500.0)]
+            balance: BigFloat [range(0.0, 500.0)]
             membership_status: bool
             creation_date: str
             state: State
