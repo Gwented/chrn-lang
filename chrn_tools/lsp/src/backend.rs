@@ -56,7 +56,7 @@ use compilation::semantic::hir::hir_directives::{
 use compilation::semantic::hir::hir_impls::{
     ConfigMemberMetadataKind, ConfigRoot, ConfigRootMetadataKind, ImplMemberKind,
 };
-use compilation::semantic::hir::hir_symbols::{FuncForm, Symbol, SymbolKind, VariableState};
+use compilation::semantic::hir::hir_symbols::{Symbol, SymbolKind, VariableState};
 use parking_lot::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
@@ -366,11 +366,7 @@ fn symbol_completion_kind(compiler: &ChrnCompiler, sym: &Symbol) -> CompletionIt
                 Type::Struct(_) | Type::Enum(_) | Type::TypeDef(_) | Type::BuiltinTypeInfo(_) => {
                     CompletionItemKind::STRUCT
                 }
-                Type::Alias(_) => CompletionItemKind::FUNCTION,
-                Type::Func(func_def) => match func_def.builtin_kind.form() {
-                    FuncForm::Call => CompletionItemKind::FUNCTION,
-                    FuncForm::Predicate => CompletionItemKind::CONSTANT,
-                },
+                Type::Alias(_) | Type::Func(_) => CompletionItemKind::FUNCTION,
                 Type::Unknown | Type::Boundaries(_) => CompletionItemKind::VARIABLE,
                 Type::Deferred(_) => unreachable!(),
             }
@@ -386,11 +382,7 @@ fn symbol_completion_kind(compiler: &ChrnCompiler, sym: &Symbol) -> CompletionIt
                 Type::BuiltinTypeInfo(_) | Type::Struct(_) | Type::TypeDef(_) | Type::Enum(_) => {
                     CompletionItemKind::VARIABLE
                 }
-                Type::Alias(_) => CompletionItemKind::FUNCTION,
-                Type::Func(func_def) => match func_def.builtin_kind.form() {
-                    FuncForm::Call => CompletionItemKind::FUNCTION,
-                    FuncForm::Predicate => CompletionItemKind::CONSTANT,
-                },
+                Type::Alias(_) | Type::Func(_) => CompletionItemKind::FUNCTION,
                 Type::Unknown | Type::Boundaries(_) => CompletionItemKind::VARIABLE,
                 Type::Deferred(_) => unreachable!(),
             }
@@ -1496,14 +1488,8 @@ fn classify_id_token(
                             | Type::Enum(_) => {
                                 return Some(SemanticTokenType::Type.as_u32());
                             }
-                            Type::Alias(_) => {
+                            Type::Alias(_) | Type::Func(_) => {
                                 return Some(SemanticTokenType::Function.as_u32());
-                            }
-                            Type::Func(func_def) => {
-                                return Some(match func_def.builtin_kind.form() {
-                                    FuncForm::Call => SemanticTokenType::Function.as_u32(),
-                                    FuncForm::Predicate => SemanticTokenType::String.as_u32(),
-                                });
                             }
                             Type::Unknown | Type::Boundaries(_) | Type::Deferred(_) => {
                                 return Some(SemanticTokenType::Type.as_u32());

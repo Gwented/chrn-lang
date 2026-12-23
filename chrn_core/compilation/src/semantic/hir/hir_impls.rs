@@ -60,7 +60,7 @@ pub enum FuncSpecificType {
 
 impl FuncSpecificType {
     pub fn from_builtin_func_kind(kind: BuiltinFuncKind, param_types: &[Self]) -> Self {
-        match kind.ret_type_behavior() {
+        match kind.ret_ty_behavior() {
             RetTypeBehavior::ArgIdx(idx) => param_types[idx as usize],
             RetTypeBehavior::Only(only) => only,
         }
@@ -128,7 +128,8 @@ impl FuncInstance {
     }
 }
 
-/// An implementation applied to another existing concept such as a `Symbol`
+/// Represents conceptual idea of applying changes to the set of data it's designated to alter,
+/// i.e., a `Symbol`
 #[derive(Debug)]
 pub struct ImplHir {
     /// `ImplId` of `self`

@@ -21,6 +21,7 @@ use lang::{
 };
 
 use crate::{
+    chrn_compiler::ChrnCompiler,
     chrn_config::{ChrnConfig, chrn_perf::ChrnPerfStage},
     id_tag_decls::{
         AliasTag, ConfigRootTag, DirectiveParameterizedTag, EnumTag, OptionAssignmentMemberTag,
@@ -32,7 +33,6 @@ use crate::{
         constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
         resolver_state::CompilerStage,
     },
-    chrn_compiler::ChrnCompiler,
     semantic::{
         canonical_repre::{CanonicalRepreOptions, GeneralIdentOption, IdentOption},
         compilation_unit::CompilationUnit,
@@ -91,13 +91,13 @@ impl<'a> ConstraintResolver<'a> {
                 CompilationUnit::Struct(sym_id) => self.resolve_struct(sym_id, env),
                 CompilationUnit::Enum(sym_id) => self.resolve_enum(sym_id, env),
                 CompilationUnit::Alias(sym_id) => self.resolve_alias(sym_id, env),
-                CompilationUnit::Var(sym_id) => self.resolve_var(sym_id, env),
                 CompilationUnit::ConfigRoot(impl_id) => self.resolve_cfg_root(impl_id, env),
                 CompilationUnit::DirectiveParameterized(impl_id) => {
                     self.resolve_param_directive(impl_id, env)
                 }
-                // Doesn't really do anything since it's just a plain expr
-                CompilationUnit::FreeExprHir(_) => (),
+                // Both only serve to make the above constructs easier to work with.
+                // `TypeResolver` has already compiled out their purpose.
+                CompilationUnit::Var(_) | CompilationUnit::FreeExprHir(_) => (),
             }
         }
 
@@ -208,25 +208,6 @@ impl<'a> ConstraintResolver<'a> {
         // May not need more here
 
         // debug_assert!(schema.preprocess_kind_from_inputs(&inputs).is_some());
-    }
-
-    // Needs:
-    //
-    // Maybe we can privacy check here so semantic information is still present, and the error is
-    // also present
-    fn resolve_var(&mut self, parent_sym_id: TaggedId<SymbolId, VarTag>, env: &ResolverEnv) {
-        // Not sure what this might need checked yet other than privacy
-        let sym = &self.compiler.syms[parent_sym_id.inner()];
-        let ast_id = sym.ast_id.expect(USER_SYMBOL_EXPECTED);
-        let abs_var = env.ast_info.get_var(ast_id);
-
-        // let val_info = self.compiler.get_var(sym_id);
-        // let ty = &self.compiler.types[val_info.type_id ].ty;
-
-        // Not sure what to do with this yet
-        // if let Type::Unknown = ty {
-        //     return Err(());
-        // }
     }
 
     //TODO: We need to track the current_sym_id for override so that it knows to target a member or

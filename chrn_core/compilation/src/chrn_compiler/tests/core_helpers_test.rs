@@ -15,11 +15,6 @@ use lang::types::{
 };
 
 use crate::{
-    lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
-    module::module_concepts::{
-        Import, ImportKind, Module, ModuleFlagMetadata, ModuleKind, UserModuleMetadata,
-    },
-    resolvers::typechecker::typechecker_concepts::ExpectedKindType,
     chrn_compiler::{
         ChrnCompiler,
         compiler_consts::{CORE_UNKNOWN, builtin_ty_to_id},
@@ -37,6 +32,11 @@ use crate::{
             },
         },
     },
+    lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
+    module::module_concepts::{
+        Import, ImportKind, Module, ModuleFlagMetadata, ModuleKind, UserModuleMetadata,
+    },
+    resolvers::typechecker::typechecker_concepts::ExpectedKindType,
     semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
     semantic::hir::{
         hir_concepts::{Type, TypeInfo, TypeKind},
@@ -391,29 +391,11 @@ fn core_funcs_follow_boundaries() {
 
         assert_eq!(func_def.builtin_kind, core_func.kind, "kind at {type_id:?}");
         assert_eq!(func_def.name_id, base.name_id, "name at {type_id:?}");
-        assert_eq!(
-            func_def.builtin_kind.form().is_callable(),
-            core_func.kind.form().is_callable(),
-            "is_callable at {type_id:?}"
-        );
         assert_eq!(func_def.flags, core_func.flags, "flags at {type_id:?}");
-        let is_assertion = matches!(
-            core_func.kind,
-            BuiltinFuncKind::StaticAssert | BuiltinFuncKind::Assert
-        );
-        assert_eq!(
-            func_def.flags.affects_type_constraint(),
-            !is_assertion,
-            "affects_type_constraint at {type_id:?}"
-        );
         assert_eq!(
             func_def.flags.needs_const_eval(),
             core_func.kind == BuiltinFuncKind::StaticAssert,
             "needs_const_eval at {type_id:?}"
-        );
-        assert_eq!(
-            func_def.type_constraints, core_func.type_constraints,
-            "type_constraints at {type_id:?}"
         );
         let layout = &func_def.arg_layout;
         let core_layout = &core_func.arg_layout;
@@ -513,7 +495,7 @@ fn core_predicates_have_fixed_bool_return_types() {
 
         assert!(
             matches!(
-                func_def.builtin_kind.ret_type_behavior(),
+                func_def.builtin_kind.ret_ty_behavior(),
                 RetTypeBehavior::Only(FuncSpecificType::Bool)
             ),
             "expected a fixed bool return type for {:?}",
@@ -573,10 +555,9 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
         };
 
         assert_eq!(func_def.builtin_kind, kind);
-        assert_eq!(func_def.flags, FuncDefFlags::NONE, "{kind:?}");
+        assert_eq!(func_def.flags, FuncDefFlags::FLAG_DEFAULT, "{kind:?}");
         assert_eq!(kind.to_classified(), operator, "{kind:?}");
         assert_eq!(kind.name_id(), name_id, "{kind:?}");
-        assert!(func_def.builtin_kind.form().is_callable(), "{kind:?}");
         assert!(func_def.instances.is_empty(), "{kind:?}");
         let layout = &func_def.arg_layout;
         assert_eq!(layout.args.len(), 2, "{kind:?}");

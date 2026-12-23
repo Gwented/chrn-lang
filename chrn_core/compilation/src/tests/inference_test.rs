@@ -244,7 +244,7 @@ fn infer_val_rejects_nested_empty_array() {
 #[should_panic(expected = "not yet implemented")]
 fn infer_val_func_is_unsupported() {
     let mut compiler = core_only_compiler();
-    let name_id = intern::INTERNED_IS_EMPTY.into_tagged::<UTF8Tag>();
+    let name_id = intern::INTERNED_ASSERT.into_tagged::<UTF8Tag>();
     let sym_id = compiler.intrinsic_registry.glob_implicit_idents[&name_id];
 
     infer_type_from_val(&mut compiler, &Value::Func(sym_id));

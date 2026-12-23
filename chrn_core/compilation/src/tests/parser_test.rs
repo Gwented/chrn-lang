@@ -1089,8 +1089,8 @@ fn parse_expr_call_with_args() {
 }
 
 #[test]
-fn parse_predicate_call_preserves_conditions_and_following_declarations() {
-    let text = "front->\nfield: i8 [range(i8::MIN, i8::MAX), !is_empty()]\nafter: bool";
+fn parse_function_calls_in_conditions_preserves_following_declarations() {
+    let text = "front->\nfield: i8 [range(i8::MIN, i8::MAX), !check()]\nafter: bool";
     let (ast, diags, interner) = parse_text_with_diags(text);
     assert!(diags.is_empty(), "{diags:?}");
     let items = section_items(&ast, SectionKind::Front);
@@ -1129,20 +1129,20 @@ fn parse_predicate_call_preserves_conditions_and_following_declarations() {
         );
     }
     let AstExpr::Unary(unary) = &field.conds[1].inner else {
-        panic!("expected negated predicate, got {:?}", field.conds[1].inner);
+        panic!("expected negated call, got {:?}", field.conds[1].inner);
     };
     assert_eq!(unary.op, UnaryOp::Not);
     let AstExpr::Call { caller: func, args } = &unary.sp_expr.inner else {
-        panic!("expected is_empty call, got {:?}", unary.sp_expr.inner);
+        panic!("expected check call, got {:?}", unary.sp_expr.inner);
     };
     assert!(args.is_empty());
     let AstExpr::Var(id) = func.inner else {
-        panic!("expected is_empty callee, got {:?}", func.inner);
+        panic!("expected check callee, got {:?}", func.inner);
     };
-    assert_eq!(interner.extract_utf8_str(id), "is_empty");
+    assert_eq!(interner.extract_utf8_str(id), "check");
     assert_eq!(
         &text[field.conds[1].span.range_exclusive_usize()],
-        "!is_empty()"
+        "!check()"
     );
     let after = ast.get_typedef(items[1]);
     assert_eq!(interner.extract_utf8_str(after.name_id), "after");

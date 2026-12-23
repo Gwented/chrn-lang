@@ -30,7 +30,7 @@ pub(crate) fn callable_func<'a>(compiler: &'a ChrnCompiler, sym: &Symbol) -> Opt
     };
     let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
     match &compiler.types[checked.inner].ty {
-        Type::Func(func) if func.builtin_kind.form().is_callable() => Some(func),
+        Type::Func(func) => Some(func),
         _ => None,
     }
 }

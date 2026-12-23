@@ -716,7 +716,7 @@ fn config_option_completion_inserts_assignment_syntax() {
     assert_eq!(item.insert_text.as_deref(), Some("idents = "));
 }
 
-/// A call-capable predicate is completed as a call only in a condition. Snippet
+/// A function is completed as a call in a condition. Snippet
 /// syntax must never be sent to clients that do not advertise snippet support.
 #[tokio::test(start_paused = true)]
 async fn condition_function_completion_respects_client_snippet_support() {
@@ -747,7 +747,7 @@ async fn condition_function_completion_respects_client_snippet_support() {
 }
 
 #[test]
-fn predicate_completion_preserves_existing_arguments_after_trivia() {
+fn condition_function_completion_preserves_existing_arguments_after_trivia() {
     Builder::new_current_thread()
         .enable_all()
         .start_paused(true)
@@ -778,7 +778,7 @@ fn predicate_completion_preserves_existing_arguments_after_trivia() {
                     .unwrap_or_else(|| panic!("{call}: range is offered: {items:?}"));
                 assert_eq!(item.insert_text_format, None, "{call}");
                 let Some(CompletionTextEdit::Edit(edit)) = &item.text_edit else {
-                    panic!("{call}: expected an edit for the predicate name");
+                    panic!("{call}: expected an edit for the function name");
                 };
                 let mut end = start;
                 end.character += replaced.len() as u32;

@@ -13,12 +13,12 @@ use lang::{
 };
 
 use crate::{
+    chrn_compiler::ChrnCompiler,
     id_tag_decls::{
         AliasTag, EnumTag, FieldTag, FuncDefTag, FuncInstanceTag, StructTag, TypeDefTag, VarTag,
         VariantTag,
     },
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
-    chrn_compiler::ChrnCompiler,
     semantic::hir::{
         hir_concepts::Type,
         hir_exprs::Param,
@@ -465,14 +465,9 @@ pub struct FuncDef {
     //TODO: Remove this it's padding and shuold be accessed by symbol.
     pub name_id: InternedIdUTF8,
     pub builtin_kind: BuiltinFuncKind,
-    //TODO: The issue is predicates don't have parameters, they just expect the current user to
-    //fulfill the constraint then implicitly applies itself to it. Maybe just keep this as all for
-    //call syntax functions?
-    //TODO: Should probably be an enum instead so we know if log(self) to perform something more
-    //specific like constrianing furtehr
-    pub type_constraints: TypeBoundaryFlags,
     pub flags: FuncDefFlags,
     pub arg_layout: FuncArgLayout,
+    /// Child functions using `Self` as their definition
     pub instances: Vec<TaggedId<ImplMemberId, FuncInstanceTag>>,
 }
 
@@ -481,7 +476,6 @@ impl FuncDef {
         self_id: TaggedId<SymbolId, FuncDefTag>,
         name_id: InternedIdUTF8,
         builtin_kind: BuiltinFuncKind,
-        type_constraints: TypeBoundaryFlags,
         arg_layout: FuncArgLayout,
         flags: FuncDefFlags,
         instances: Vec<TaggedId<ImplMemberId, FuncInstanceTag>>,
@@ -490,7 +484,6 @@ impl FuncDef {
             self_id,
             name_id,
             builtin_kind,
-            type_constraints,
             flags,
             arg_layout,
             instances,
@@ -511,21 +504,12 @@ pub struct FuncDefFlags {
 }
 
 impl FuncDefFlags {
-    pub const NONE: Self = Self::new(0);
-    //TODO: After alias find out if this should be removed. VERY close to removal.
-    /// Given: `x: i32 [is_empty]`
-    /// is_empty's usage in this example directly depends on the type of self.
-    /// But given "log(x)", it would not be dependent on self, meaning it should be ignored
-    pub const FLAG_AFFECTS_TYPE_CONSTRAINT: Self = Self::new(1 << 0);
+    pub const FLAG_DEFAULT: Self = Self::new(1 << 0);
     /// Calls to this function require constant evaluation.
     pub const FLAG_NEEDS_CONST_EVAL: Self = Self::new(1 << 1);
 
     pub const fn new(flags: u32) -> Self {
         Self { flags }
-    }
-
-    pub const fn affects_type_constraint(self) -> bool {
-        (self.flags & Self::FLAG_AFFECTS_TYPE_CONSTRAINT.flags) != 0
     }
 
     pub const fn needs_const_eval(self) -> bool {
@@ -646,11 +630,6 @@ pub enum RetTypeBehavior {
     Only(FuncSpecificType),
 }
 
-pub enum FuncForm {
-    Call,
-    Predicate,
-}
-
 impl BuiltinFuncKind {
     /// Returns the `InternedIdUTF8` associated with `Self`
     pub const fn name_id(self) -> InternedIdUTF8 {
@@ -675,12 +654,7 @@ impl BuiltinFuncKind {
         id.into_tagged::<UTF8Tag>()
     }
 
-    // It depends on the actual return type though. If we insert logn(2, 8) we will get an int,
-    // input 9 is float, maybe we just return float by default? require ilogn?
-    //
-    // Could make it so we just delay inference until we get a return type. <- Like this idea but
-    // we'll just do float by default for now.
-    pub fn ret_type_behavior(self) -> RetTypeBehavior {
+    pub fn ret_ty_behavior(self) -> RetTypeBehavior {
         match self {
             //Not sure about this
             BuiltinFuncKind::Add
@@ -701,37 +675,9 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::ILog => RetTypeBehavior::Only(FuncSpecificType::Integer),
         }
     }
-
-    pub fn form(self) -> FuncForm {
-        match self {
-            BuiltinFuncKind::Equals
-            | BuiltinFuncKind::Range
-            | BuiltinFuncKind::StartsW
-            | BuiltinFuncKind::EndsW
-            | BuiltinFuncKind::Contains
-            | BuiltinFuncKind::Add
-            | BuiltinFuncKind::Sub
-            | BuiltinFuncKind::Mult
-            | BuiltinFuncKind::Div
-            | BuiltinFuncKind::Abs
-            | BuiltinFuncKind::Log
-            | BuiltinFuncKind::StaticAssert
-            | BuiltinFuncKind::Assert
-            | BuiltinFuncKind::ILog => FuncForm::Call,
-            BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => FuncForm::Predicate,
-        }
-    }
 }
 
-impl FuncForm {
-    pub fn is_callable(self) -> bool {
-        match self {
-            FuncForm::Call => true,
-            FuncForm::Predicate => false,
-        }
-    }
-}
-
+// Remove?
 impl ChrnClassifiable for BuiltinFuncKind {
     fn to_classified(&self) -> ChrnClassified {
         match self {

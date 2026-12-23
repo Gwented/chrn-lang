@@ -37,8 +37,9 @@ fake := "2"
 // Maybe we should allow "2." to be typed as floats.
 // f := -abs(8.0)
 
-// `known_later`/`chrn` not emitting an error like `known` is
-known := 3
+// outcast := cast(f32, 3)
+// Maybe this one
+// incast := 3.to_f64()
 // other := known(2)
 //
 // f := core::math::abs(-899)
@@ -59,7 +60,6 @@ known := 3
 // Need to be able to have single statements like this
 
 // New gimmick where I add 900 functions and call it progress
-static_assert((a - (a - b)) == b)
 a := 6 b := 4
 // VALID C CODE
 a a a a a a a
@@ -71,8 +71,6 @@ a a a a a a a
 // fn x(): i32 = {}
 
 e#3 := 2 + 2 // Should be 3
-
-static_assert(e#3 == 3)
 
 // Are you sure?
 // lazy bind ""
@@ -86,7 +84,6 @@ static_assert(e#3 == 3)
 // realy do this. Gwented.
 // HOW DOES IT KNOW MY NAME??
 // c_str:="chrn"[4]
-chrn_arr := ['c', 'h', 'e', 'r', 'n'][0]
 // b := b"I'm a conveniently typed array of bytes"
 //type `Tuple<ArbitraryInt, ArbitraryInt, ArbitraryInt, str, ArbitraryInt>`
 //cannot apply `==` to type `Tuple<ArbitraryInt, str, ArbitraryInt, str, ArbitraryInt>`
@@ -100,6 +97,8 @@ chrn_arr := ['c', 'h', 'e', 'r', 'n'][0]
 cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
 // Maybe ignore me
 // set := {2, 3}
+// Maybe
+// new_set(2, 3)
 
 /* Why does this not report the duplicate xs but reports the print values?
 let x = 'h'

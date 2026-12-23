@@ -1,25 +1,9 @@
-// import "../chrn_core/chrn_tests/def.chrn"
-
-nest->
-    struct First {second: Second}
-    struct Second {third: Third}
-    struct Third {fourth: Fourth}
-    struct Fourth {val: i32}
+// Want to allow something like this where anything can depend on self without being IN the
+// condition block.
+// Sure
+x := self + 3
+front-> ptr: u8, capacity: uptr, len: uptr [/*self > 1*/]
 complex->
-    // With arrows this is:
-    /*First=>second=>third=>fourth {
-        val {
-            idents = "different"
-        }
-    }*/
-    // Without them:
-    // First { second { third { fourth { val { idents = "different" } } } } }
-
-    // Does not have to be at root:
-    /*First {
-        second {
-            third=>fourth {
-                val { idents = "different" }
-            }
-        }
-    }*/
+for ptr { idents = ["_ptr", "__ptr"] }
+for capacity { idents = ["cap", "_cap", "_capacity"] }
+for len { idents = ["length", "_len", "_length"] }

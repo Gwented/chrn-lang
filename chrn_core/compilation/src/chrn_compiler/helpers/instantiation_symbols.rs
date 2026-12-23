@@ -158,7 +158,6 @@ pub enum InstantiationTypeKind {
 #[derive(Debug, Clone)]
 pub struct InstantiationFunc {
     pub kind: BuiltinFuncKind,
-    pub type_constraints: TypeBoundaryFlags,
     pub flags: FuncDefFlags,
     pub arg_layout: InstantiationFuncArgLayout,
 }
@@ -166,13 +165,11 @@ pub struct InstantiationFunc {
 impl InstantiationFunc {
     pub const fn new(
         kind: BuiltinFuncKind,
-        type_constraints: TypeBoundaryFlags,
         flags: FuncDefFlags,
         arg_layout: InstantiationFuncArgLayout,
     ) -> Self {
         Self {
             kind,
-            type_constraints,
             flags,
             arg_layout,
         }
@@ -187,7 +184,6 @@ impl InstantiationFunc {
             sym_id,
             name_id,
             self.kind,
-            self.type_constraints,
             self.arg_layout.to_arg_layout(),
             self.flags,
             Vec::new(),

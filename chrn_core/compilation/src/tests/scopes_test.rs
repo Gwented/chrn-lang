@@ -667,6 +667,10 @@ fn qualified_user_module_does_not_gain_implicit_builtin_values() {
 }
 
 #[test]
-fn qualified_core_predicate_functions_resolve() {
-    resolve_single_module("front->\n field: str [core::funcs::is_empty]", Stage::Type).expect_ok();
+fn qualified_core_function_resolves_in_condition() {
+    resolve_single_module(
+        "front->\n field: str [core::funcs::assert(true)]",
+        Stage::Type,
+    )
+    .expect_ok();
 }

@@ -375,13 +375,9 @@ fn type_symbol_hover(
         }
         Type::Func(func_def) => {
             let doc = Document::func_docs(func_def.builtin_kind);
-            if func_def.builtin_kind.form().is_callable() {
-                let name = interner.extract_utf8_str(sym.name_id);
-                let signature = signature_label(name, &builtin_params(func_def));
-                doc.compose_with_signature(&signature)
-            } else {
-                doc.compose()
-            }
+            let name = interner.extract_utf8_str(sym.name_id);
+            let signature = signature_label(name, &builtin_params(func_def));
+            doc.compose_with_signature(&signature)
         }
         _ => {
             let t = format_type_declaration(compiler, interner, type_id);
