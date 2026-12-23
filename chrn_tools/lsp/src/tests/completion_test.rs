@@ -1033,11 +1033,16 @@ fn callable_completion_reports_parameter_names_and_types() {
 
             for (typed, label, detail, insertion) in [
                 ("::ab", "abs(..)", "abs(x: Numeric)", Some("abs")),
-                ("::il", "ilog(..)", "ilog(base: Integer, x: Integer)", Some("ilog")),
+                (
+                    "::il",
+                    "ilog(..)",
+                    "ilog(base: Integer, x: Integer)",
+                    Some("ilog"),
+                ),
                 (
                     "::Ran",
                     "Range(..)",
-                    "Range(inclusive: Numeric + type of self, exclusive: Numeric + type of self)",
+                    "Range(start: Numeric + type of self, end: Numeric + type of self)",
                     Some("Range"),
                 ),
             ] {
@@ -1057,7 +1062,10 @@ fn callable_completion_reports_parameter_names_and_types() {
                 let Some(Documentation::MarkupContent(doc)) = &item.documentation else {
                     panic!("{label}: expected Markdown documentation");
                 };
-                assert!(doc.value.starts_with(&format!("```chrn\n{detail}\n```")), "{label}");
+                assert!(
+                    doc.value.starts_with(&format!("```chrn\n{detail}\n```")),
+                    "{label}"
+                );
                 assert_eq!(item.insert_text.as_deref(), insertion, "{label}");
                 assert_eq!(item.insert_text_format, None, "{label}");
             }
@@ -1175,7 +1183,10 @@ async fn static_access_on_an_intrinsic_namespace_offers_extern_types() {
         int.kind,
         Some(tower_lsp::lsp_types::CompletionItemKind::CLASS)
     );
-    assert_eq!(int.insert_text, None, "extern types remain terminal symbols");
+    assert_eq!(
+        int.insert_text, None,
+        "extern types remain terminal symbols"
+    );
     let Some(CompletionTextEdit::Edit(edit)) = &int.text_edit else {
         panic!("qualified completion replaces the type prefix");
     };

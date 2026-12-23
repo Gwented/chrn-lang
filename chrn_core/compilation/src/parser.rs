@@ -95,10 +95,11 @@ pub fn parse(
                     let item = Item::Decl(AbstractDecl::Var(abs_var));
                     ast_info.push_item(SectionKind::Neutral, item);
                 }
+                // consume_trailing_semicolon(&mut ctx);
                 continue;
             }
             _ => (),
-        }
+        };
 
         let tok = ctx.peek_tok();
         match tok {
@@ -154,6 +155,7 @@ pub fn parse(
                         let item = Item::Decl(AbstractDecl::Var(abs_var));
                         ast_info.push_item(SectionKind::Neutral, item);
                     }
+                    // consume_trailing_semicolon(&mut ctx);
                 }
                 Keyword::Import => {
                     if !is_priv {
@@ -1460,24 +1462,6 @@ fn parse_postfix(
                 },
                 span,
             );
-        } else if ctx.peek_kind() == TokenKind::Id && ctx.peek_ahead(1).tok == Token::OParen {
-            let call_start = ctx.advance_span();
-            ctx.advance_tok();
-
-            let args = parse_call_args(ctx, budget, interner)?;
-            let span = SourceSpan::new(
-                ctx.region.self_id,
-                call_start.start,
-                ctx.peek_behind(1).span.end,
-            );
-
-            lhs = SpannedContainer::new(
-                AstExpr::Call {
-                    caller: Box::new(lhs),
-                    args,
-                },
-                span,
-            );
         } else if ctx.peek_tok() == Token::Dot && ctx.peek_ahead(1).tok.kind() == TokenKind::Id {
             ctx.advance_tok();
 
@@ -1665,32 +1649,6 @@ fn parse_primary(
             return Err(Token::Poison);
         }
     }
-}
-
-fn parse_call_args(
-    ctx: &mut ParserContext,
-    budget: &ParserBudget,
-    interner: &Intern,
-) -> Result<Vec<SpannedContainer<AstExpr>>, Token> {
-    let mut args: Vec<SpannedContainer<AstExpr>> = Vec::new();
-
-    if ctx.peek_tok() == Token::CParen {
-        ctx.advance_tok();
-        return Ok(args);
-    }
-
-    // Why did it take this long just to turn an expect into an if and get emergent trailing commas
-    // Ok.
-    while ctx.peek_tok() != Token::CParen {
-        let arg = parse_expr(ctx, 0, budget, interner)?;
-        args.push(arg);
-
-        if ctx.peek_tok() == Token::Comma {
-            ctx.advance_tok();
-        }
-    }
-
-    Ok(args)
 }
 
 fn parse_unary(
@@ -1897,7 +1855,7 @@ fn parse_change(
     parse_multi_assign_type(ctx, budget, interner)
 }
 
-/// For parsing multi-assign which looks like "TypeExpr, TypeExpr = TypeExpr"
+/// For parsing multi-assign which looks like "TypeExpr, TypeExpr, ... = TypeExpr"
 /// Only currently used for `override`.
 ///
 /// Given: "i32, u32 = python::str" this starts at "i32".
@@ -2602,9 +2560,17 @@ fn parse_export(ctx: &mut ParserContext, interner: &Intern) -> Result<bool, ()> 
     Ok(is_priv)
 }
 
-/// Consumes trailing comma if present, otherwise does nothing
+/// Consumes trailing comma if present
 fn consume_trailing_comma(ctx: &mut ParserContext) {
     if ctx.peek_tok() == Token::Comma {
+        ctx.advance_tok();
+    }
+}
+
+/// Consumes trailing semicolon if present
+/// NOTE: UNUSED
+fn consume_trailing_semicolon(ctx: &mut ParserContext) {
+    if ctx.peek_tok() == Token::Semicolon {
         ctx.advance_tok();
     }
 }

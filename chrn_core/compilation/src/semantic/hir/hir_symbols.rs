@@ -471,12 +471,7 @@ pub struct FuncDef {
     //TODO: Should probably be an enum instead so we know if log(self) to perform something more
     //specific like constrianing furtehr
     pub type_constraints: TypeBoundaryFlags,
-    /// Given:
-    /// x: i32 [IsEmpty]
-    /// IsEmpty's usage in this example directly depends on the type of self.
-    /// But given "Log(x)", it would not be dependent on self, meaning it should be ignored in
-    /// regards to
-    pub affects_type_constraint: bool,
+    pub flags: FuncDefFlags,
     pub arg_layout: FuncArgLayout,
     pub instances: Vec<TaggedId<ImplMemberId, FuncInstanceTag>>,
 }
@@ -488,7 +483,7 @@ impl FuncDef {
         builtin_kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
         arg_layout: FuncArgLayout,
-        affects_type_constraint: bool,
+        flags: FuncDefFlags,
         instances: Vec<TaggedId<ImplMemberId, FuncInstanceTag>>,
     ) -> FuncDef {
         FuncDef {
@@ -496,23 +491,44 @@ impl FuncDef {
             name_id,
             builtin_kind,
             type_constraints,
-            affects_type_constraint,
+            flags,
             arg_layout,
             instances,
         }
     }
 }
 
-// Staying an enum just in caaaaaaaaaaaaaaaaaase
-#[derive(Debug)]
-pub enum FuncDefKind {
-    /// Must have len > 0
-    Instances(Vec<TaggedId<ImplMemberId, FuncInstanceTag>>),
-}
-
 impl ChrnClassifiable for FuncDef {
     fn to_classified(&self) -> ChrnClassified {
         ChrnClassified::Func
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FuncDefFlags {
+    flags: u32,
+}
+
+impl FuncDefFlags {
+    pub const NONE: Self = Self::new(0);
+    //TODO: After alias find out if this should be removed. VERY close to removal.
+    /// Given: `x: i32 [IsEmpty]`
+    /// IsEmpty's usage in this example directly depends on the type of self.
+    /// But given "Log(x)", it would not be dependent on self, meaning it should be ignored
+    pub const FLAG_AFFECTS_TYPE_CONSTRAINT: Self = Self::new(1 << 0);
+    /// Calls to this function require constant evaluation.
+    pub const FLAG_NEEDS_CONST_EVAL: Self = Self::new(1 << 1);
+
+    pub const fn new(flags: u32) -> Self {
+        Self { flags }
+    }
+
+    pub const fn affects_type_constraint(self) -> bool {
+        (self.flags & Self::FLAG_AFFECTS_TYPE_CONSTRAINT.flags) != 0
+    }
+
+    pub const fn needs_const_eval(self) -> bool {
+        (self.flags & Self::FLAG_NEEDS_CONST_EVAL.flags) != 0
     }
 }
 
@@ -616,6 +632,7 @@ pub enum BuiltinFuncKind {
     Log,
     ILog,
     Abs,
+    StaticAssert,
     // ILog,
     // Ln
 }
@@ -650,6 +667,7 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::Log => intern::INTERNED_LOG,
             BuiltinFuncKind::ILog => intern::INTERNED_ILOG,
             BuiltinFuncKind::Abs => intern::INTERNED_ABS,
+            BuiltinFuncKind::StaticAssert => intern::INTERNED_STATIC_ASSERT,
         };
         id.into_tagged::<UTF8Tag>()
     }
@@ -676,6 +694,7 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Equals => RetTypeBehavior::Only(FuncSpecificType::Bool),
             BuiltinFuncKind::Log => RetTypeBehavior::Only(FuncSpecificType::Float),
             BuiltinFuncKind::ILog => RetTypeBehavior::Only(FuncSpecificType::Integer),
+            BuiltinFuncKind::StaticAssert => RetTypeBehavior::Only(FuncSpecificType::Bool),
         }
     }
 
@@ -692,6 +711,7 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Div
             | BuiltinFuncKind::Abs
             | BuiltinFuncKind::Log
+            | BuiltinFuncKind::StaticAssert
             | BuiltinFuncKind::ILog => FuncForm::Call,
             BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => FuncForm::Predicate,
         }
@@ -724,6 +744,7 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::Log => ChrnClassified::FuncLog,
             BuiltinFuncKind::ILog => ChrnClassified::FuncILog,
             BuiltinFuncKind::Abs => ChrnClassified::FuncAbs,
+            BuiltinFuncKind::StaticAssert => ChrnClassified::FuncStaticAssert,
         }
     }
 }

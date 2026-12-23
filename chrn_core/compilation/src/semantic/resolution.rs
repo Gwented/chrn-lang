@@ -5,6 +5,8 @@ use chrn_utils::intern::{Intern, UTF8Tag};
 pub(crate) mod resolution_concepts;
 pub(crate) mod resolution_helpers;
 
+use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
+use chrn_utils::source_utils::source_diagnostic::{DiagnosticLevel, SourceDiagnostic};
 use chrn_utils::{
     id_types::TypeId, intern, source_utils::source_span::SourceSpan,
     utils::containers::SpannedContainer,
@@ -18,6 +20,7 @@ use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind};
 use crate::semantic::evaluator::{self, BinaryOpResult};
 use crate::semantic::hir::hir_symbols::{BuiltinFuncKind, hir_funcs};
+use crate::semantic::preset_reporter::preset_err::PresetErr;
 use crate::semantic::resolution::resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult};
 use crate::semantic::values::{CONST_VALUE_EXPECTED, Value};
 use crate::{
@@ -470,6 +473,7 @@ pub fn resolve_func(
     args: &[ExprId],
     interner: &mut Intern,
     cfg: &ChrnConfig,
+    env: &ResolverEnv,
 ) -> ResolveFuncResult {
     match kind {
         BuiltinFuncKind::Add
@@ -583,12 +587,40 @@ pub fn resolve_func(
             };
             ResolveFuncResult::Val(val)
         }
+        BuiltinFuncKind::StaticAssert => {
+            debug_assert_eq!(args.len(), 1);
+            let arg_expr = &compiler.exprs[args[0]];
+            let arg_const_val_id = arg_expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);
+            let arg_const_val = &compiler.vals[arg_const_val_id];
+            let Value::Bool(ok) = *arg_const_val else {
+                unreachable!()
+            };
+
+            // What if we just returned nil for fun?
+            if ok {
+                ResolveFuncResult::ValueId(arg_const_val_id)
+            } else {
+                // Would this be of use where `{}` is just the full expr?
+                // let core_msg = "assertion `{}` failed";
+                let core_msg = "assertion failed";
+                // What if we had like DELAYED source diagnostic creation to not force env to be somewhere?
+                let arg_span = arg_expr.meta.expect_user().span;
+                let builder = SourceDiagnostic::builder(
+                    None,
+                    DiagnosticLevel::Error,
+                    core_msg,
+                    env.region.src_id,
+                )
+                .add_annotation(arg_span, AnnotationKind::Primary, None);
+                ResolveFuncResult::Preset(PresetErr::General(builder))
+            }
+        }
     }
 }
 
 // I KNOW WHAT THIS LOOKS LIKE BUT IT MIGHT BECOME MORE THAN THIS SO IT STILL GETS ITS OWN FUNCTION
 /// Resolves directive
-pub fn resolve_directive(
+pub fn resolve_unparameterized_directive(
     abs_directive: &AbstractDirectiveUnparameterized,
 ) -> Option<DirectiveUnparameterized> {
     DirectiveUnparameterized::try_from_interned_str(abs_directive.sp_name_id.inner)

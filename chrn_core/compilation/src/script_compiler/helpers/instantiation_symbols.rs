@@ -14,14 +14,11 @@ use crate::{
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
-        hir::{
-            hir_impls::FuncSpecificType,
-            hir_symbols::{
-                BuiltinFuncKind, FuncDef, FuncDefKind, Symbol, SymbolKind, SymbolOrigin,
-                hir_funcs::{
-                    FuncArg, FuncArgLayout, FuncArgTypeConstraint, FuncArgValConstraint,
-                    HigherFuncArgConstraint,
-                },
+        hir::hir_symbols::{
+            BuiltinFuncKind, FuncDef, FuncDefFlags, Symbol, SymbolKind, SymbolOrigin,
+            hir_funcs::{
+                FuncArg, FuncArgLayout, FuncArgTypeConstraint, FuncArgValConstraint,
+                HigherFuncArgConstraint,
             },
         },
         values::Value,
@@ -162,7 +159,7 @@ pub enum InstantiationTypeKind {
 pub struct InstantiationFunc {
     pub kind: BuiltinFuncKind,
     pub type_constraints: TypeBoundaryFlags,
-    pub affects_type_constraint: bool,
+    pub flags: FuncDefFlags,
     pub arg_layout: InstantiationFuncArgLayout,
 }
 
@@ -170,13 +167,13 @@ impl InstantiationFunc {
     pub const fn new(
         kind: BuiltinFuncKind,
         type_constraints: TypeBoundaryFlags,
-        affects_type_constraint: bool,
+        flags: FuncDefFlags,
         arg_layout: InstantiationFuncArgLayout,
     ) -> Self {
         Self {
             kind,
             type_constraints,
-            affects_type_constraint,
+            flags,
             arg_layout,
         }
     }
@@ -192,7 +189,7 @@ impl InstantiationFunc {
             self.kind,
             self.type_constraints,
             self.arg_layout.to_arg_layout(),
-            self.affects_type_constraint,
+            self.flags,
             Vec::new(),
         )
     }

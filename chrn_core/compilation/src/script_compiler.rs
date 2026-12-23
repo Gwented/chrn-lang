@@ -67,8 +67,8 @@ use crate::{
                 MultiTypeAssignment, OptionAssignmentMember, OptionAssignmentRoot,
             },
             hir_symbols::{
-                AliasDef, EnumDef, FieldRepre, FuncDef, FuncDefKind, MemberSymbolKind, StructDef,
-                Symbol, SymbolKind, SymbolOrigin, TypeDef, VarDef, VariableMetadata, VariableState,
+                AliasDef, EnumDef, FieldRepre, FuncDef, MemberSymbolKind, StructDef, Symbol,
+                SymbolKind, SymbolOrigin, TypeDef, VarDef, VariableMetadata, VariableState,
                 VariantRepre,
             },
         },

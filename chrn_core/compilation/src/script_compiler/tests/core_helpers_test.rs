@@ -43,8 +43,8 @@ use crate::{
         hir_exprs::{ExprHir, ResolvedExpr, ResolvedExprMetadata},
         hir_impls::FuncSpecificType,
         hir_symbols::{
-            BuiltinFuncKind, RetTypeBehavior, Symbol, SymbolKind, SymbolOrigin, VarDef,
-            VariableMetadata, VariableState,
+            BuiltinFuncKind, FuncDefFlags, RetTypeBehavior, Symbol, SymbolKind, SymbolOrigin,
+            VarDef, VariableMetadata, VariableState,
             hir_funcs::{FuncArgTypeConstraint, HigherFuncArgConstraint},
         },
     },
@@ -396,9 +396,17 @@ fn core_funcs_follow_boundaries() {
             core_func.kind.form().is_callable(),
             "is_callable at {type_id:?}"
         );
+        assert_eq!(func_def.flags, core_func.flags, "flags at {type_id:?}");
+        let is_static_assert = core_func.kind == BuiltinFuncKind::StaticAssert;
         assert_eq!(
-            func_def.affects_type_constraint, core_func.affects_type_constraint,
+            func_def.flags.affects_type_constraint(),
+            !is_static_assert,
             "affects_type_constraint at {type_id:?}"
+        );
+        assert_eq!(
+            func_def.flags.needs_const_eval(),
+            is_static_assert,
+            "needs_const_eval at {type_id:?}"
         );
         assert_eq!(
             func_def.type_constraints, core_func.type_constraints,
@@ -562,6 +570,7 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
         };
 
         assert_eq!(func_def.builtin_kind, kind);
+        assert_eq!(func_def.flags, FuncDefFlags::NONE, "{kind:?}");
         assert_eq!(kind.to_classified(), operator, "{kind:?}");
         assert_eq!(kind.name_id(), name_id, "{kind:?}");
         assert!(func_def.builtin_kind.form().is_callable(), "{kind:?}");

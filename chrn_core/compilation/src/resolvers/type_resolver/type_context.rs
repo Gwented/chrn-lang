@@ -1,13 +1,14 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrn_utils::{
-    id_types::{ExprId, SymbolId},
+    id_types::{ExprId, SymbolId, ValueInfoId},
     intern::Intern,
     source_utils::source_diagnostic::SourceDiagnosticSummary,
 };
 
 use crate::{
     chrn_config::ChrnConfig, resolvers::resolver_env::ResolverEnv, script_compiler::ScriptCompiler,
+    semantic::compilation_unit::CompilationUnit,
 };
 
 // The idea here is to store a symbol that points to an expression at the bottom of a tree.
@@ -22,6 +23,8 @@ pub struct TypeContext {
     /// Whether or not the context should be checked. This is to prevent unconditional checks where
     /// possible.
     pub(super) needs_check: bool,
+    /// Stores values that should emit an error if not resolvable at comptime
+    pub(super) needs_const_eval: HashSet<ExprId>,
     /// Queue of symbols that another symbol depends on which has not been resolved yet.
     /// Example: If we have, "let y = x + 2" we do not know the value of x yet, so x is stored as a
     /// symbol that is unresolved, y is pushed as a symbol that will be resolved later within the
@@ -33,6 +36,7 @@ impl TypeContext {
     pub fn new() -> TypeContext {
         TypeContext {
             needs_check: false,
+            needs_const_eval: HashSet::new(),
             sym_queue: HashMap::new(),
         }
     }
@@ -56,6 +60,7 @@ pub(super) struct PendingEnv<'a> {
     pub compiler: &'a mut ScriptCompiler,
     pub cfg: &'a mut ChrnConfig,
     pub summary: &'a mut SourceDiagnosticSummary,
+    pub needs_const_eval: &'a mut HashSet<ExprId>,
     pub interner: &'a mut Intern,
 }
 
@@ -64,11 +69,13 @@ impl<'a> PendingEnv<'a> {
         compiler: &'a mut ScriptCompiler,
         cfg: &'a mut ChrnConfig,
         summary: &'a mut SourceDiagnosticSummary,
+        needs_const_eval: &'a mut HashSet<ExprId>,
         interner: &'a mut Intern,
     ) -> Self {
         Self {
             compiler,
             cfg,
+            needs_const_eval,
             summary,
             interner,
         }

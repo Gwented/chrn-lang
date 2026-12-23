@@ -39,7 +39,8 @@ pub(crate) fn builtin_params(func: &FuncDef) -> Vec<String> {
     let names: &[&str] = match func.builtin_kind {
         BuiltinFuncKind::Abs => &["x"],
         BuiltinFuncKind::Log | BuiltinFuncKind::ILog => &["base", "x"],
-        BuiltinFuncKind::Range => &["inclusive", "exclusive"],
+        BuiltinFuncKind::StaticAssert => &["cond"],
+        BuiltinFuncKind::Range => &["start", "end"],
         BuiltinFuncKind::Add
         | BuiltinFuncKind::Sub
         | BuiltinFuncKind::Mult
@@ -47,7 +48,7 @@ pub(crate) fn builtin_params(func: &FuncDef) -> Vec<String> {
         BuiltinFuncKind::Contains
         | BuiltinFuncKind::StartsW
         | BuiltinFuncKind::EndsW
-        | BuiltinFuncKind::Equals => &["value"],
+        | BuiltinFuncKind::Equals => &["x"],
         BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => &[],
     };
     func.arg_layout

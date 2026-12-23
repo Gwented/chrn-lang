@@ -15,6 +15,8 @@
 mod cfg_context;
 pub mod type_context;
 
+use std::collections::HashSet;
+
 use chrn_utils::PROVEN_INVARIANT;
 use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
@@ -82,8 +84,7 @@ use crate::semantic::hir::hir_symbols::hir_funcs::{
     FuncArgLayout, FuncArgTypeConstraint, FuncArgValConstraint, HigherFuncArgConstraint,
 };
 use crate::semantic::hir::hir_symbols::{
-    FuncDefKind, Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata,
-    VariableState,
+    Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata, VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
     FuncError, IndexError, LookupError, NumericLimitSpans, PresetErr, PresetErrReturn,
@@ -156,6 +157,26 @@ impl<'res> TypeResolver<'res> {
         }
     }
 
+    // No syntactic representation exists currently to even type something that could make it here
+    // so won't handle until aactually dooable
+    /// Finalizes const evaluation related diagnostics if needed
+    pub fn finish(self) -> SourceDiagnosticSummary {
+        // The diagnostics are always emptied each `resolve()` so no point in using the one owned by
+        // `self` if we're just going to transfer to a variable for ownership purposes
+        let summary = SourceDiagnosticSummary::default();
+        for expr_id in self.ty_ctx.needs_const_eval {
+            todo!("Finish me when I'm reachable");
+            let expr = &self.compiler.exprs[expr_id];
+            let span = expr.meta.expect_user().span;
+            let core_msg = "cannot be evaluated at compile time";
+            let builder =
+                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, todo!())
+                    .add_annotation(span, AnnotationKind::Primary, None);
+            summary.push_diag(builder.build());
+        }
+        summary
+    }
+
     //TODO: Refactor complex. It should only allow for the top-level type to mutate parts like it's
     //acutal type identifier and casing. The inner should only go one layer deep inside the type
     //itself.
@@ -191,13 +212,14 @@ impl<'res> TypeResolver<'res> {
     /// mutating off of given envs.
     pub fn resolve<'env>(&mut self, env: &'env ResolverEnv) -> SourceDiagnosticSummary {
         self.cfg.perf_tracker_mut().start(env.region.src_id);
+
         let speculated_seen = if env.comp_syms.len() > 0 { 4 } else { 0 };
         // Re-used hash-set for when identifiers are checked, like for configs, alias params, etc.
         let mut ident_tracker: DuplicateTracker<SpannedContainer<InternedIdUTF8>> =
             DuplicateTracker::with_capacities(speculated_seen, 0);
 
         // Everything skipped is not a factor in this compilation step.
-        for comp_unit in env.comp_syms.iter().cloned() {
+        for comp_unit in env.comp_syms.iter().copied() {
             match comp_unit {
                 CompilationUnit::TypeDef(sym_id) => self.resolve_typedef(sym_id, env),
                 CompilationUnit::Struct(sym_id) => self.resolve_struct(sym_id, env),
@@ -308,8 +330,13 @@ impl<'res> TypeResolver<'res> {
                         continue;
                     }
 
-                    let pending_env =
-                        PendingEnv::new(self.compiler, self.cfg, &mut self.summary, self.interner);
+                    let pending_env = PendingEnv::new(
+                        self.compiler,
+                        self.cfg,
+                        &mut self.summary,
+                        &mut self.ty_ctx.needs_const_eval,
+                        self.interner,
+                    );
 
                     match Self::try_resolve_pending(pending_env, sym_id, pending_sym, env) {
                         //TODO: Can something be done with these?
@@ -3069,7 +3096,7 @@ impl<'res> TypeResolver<'res> {
             }
             ExprHir::Call { .. } => {
                 if !has_const_val {
-                    let res = Self::resolve_call(
+                    let (res, state) = Self::resolve_call(
                         pending_env.compiler,
                         pending_env.cfg,
                         pending_env.interner,
@@ -3077,7 +3104,15 @@ impl<'res> TypeResolver<'res> {
                         current_expr_id,
                     )?;
 
-                    if let Some((type_id, val_id_opt)) = res {
+                    // Will be applied when actually possible
+                    // Needs or else it won't report if it's not resolved in time
+                    Self::handle_needs_const_eval_state(
+                        pending_env.needs_const_eval,
+                        state,
+                        current_expr_id,
+                    );
+
+                    if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
                         has_resolved_ty = true;
                         let call_expr = &mut pending_env.compiler.exprs[current_expr_id];
                         call_expr.type_id = type_id;
@@ -4103,10 +4138,16 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
 
                 // Checks after so that the function can be re-used for `traverse_expr`
-                let res =
+                let (res, state) =
                     Self::resolve_call(self.compiler, self.cfg, self.interner, env, final_expr_id)?;
 
-                if let Some((type_id, val_id_opt)) = res {
+                Self::handle_needs_const_eval_state(
+                    &mut self.ty_ctx.needs_const_eval,
+                    state,
+                    final_expr_id,
+                );
+
+                if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
                     let call_expr = &mut self.compiler.exprs[final_expr_id];
                     call_expr.type_id = type_id;
                     let val_info = &mut self.compiler.val_infos[call_expr.val_info_id];
@@ -4575,6 +4616,9 @@ impl<'res> TypeResolver<'res> {
 
     //TODO: Split actual attempt to call the function into something else
     /// Expects a `Call` expr to be given
+    /// When the `bool` in `Ok(_, `Option<bool>`)` is `None` that means const eval semanitcs should
+    /// be ignored. `Some(false)` means it doesn't need to be removed from the const eval tracker.
+    /// `Some(true)` means it should be inserted.
     fn resolve_call(
         compiler: &mut ScriptCompiler,
         cfg: &ChrnConfig,
@@ -4584,10 +4628,10 @@ impl<'res> TypeResolver<'res> {
         // borrow the compiler here since it would want `&[ExprId]` which is borrowed from the
         // compiler
         call_expr_id: ExprId,
-        //FIX: Return rigth thing
-    ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErrReturn> {
+    ) -> Result<(ResolveCallSuccess, NeedsConstEvalState), PresetErrReturn> {
+        let mut needs_const_eval_state = NeedsConstEvalState::NoAction;
         if typechecker::has_any_unknown(compiler, call_expr_id) {
-            return Ok(None);
+            return Ok((ResolveCallSuccess::None, needs_const_eval_state));
         }
 
         //NOTE: Callers that are correct cannot have a const val since function defininitons cannot
@@ -4627,6 +4671,10 @@ impl<'res> TypeResolver<'res> {
             Type::Alias(alias_def) => todo!(),
             _ => unreachable!(),
         };
+
+        if func_def.flags.needs_const_eval() {
+            needs_const_eval_state = NeedsConstEvalState::Store;
+        }
 
         let arg_layout = &func_def.arg_layout;
 
@@ -4776,7 +4824,8 @@ impl<'res> TypeResolver<'res> {
         for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
             let expr = &compiler.exprs[call_arg_expr_id];
             let Some(const_val_id) = expr.const_val_id(compiler) else {
-                return Ok(Some((inferred_type_id, None)));
+                let info = ResolveCallSuccess::Info(inferred_type_id, None);
+                return Ok((info, needs_const_eval_state));
             };
             let val = &compiler.vals[const_val_id];
 
@@ -4832,20 +4881,27 @@ impl<'res> TypeResolver<'res> {
                 }
             }
         }
-        let (final_type_id, val_id) =
-            match resolution::resolve_func(compiler, func_def.builtin_kind, args, interner, cfg) {
-                ResolveFuncResult::Val(val) => {
-                    let type_id = inference::infer_type_from_val(compiler, &val);
-                    (type_id, compiler.vals.push(val))
-                }
-                ResolveFuncResult::ValueId(val_id) => {
-                    let type_id = inference::infer_type_from_val_id(compiler, val_id);
-                    (type_id, val_id)
-                }
-                ResolveFuncResult::Preset(preset_err) => return Err(preset_err.into()),
-            };
+        let (final_type_id, val_id) = match resolution::resolve_func(
+            compiler,
+            func_def.builtin_kind,
+            args,
+            interner,
+            cfg,
+            env,
+        ) {
+            ResolveFuncResult::Val(val) => {
+                let type_id = inference::infer_type_from_val(compiler, &val);
+                (type_id, compiler.vals.push(val))
+            }
+            ResolveFuncResult::ValueId(val_id) => {
+                let type_id = inference::infer_type_from_val_id(compiler, val_id);
+                (type_id, val_id)
+            }
+            ResolveFuncResult::Preset(preset_err) => return Err(preset_err.into()),
+        };
 
-        Ok(Some((final_type_id, Some(val_id))))
+        let info = ResolveCallSuccess::Info(final_type_id, Some(val_id));
+        Ok((info, NeedsConstEvalState::Remove))
     }
 
     // Umm...
@@ -4988,7 +5044,7 @@ impl<'res> TypeResolver<'res> {
         let mut preset_errs = Vec::new();
 
         for abs_directive in abs_directives {
-            match resolution::resolve_directive(abs_directive) {
+            match resolution::resolve_unparameterized_directive(abs_directive) {
                 Some(direct) => {
                     let directive_id = compiler_consts::directive_to_id_const(&direct);
                     let sp_directive_id =
@@ -5004,4 +5060,36 @@ impl<'res> TypeResolver<'res> {
 
         (directive_ids, preset_errs.into())
     }
+
+    // Looks a lot like a method.
+    fn handle_needs_const_eval_state(
+        tracker: &mut HashSet<ExprId>,
+        state: NeedsConstEvalState,
+        expr_id: ExprId,
+    ) {
+        match state {
+            NeedsConstEvalState::Store => {
+                tracker.insert(expr_id);
+            }
+            NeedsConstEvalState::Remove => {
+                tracker.remove(&expr_id);
+            }
+            NeedsConstEvalState::NoAction => (),
+        };
+    }
+}
+
+//TODO: How do we return this :(
+enum ResolveCallSuccess {
+    /// There exists at least 1 unknown type from either the caller or args so no level of
+    /// inference is possible.
+    None,
+    /// Function is known at this point
+    Info(TypeId, Option<ValueId>),
+}
+
+enum NeedsConstEvalState {
+    Store,
+    Remove,
+    NoAction,
 }

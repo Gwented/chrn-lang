@@ -205,6 +205,7 @@ pub fn run_all(
 
         reporter.merge_summary_safe(ty_resolver.resolve(&current_env));
     }
+    reporter.merge_summary_safe(ty_resolver.finish());
 
     // if reporter.diag_summary().has_err() {
     //     return Err(ScriptError::Semantic);

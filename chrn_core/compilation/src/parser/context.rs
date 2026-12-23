@@ -41,6 +41,7 @@ const C_BASE_EXIT_SET: u64 = token::EOF | token::INVALID | token::KEYWORD;
 const A_BASE_EXIT_SET: u64 = token::SLIM_ARROW;
 
 const C_STMT_NEUTRAL_SET: u64 = C_BASE_EXIT_SET /*| token::Keyword*/ ;
+const A_STMT_NEUTRAL_SET: u64 = A_BASE_EXIT_SET | token::COLON_EQ;
 
 const C_BRANCH_VAR_SET: u64 = C_BASE_EXIT_SET;
 const A_BRANCH_VAR_SET: u64 = A_BASE_EXIT_SET | token::COLON;
@@ -335,7 +336,7 @@ impl<'a> ParserContext<'a> {
             Branch::Broken => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
             Branch::Searching => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
             Branch::Neutral(neutral_branch) => match neutral_branch {
-                NeutralBranch::Searching => (C_STMT_NEUTRAL_SET, A_BASE_EXIT_SET),
+                NeutralBranch::Searching => (C_STMT_NEUTRAL_SET, A_STMT_NEUTRAL_SET),
                 NeutralBranch::Bind => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
                 NeutralBranch::Alias => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),
                 NeutralBranch::Let => (C_BASE_EXIT_SET, A_BASE_EXIT_SET),

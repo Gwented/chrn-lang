@@ -10,7 +10,7 @@ use crate::{
     },
 };
 
-use super::hir::{hir_impls::FuncSpecificType, hir_symbols::FuncDefKind};
+use super::hir::hir_impls::FuncSpecificType;
 
 /// Infers a type using `FuncSpecificType`
 pub(crate) fn infer_type_from_func_specific(ty: FuncSpecificType) -> TypeId {

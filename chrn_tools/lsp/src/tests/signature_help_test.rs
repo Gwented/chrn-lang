@@ -16,6 +16,7 @@ fn signature_help_uses_the_enclosing_call_and_active_argument() {
             let src = "// 😀\n@def\n#max_numeric_bits(128)\n\
                        let magnitude = core::math::abs(-42)\n\
                        let nested = abs(abs(-8))\n\
+                       let checked = static_assert(true)\n\
                        // abs(-1)\n@end\nserialized: abs(-2)\n";
             let mut session = Session::new().await;
             let options = session
@@ -48,6 +49,13 @@ fn signature_help_uses_the_enclosing_call_and_active_argument() {
                 ),
                 ("-8", "abs(x: Numeric)", 0, "x: Numeric", "absolute value"),
                 ("))", "abs(x: Numeric)", 0, "x: Numeric", "absolute value"),
+                (
+                    "true",
+                    "static_assert(cond: bool)",
+                    0,
+                    "cond: bool",
+                    "compile time",
+                ),
             ] {
                 let help = session
                     .signature_help(&uri, position_of(src, needle, 0))
@@ -90,6 +98,7 @@ fn signature_help_uses_the_enclosing_call_and_active_argument() {
 
             for (name, signature) in [
                 ("abs(-42)", "abs(x: Numeric)"),
+                ("static_assert(true)", "static_assert(cond: bool)"),
                 ("max_numeric_bits", "#max_numeric_bits(bits: u32)"),
             ] {
                 let hover = session
