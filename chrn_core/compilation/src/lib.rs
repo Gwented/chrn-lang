@@ -9,7 +9,7 @@ pub mod macros;
 pub mod module;
 pub mod parser;
 pub mod resolvers;
-pub mod script_compiler;
+pub mod chrn_compiler;
 pub mod semantic;
 
 // I think this is appropriate placement?

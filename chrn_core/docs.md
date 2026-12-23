@@ -334,6 +334,8 @@ nest->
 
 - Functions cannot be defined beyond the built-in ones provided, but they can be used more extensively within an [`alias`](#keywords) statement.
 
+`assert(cond)` checks a Boolean condition. It returns `true` when the condition holds and reports an error when it is false. `static_assert(cond)` performs the same check and requires constant evaluation.
+
 # Does not exist yet
 
 `equals(Thing)`: Checks serialized value for equality against given argument

@@ -5,7 +5,7 @@ use chrn_utils::{
 
 use crate::{
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, NumericIntError},
         preset_reporter::preset_err::{MathError, NumericLimitSpans, PresetErr},
@@ -228,7 +228,7 @@ pub fn apply_unary_op_with_limit(
 
 /// Applies a binary operation to constant operands.
 pub fn apply_binary_op(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     lhs: &Value,
     op: BinaryOp,
     rhs: &Value,
@@ -248,7 +248,7 @@ pub fn apply_binary_op(
 /// Checks for validity regarding `==` and `!=` operators.
 /// `Ok(bool)` implies `BinaryOpResult::Output()` but just in an already destructured type.
 fn apply_eq_or_neq(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     lhs: &Value,
     rhs: &Value,
     max_numeric_bits: u64,
@@ -293,7 +293,7 @@ fn apply_eq_or_neq(
 }
 
 pub fn apply_binary_op_with_limit(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     lhs: &Value,
     op: BinaryOp,
     rhs: &Value,

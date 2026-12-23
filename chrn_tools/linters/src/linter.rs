@@ -1,6 +1,6 @@
 pub mod inconsistent_comma;
 use chrn_utils::source_utils::source_diagnostic::SourceDiagnostic;
-use compilation::script_compiler::{ScriptCompiler, script_compiler_store::ScriptCompilerStore};
+use compilation::chrn_compiler::{ChrnCompiler, chrn_compiler_store::ChrnCompilerStore};
 
 use crate::linter_config::LinterConfig;
 
@@ -26,8 +26,8 @@ pub trait Lintable {
 }
 
 pub fn run_linters(
-    compiler: &ScriptCompiler,
-    compiler_store: &ScriptCompilerStore,
+    compiler: &ChrnCompiler,
+    compiler_store: &ChrnCompilerStore,
     lint_cfg: &LinterConfig,
 ) {
     todo!()

@@ -1,9 +1,9 @@
 use super::helpers::*;
 use crate::parser::ast::ast_concepts::BinaryOp;
-use crate::script_compiler::compiler_consts::{
+use crate::chrn_compiler::compiler_consts::{
     CORE_BOOL, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_UNKNOWN,
 };
-use crate::script_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
+use crate::chrn_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
 use crate::semantic::hir::hir_concepts::Type;
 use crate::semantic::inference::{
     infer_type_from_binary_op, infer_type_from_val, infer_type_from_val_id,
@@ -20,11 +20,11 @@ use lang::types::builtins::BuiltinType;
 // -- Helpers --
 
 /// A compiler holding only the implicit `core` module, which is all `infer_type_from_val` needs.
-fn core_only_compiler() -> ScriptCompiler {
-    ScriptCompiler::init(Arena::new())
+fn core_only_compiler() -> ChrnCompiler {
+    ChrnCompiler::init(Arena::new())
 }
 
-fn push_const_val(compiler: &mut ScriptCompiler, val: Value) -> ValueInfoId {
+fn push_const_val(compiler: &mut ChrnCompiler, val: Value) -> ValueInfoId {
     let type_id = infer_type_from_val(compiler, &val);
     let val_id = compiler.vals.push(val);
     compiler
@@ -33,7 +33,7 @@ fn push_const_val(compiler: &mut ScriptCompiler, val: Value) -> ValueInfoId {
 }
 
 /// Type id of a resolved `let` variable's value, the end product of inference.
-fn type_of(compiler: &ScriptCompiler, interner: &Intern, name: &str) -> TypeId {
+fn type_of(compiler: &ChrnCompiler, interner: &Intern, name: &str) -> TypeId {
     let name_id = interner
         .get_interned_id_from_str(name)
         .unwrap_or_else(|| panic!("Variable '{}' was not interned", name));
@@ -76,7 +76,7 @@ const BITWISE: [BinaryOp; 5] = [
     BinaryOp::BitXor,
 ];
 
-fn assert_list_type(compiler: &ScriptCompiler, mut type_id: TypeId, depth: usize, scalar: TypeId) {
+fn assert_list_type(compiler: &ChrnCompiler, mut type_id: TypeId, depth: usize, scalar: TypeId) {
     for layer in 0..depth {
         let Type::BuiltinTypeInfo(info) = &compiler.types[type_id].ty else {
             panic!(

@@ -1,6 +1,6 @@
 use super::helpers::*;
 use crate::parser::ast::ast_concepts::BinaryOp;
-use crate::script_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
+use crate::chrn_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, float_from_f64, int_from_i32, int_from_u32,
 };
@@ -433,7 +433,7 @@ fn arithmetic_error_test() {
 
     // Direct guard contracts on the evaluator, independent of resolution plumbing.
     {
-        let compiler = ScriptCompiler::init(Arena::from(Vec::new()));
+        let compiler = ChrnCompiler::init(Arena::from(Vec::new()));
         let mut interner = mock_interner(0);
 
         let lhs = Value::ArbitraryInt(ArbitraryIntKind::I64(10));
@@ -674,7 +674,7 @@ fn const_dependency_resolution_test() {
 fn const_dependency_circular_test() {
     let assert_any_var_unknown = |(result, compiler, interner): (
         Result<(), Vec<SourceDiagnostic>>,
-        ScriptCompiler,
+        ChrnCompiler,
         Intern,
     ),
                                   names: &[&str]| {

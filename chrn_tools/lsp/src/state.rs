@@ -12,7 +12,7 @@
 //! DocumentState::ensure_analyzed
 //!     ├─ ModuleFinder::collect_imports        — discover @import statements
 //!     ├─ (module resolution runs outside this lock)
-//!     ├─ ScriptCompiler::init                 — initialise HIR structures
+//!     ├─ ChrnCompiler::init                 — initialise HIR structures
 //!     ├─ parser::parse (per module)           — build AST
 //!     ├─ create_registration_envs             — envs pre-symbols
 //!     ├─ NamespaceResolver::resolve           — symbol registration (per module)
@@ -63,7 +63,7 @@ use compilation::resolvers::name_resolver::NamespaceResolver;
 use compilation::resolvers::resolver_env::{RegistrationEnv, ResolverEnv};
 use compilation::resolvers::resolver_state::CompilerStage;
 use compilation::resolvers::type_resolver::TypeResolver;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 use compilation::semantic::compilation_unit::CompilationUnit;
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::{
@@ -177,7 +177,7 @@ pub struct DocumentState {
     /// Byte offset of the serial section start (after `@end`), or `None` if absent.
     pub serial_start: Option<usize>,
     /// The fully initialised script compiler, available after `ensure_analyzed`.
-    pub compiler: Option<ScriptCompiler>,
+    pub compiler: Option<ChrnCompiler>,
     /// ASTs indexed by module ID; entry `0` is the main module.
     pub asts: Vec<Option<compilation::parser::ast::ast_concepts::AstInfo>>,
     /// Per-module `CompilationUnit`s produced by the namespace resolver.  Indexed by
@@ -289,7 +289,7 @@ impl DocumentState {
         // Resolution reserves a module id only for modules it actually created, so
         // `sub_mods` is dense and slot index + 1 is already the module id. Appending
         // in slot order therefore lands every module on the arena index matching its
-        // id, which is what `ScriptCompiler::init` and `create_module_symbols`
+        // id, which is what `ChrnCompiler::init` and `create_module_symbols`
         // assume when they index `mods` positionally and read `module.mod_id`.
         for (slot, sub_mod) in sub_mods.into_iter().enumerate() {
             debug_assert_eq!(
@@ -300,10 +300,10 @@ impl DocumentState {
             all_mods.push(sub_mod);
         }
 
-        // `ScriptCompiler::init` takes an `Arena<Module, ModuleId>`.  The compiler
+        // `ChrnCompiler::init` takes an `Arena<Module, ModuleId>`.  The compiler
         // assigns `ModuleId`s sequentially in push order, so converting from a
         // `Vec<Module>` (via `Arena::from`) preserves the index → id invariant.
-        let mut compiler = ScriptCompiler::init(Arena::from(all_mods));
+        let mut compiler = ChrnCompiler::init(Arena::from(all_mods));
 
         let mut all_asts = Vec::with_capacity(compiler.mods.len());
         for _ in 0..compiler.mods.len() {
@@ -1265,7 +1265,7 @@ pub(crate) fn cfg_root_parts(cfg_root: &ConfigRoot) -> (&ConfigRootCommon, &[Imp
 /// Loaded modules may be transitive imports or hidden behind an alias; their file
 /// names alone do not establish visibility.
 pub(crate) fn visible_module(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     name_id: InternedIdUTF8,
 ) -> Option<ModuleId> {
     let sym_id = [ScopeType::Neutral, ScopeType::Front]
@@ -1776,7 +1776,7 @@ impl Default for DocumentCache {
 ///
 /// All source coordinates come from AST or lexer spans in the main region.
 struct RefCollector<'a> {
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     tokens: &'a [TokenInfo],
     map: &'a mut Vec<(SourceSpan, SemanticEntity)>,
 }
@@ -1812,7 +1812,7 @@ impl PathCursor {
 
 impl<'a> RefCollector<'a> {
     fn new(
-        compiler: &'a ScriptCompiler,
+        compiler: &'a ChrnCompiler,
         tokens: &'a [TokenInfo],
         map: &'a mut Vec<(SourceSpan, SemanticEntity)>,
     ) -> Self {

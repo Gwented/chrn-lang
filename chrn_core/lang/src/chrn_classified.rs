@@ -93,6 +93,7 @@ pub enum ChrnClassified {
     FuncILog,
     FuncAbs,
     FuncStaticAssert,
+    FuncAssert,
     CAngleBracket,
     OAngleBracket,
     GreaterOrEq,
@@ -260,6 +261,7 @@ impl Display for ChrnClassified {
             ChrnClassified::Type => "type",
             ChrnClassified::AbstractSection => "section",
             ChrnClassified::FuncStaticAssert => "static_assert",
+            ChrnClassified::FuncAssert => "assert",
             ChrnClassified::Stmt => "statement",
             ChrnClassified::Boundaries(flags) => {
                 let parts: Vec<String> = flags

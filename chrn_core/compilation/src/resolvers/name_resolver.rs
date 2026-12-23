@@ -27,7 +27,7 @@ use crate::{
     resolvers::{
         USER_SYMBOL_EXPECTED, resolver_env::RegistrationEnv, resolver_state::CompilerStage,
     },
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         compilation_unit::CompilationUnit,
         hir::{
@@ -57,7 +57,7 @@ use crate::{
 pub struct NamespaceResolver<'a> {
     cfg: &'a mut ChrnConfig,
     interner: &'a Intern,
-    compiler: &'a mut ScriptCompiler,
+    compiler: &'a mut ChrnCompiler,
     summary: SourceDiagnosticSummary,
 }
 
@@ -66,7 +66,7 @@ impl NamespaceResolver<'_> {
     pub fn new<'a>(
         cfg: &'a mut ChrnConfig,
         interner: &'a Intern,
-        compiler: &'a mut ScriptCompiler,
+        compiler: &'a mut ChrnCompiler,
     ) -> NamespaceResolver<'a> {
         // TODO: But this also kind of means that a user CAN'T instantiate a resolver without doing
         // everything at once, or storing the resolver, but then that means the compiler stays

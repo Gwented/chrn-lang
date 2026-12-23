@@ -19,7 +19,7 @@ use crate::{
 ///
 /// NOTE: These are all intended to be dense arrays that should align with `ModuleId`
 #[derive(Debug)]
-pub struct ScriptCompilerStore {
+pub struct ChrnCompilerStore {
     /// Settings given to chrn compilation instance
     // This probably shouldn't hold the directives and more so remain as the behavioral change where
     // the store or whatever external has resposibility
@@ -42,7 +42,7 @@ pub struct ScriptCompilerStore {
     pub compilation_syms: Vec<Option<Vec<CompilationUnit>>>,
 }
 
-impl ScriptCompilerStore {
+impl ChrnCompilerStore {
     pub const fn new(
         cfg: ChrnConfig,
         region_arena: Arena<SourceRegion, SourceRegionId>,
@@ -52,8 +52,8 @@ impl ScriptCompilerStore {
         trivias: Vec<Option<Vec<Trivia>>>,
         asts: Vec<Option<AstInfo>>,
         compilation_syms: Vec<Option<Vec<CompilationUnit>>>,
-    ) -> ScriptCompilerStore {
-        ScriptCompilerStore {
+    ) -> ChrnCompilerStore {
+        ChrnCompilerStore {
             cfg,
             directive_store: DirectivePreprocessStore::new(),
             region_arena,

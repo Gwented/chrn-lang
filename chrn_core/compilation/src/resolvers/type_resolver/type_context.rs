@@ -7,7 +7,7 @@ use chrn_utils::{
 };
 
 use crate::{
-    chrn_config::ChrnConfig, resolvers::resolver_env::ResolverEnv, script_compiler::ScriptCompiler,
+    chrn_config::ChrnConfig, resolvers::resolver_env::ResolverEnv, chrn_compiler::ChrnCompiler,
     semantic::compilation_unit::CompilationUnit,
 };
 
@@ -70,7 +70,7 @@ impl NeedsConstEval {
 
 /// Helper for `try_resolve_pending`
 pub(super) struct PendingEnv<'a> {
-    pub compiler: &'a mut ScriptCompiler,
+    pub compiler: &'a mut ChrnCompiler,
     pub cfg: &'a mut ChrnConfig,
     pub summary: &'a mut SourceDiagnosticSummary,
     pub needs_const_eval: &'a mut HashSet<NeedsConstEval>,
@@ -79,7 +79,7 @@ pub(super) struct PendingEnv<'a> {
 
 impl<'a> PendingEnv<'a> {
     pub(super) fn new(
-        compiler: &'a mut ScriptCompiler,
+        compiler: &'a mut ChrnCompiler,
         cfg: &'a mut ChrnConfig,
         summary: &'a mut SourceDiagnosticSummary,
         needs_const_eval: &'a mut HashSet<NeedsConstEval>,

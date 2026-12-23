@@ -42,7 +42,7 @@ use compilation::id_tag_decls::{ConfigMemberTag, EnumTag, StructTag};
 use compilation::lexer::token::Token as ScriptToken;
 use compilation::lookup::scopes::scopes_concepts::AssociatedScopeKind;
 use compilation::module::module_concepts::ModuleKind;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 use compilation::semantic::canonical_repre::{CanonicalRepreOptions, GeneralIdentOption};
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::DirectivePreprocessSchema;
@@ -164,7 +164,7 @@ pub fn compute_hover(
 /// name itself is matched against the module list and then the builtin types.
 fn identifier_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     id: chrn_utils::id_types::InternedIdUTF8,
     offset: usize,
 ) -> String {
@@ -192,7 +192,7 @@ fn identifier_hover(
 /// say", which lets the caller fall through to its name-based fallbacks.
 fn entity_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     entity: &SemanticEntity,
     id: chrn_utils::id_types::InternedIdUTF8,
 ) -> String {
@@ -224,7 +224,7 @@ fn entity_hover(
 /// Hover for a named symbol, with the shared privacy/scope footer appended.
 fn symbol_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     sym_id: chrn_utils::id_types::SymbolId,
 ) -> String {
     let sym = &compiler.syms[sym_id];
@@ -359,7 +359,7 @@ fn format_encoding(encoding: CharacterEncoding) -> &'static str {
 
 /// Hover body for a symbol that names a type.
 fn type_symbol_hover(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     sym: &compilation::semantic::hir::hir_symbols::Symbol,
     type_id: chrn_utils::id_types::TypeId,
@@ -409,7 +409,7 @@ fn type_symbol_hover(
 /// Hover for a struct field: `name: Type`, from the resolved HIR when available.
 fn field_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     owner_sym_id: chrn_utils::id_types::SymbolId,
     field_idx: usize,
 ) -> String {
@@ -429,7 +429,7 @@ fn field_hover(
 /// Hover for an enum variant: `name: Type`, or just the name when it carries no type.
 fn variant_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     owner_sym_id: chrn_utils::id_types::SymbolId,
     variant_idx: usize,
 ) -> String {
@@ -453,7 +453,7 @@ fn variant_hover(
 /// The symbol owning a member plus the AST of the module that declared it.
 fn owner_decl<'a>(
     state: &'a crate::state::DocumentState,
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     owner_sym_id: chrn_utils::id_types::SymbolId,
 ) -> Option<(
     &'a compilation::semantic::hir::hir_symbols::Symbol,
@@ -473,7 +473,7 @@ fn owner_decl<'a>(
 /// file it came from.
 fn module_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     module: &compilation::module::module_concepts::Module,
     referenced_as: chrn_utils::id_types::InternedIdUTF8,
 ) -> String {
@@ -513,7 +513,7 @@ fn module_hover(
 /// Hover for a `complex->` member block, naming the field or variant it configures.
 fn config_member_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     memb_id: chrn_utils::id_types::ImplMemberId,
 ) -> String {
     let cfg_member = compiler.get_cfg_member(memb_id.into_tagged::<ConfigMemberTag>());
@@ -546,7 +546,7 @@ fn config_member_hover(
 /// Hover for an option assignment key inside a config block.
 fn config_option_hover(
     state: &crate::state::DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     memb_id: chrn_utils::id_types::ImplMemberId,
 ) -> String {
     let name_id = match &compiler.impl_membs[memb_id] {
@@ -560,12 +560,12 @@ fn config_option_hover(
         .unwrap_or_else(|| format!("**{}**\n\nUnknown option", name))
 }
 
-fn format_declared_type(compiler: &ScriptCompiler, interner: &Intern, type_id: TypeId) -> String {
+fn format_declared_type(compiler: &ChrnCompiler, interner: &Intern, type_id: TypeId) -> String {
     format_type(compiler, interner, type_id, GeneralIdentOption::Internal)
 }
 
 fn format_type(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     type_id: TypeId,
     general_ident_opt: GeneralIdentOption,
@@ -576,7 +576,7 @@ fn format_type(
 
 /// Expand the hovered declaration while keeping its referenced types compact.
 fn format_type_declaration(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     mut type_id: TypeId,
 ) -> String {
@@ -649,7 +649,7 @@ fn format_type_declaration(
 ///
 /// Used in variable hover to show `name: Type = <value>` when the value is
 /// statically known.
-fn format_value(v: &Value, compiler: &ScriptCompiler, interner: &Intern) -> String {
+fn format_value(v: &Value, compiler: &ChrnCompiler, interner: &Intern) -> String {
     // Shared collections can represent exponentially many displayed elements.
     let mut remaining = 64;
     format_value_inner(v, compiler, interner, &mut remaining)
@@ -657,7 +657,7 @@ fn format_value(v: &Value, compiler: &ScriptCompiler, interner: &Intern) -> Stri
 
 fn format_value_inner(
     v: &Value,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     remaining: &mut usize,
 ) -> String {

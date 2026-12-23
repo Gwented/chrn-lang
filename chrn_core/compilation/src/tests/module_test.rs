@@ -19,7 +19,7 @@ use crate::module::extract_main;
 use crate::module::load_source;
 use crate::module::module_concepts::{ImportKind, Module, ModuleState};
 use crate::module::module_finder::ModuleFinder;
-use crate::script_compiler::reporter::Reporter;
+use crate::chrn_compiler::reporter::Reporter;
 use chrn_utils::{
     core_error::ConfigLoadError,
     id_types::{ModuleId, SourceId, SourceRegionId},
@@ -74,14 +74,14 @@ fn create_chrn_file(dir: &Path, name: &str, content: &str) -> PathBuf {
 
 /// Returns the module at the given index from a compiler, or panics if out of
 /// range.  Index 0 is the first user module; the core module is always last.
-fn get_user_mod_count(compiler: &crate::script_compiler::ScriptCompiler) -> usize {
+fn get_user_mod_count(compiler: &crate::chrn_compiler::ChrnCompiler) -> usize {
     // All modules except the implicit core module at the end
     compiler.mods.len().saturating_sub(1)
 }
 
 /// Finds a module in the compiler by name.  Returns `None` if not found.
 fn find_module_by_name<'a>(
-    compiler: &'a crate::script_compiler::ScriptCompiler,
+    compiler: &'a crate::chrn_compiler::ChrnCompiler,
     interner: &Intern,
     name: &str,
 ) -> Option<&'a Module> {
@@ -1876,7 +1876,7 @@ fn extract_main_with_at_def_block() {
 // ===========================================================================
 
 /// `extract_all_modules` with a single module (no imports) should produce a
-/// `ScriptCompiler` containing exactly one user module plus the core module.
+/// `ChrnCompiler` containing exactly one user module plus the core module.
 #[test]
 fn extract_all_modules_single() {
     let mut sources = InMemorySources::new();

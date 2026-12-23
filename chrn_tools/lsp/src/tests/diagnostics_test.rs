@@ -582,7 +582,7 @@ async fn test_session_rejects_import_of_reserved_core_module() {
 /// An import that is rejected after its path is seen must not consume a `ModuleId`.
 ///
 /// A reserved-but-unused id left a hole that pushed every later module's id past its
-/// arena slot, and `ScriptCompiler::init` derives the synthesized core module's id
+/// arena slot, and `ChrnCompiler::init` derives the synthesized core module's id
 /// from `mods.len()` — so the shifted import resolved into core's namespace and its
 /// own exports vanished. The CLI reports only the rejected import here.
 #[tokio::test(start_paused = true)]

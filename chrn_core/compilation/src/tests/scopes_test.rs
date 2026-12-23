@@ -5,11 +5,11 @@ use crate::lookup::scopes::scopes_concepts::{
     ScopeLookupPreferenceFlags, ScopeType,
 };
 use crate::parser::ast::ast_exprs::PathSegment;
-use crate::script_compiler::compiler_consts::builtin_ty_to_id;
-use crate::script_compiler::helpers::core_helpers::core_helpers_dataset::{
+use crate::chrn_compiler::compiler_consts::builtin_ty_to_id;
+use crate::chrn_compiler::helpers::core_helpers::core_helpers_dataset::{
     BUILTIN_TYPES_RANGE, TYPES_NAMESPACE,
 };
-use crate::script_compiler::helpers::instantiation_symbols::{
+use crate::chrn_compiler::helpers::instantiation_symbols::{
     InstantiationSymbolBase, InstantiationSymbolKind, InstantiationTypeKind,
 };
 use crate::semantic::hir::hir_concepts::Type;
@@ -31,7 +31,7 @@ const FALLBACK_SYMBOL_EXPECTED: &str = "Fallback should return the non-preferred
 
 /// Runs lexing, parsing, and namespace resolution on a single-module script, returning the
 /// compiler and interner so scope lookups can be performed directly.
-fn ns_resolve(text: &str) -> (ScriptCompiler, Intern) {
+fn ns_resolve(text: &str) -> (ChrnCompiler, Intern) {
     resolve_single_module(text, Stage::Namespace)
         .expect_ok()
         .into_state()
@@ -39,7 +39,7 @@ fn ns_resolve(text: &str) -> (ScriptCompiler, Intern) {
 
 /// Gets the symbol registered under `name` in the given scope of the module.
 fn sym_in_scope(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     scope_type: ScopeType,
     name: &str,
@@ -304,7 +304,7 @@ fn namespaced_builtins() -> Vec<(String, TypeId)> {
 }
 
 /// The scope a built-in's symbol owns, which is where its intrinsic constants live.
-fn ns_scope_of(compiler: &ScriptCompiler, type_id: TypeId) -> ScopeId {
+fn ns_scope_of(compiler: &ChrnCompiler, type_id: TypeId) -> ScopeId {
     let sym_id = compiler
         .get_sym_id_from_type_id(type_id)
         .expect("expected a builtin symbol id");
@@ -461,7 +461,7 @@ fn builtin_id_repository_initialized_in_compiler() {
         .intrinsic_registry
         .builtin_repo
         .as_ref()
-        .expect("builtin_repo must be initialized in ScriptCompiler");
+        .expect("builtin_repo must be initialized in ChrnCompiler");
 
     for (_, builtin_ty, _) in TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
         .iter()

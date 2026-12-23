@@ -1,7 +1,7 @@
 //! Instantiations in this context represent compile-time constructable types that are based off of
 //! the `Symbol` type.
 //!
-//! These mainly exist to allow for `script_compiler.rs` to procedurally instantiate types.
+//! These mainly exist to allow for `chrn_compiler.rs` to procedurally instantiate types.
 use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, id_tags::TaggedId};
 use dashu_float::DBig;
 use dashu_int::IBig;

@@ -61,7 +61,7 @@ use crate::resolvers::type_resolver::cfg_context::{
 };
 use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
 use crate::resolvers::{USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED, typechecker};
-use crate::script_compiler::{self, ScriptCompiler, compiler_consts};
+use crate::chrn_compiler::{self, ChrnCompiler, compiler_consts};
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, ArbitraryIntKind, NumericFloatParseError, NumericIntParseError,
 };
@@ -117,7 +117,7 @@ enum BinaryResolution {
 pub struct TypeResolver<'a> {
     cfg: &'a mut ChrnConfig,
     interner: &'a mut Intern,
-    compiler: &'a mut ScriptCompiler,
+    compiler: &'a mut ChrnCompiler,
     ty_ctx: TypeContext,
     summary: SourceDiagnosticSummary,
 }
@@ -144,7 +144,7 @@ impl<'res> TypeResolver<'res> {
     pub fn new(
         cfg: &'res mut ChrnConfig,
         interner: &'res mut Intern,
-        compiler: &'res mut ScriptCompiler,
+        compiler: &'res mut ChrnCompiler,
     ) -> TypeResolver<'res> {
         debug_assert_eq!(CompilerStage::Type, compiler.comp_stage);
         compiler.comp_stage.advance();
@@ -202,7 +202,7 @@ impl<'res> TypeResolver<'res> {
     // Current idea is just: Only one layer deep of configs, configs are isolates, and maybe
     // cross-module config declarations.
 
-    /// Mutates inner `ScriptCompiler` and `TypeContext` given the `env`.
+    /// Mutates inner `ChrnCompiler` and `TypeContext` given the `env`.
     ///
     /// * `env`: The current environment the resolver is operating in. This being passed in
     /// allows for `TypeResolver` to maintain it's state throughout resolution while
@@ -3317,7 +3317,7 @@ impl<'res> TypeResolver<'res> {
 
     /// For updating a tuple during registration and while resolving pending elements.
     /// Returns `(has_resolved_ty, has_const_val)`
-    fn refresh_tuple(compiler: &mut ScriptCompiler, expr_id: ExprId) -> (bool, bool) {
+    fn refresh_tuple(compiler: &mut ChrnCompiler, expr_id: ExprId) -> (bool, bool) {
         let tup_expr = &compiler.exprs[expr_id];
         let ExprHir::Tuple(elems) = &tup_expr.expr_hir else {
             unreachable!();
@@ -3394,7 +3394,7 @@ impl<'res> TypeResolver<'res> {
     /// `Ok(None)` means a type is still pending.
     /// A `None` for `Option<ValueId>` means the type is known but there is no const value
     fn resolve_index(
-        compiler: &mut ScriptCompiler,
+        compiler: &mut ChrnCompiler,
         interner: &Intern,
         base: ExprId,
         idx: ExprId,
@@ -4520,7 +4520,7 @@ impl<'res> TypeResolver<'res> {
 
     /// Returns `None` while the operand type is unknown.
     fn resolve_unary(
-        compiler: &mut ScriptCompiler,
+        compiler: &mut ChrnCompiler,
         cfg: &ChrnConfig,
         op: UnaryOp,
         operand_id: ExprId,
@@ -4555,7 +4555,7 @@ impl<'res> TypeResolver<'res> {
     }
 
     fn resolve_binary(
-        compiler: &mut ScriptCompiler,
+        compiler: &mut ChrnCompiler,
         cfg: &ChrnConfig,
         interner: &mut Intern,
         op: BinaryOp,
@@ -4641,7 +4641,7 @@ impl<'res> TypeResolver<'res> {
     /// Expects a `Call` expr to be given
     /// The returned state indicates how to update the const evaluation tracker.
     fn resolve_call(
-        compiler: &mut ScriptCompiler,
+        compiler: &mut ChrnCompiler,
         cfg: &ChrnConfig,
         interner: &mut Intern,
         env: &ResolverEnv,

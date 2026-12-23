@@ -14,7 +14,7 @@ use crate::{
         ScopeLookupPreferenceFlags, ScopeType, SymbolLookupOutput,
     },
     module::module_concepts::ModuleKind,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::hir::{
         hir_concepts::Type,
         hir_symbols::{MemberSymbolKind, Symbol, SymbolKind, VariableState},
@@ -24,7 +24,7 @@ use crate::{
 /// Locally searches for the given name id. Locally searching in this context means solely
 /// searching the scope given for the identifier due to parent relationships not existing.
 pub fn find_sym_id_local(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     scope_id: ScopeId,
     target_name_id: InternedIdUTF8,
 ) -> Option<SymbolId> {
@@ -44,7 +44,7 @@ pub fn find_sym_id_local(
 //NOTE: Exists for separation reasons due to the compiler becoming bloated in many forms
 /// Get's `TypeId` associated with the `InternedIdUTF8` given if possible
 pub fn find_type_id(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     owner_id: ModuleId,
     target_name_id: InternedIdUTF8,
     scope_type: ScopeType,
@@ -99,7 +99,7 @@ pub fn find_type_id(
 /// Searches the given module for the given `ScopeType` by iterating through it's scopes
 /// and returns `Some` if it's found, `None` otherwise.
 pub fn find_scope_in_mod(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     target: ScopeType,
     owner_id: ModuleId,
 ) -> Option<&ScopeInfo> {
@@ -117,7 +117,7 @@ pub fn find_scope_in_mod(
 //TEST:
 /// Targets only intrinsic scopes when searching.
 pub fn find_sym_id_intrinsic(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     associated_scope: AssociatedScopeKind,
     target_name_id: InternedIdUTF8,
     scope_type: ScopeType,
@@ -178,7 +178,7 @@ pub fn find_sym_id_intrinsic(
 
 /// Given the context, attempts to find a `SymbolId`
 pub fn find_sym_id(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     associated_scope: AssociatedScopeKind,
     target_name_id: InternedIdUTF8,
     scope_type: ScopeType,
@@ -315,7 +315,7 @@ pub fn find_sym_id(
 }
 
 /// Returns `Vec<ScopeType>` of all scope types inside the current module
-pub fn collect_mod_scope_types(compiler: &ScriptCompiler, owner_id: ModuleId) -> Vec<ScopeType> {
+pub fn collect_mod_scope_types(compiler: &ChrnCompiler, owner_id: ModuleId) -> Vec<ScopeType> {
     // There are O(ScopeType) different scopes allowed in a module so having this be iterative costs nothing
     let module = &compiler.mods[owner_id];
     module
@@ -328,7 +328,7 @@ pub fn collect_mod_scope_types(compiler: &ScriptCompiler, owner_id: ModuleId) ->
 /// Finds all symbols under the given interned identifier and returns similar symbol ids to the
 /// given target
 pub fn find_symbols_named<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     target_name_id: InternedIdUTF8,
     exact_match: bool,
     associated_scope: Option<AssociatedScopeKind>,
@@ -356,7 +356,7 @@ pub fn find_symbols_named<'a>(
 
 /// Finds all symbols under the given string identifier and returns their symbols as references
 pub fn find_symbols_named_ref<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     target_name_id: InternedIdUTF8,
 ) -> (Vec<&'a Symbol>, Vec<&'a MemberSymbolKind>) {
     let mut found_syms: Vec<&Symbol> = Vec::new();
@@ -388,7 +388,7 @@ pub fn find_symbols_named_ref<'a>(
 // To avoid O(symbols) search by allowing module specific lookups
 /// Finds all symbols under the given string identifier within the specific module given
 pub fn find_symbols_named_from_module<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     interner: &Intern,
     target_mod_id: ModuleId,
     ident: &str,
@@ -415,7 +415,7 @@ pub fn find_symbols_named_from_module<'a>(
 
 /// Finds all symbols under the given string identifier within the specific module given
 pub fn find_symbols_named_from_module_ref<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     interner: &Intern,
     target_mod_id: ModuleId,
     ident: &str,
@@ -459,7 +459,7 @@ pub fn find_symbols_named_from_module_ref<'a>(
 }
 
 fn collect_inner_symbols<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     type_id: TypeId,
     target_name_id: InternedIdUTF8,
 ) -> Vec<MemberId> {

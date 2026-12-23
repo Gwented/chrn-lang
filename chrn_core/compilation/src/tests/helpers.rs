@@ -5,7 +5,7 @@ pub(super) use crate::{
         constraint_resolver::ConstraintResolver,
         resolver_env::{RegistrationEnv, ResolverEnv},
     },
-    script_compiler::{ScriptCompiler, reporter::Reporter},
+    chrn_compiler::{ChrnCompiler, reporter::Reporter},
     semantic::hir::hir_symbols::{VarDef, VariableMetadata, VariableState},
 };
 use chrn_utils::source_utils::source_manager::{SourceInMemory, SourceKind, SourceManager};
@@ -50,7 +50,7 @@ pub(super) fn mock_single_module_compiler(
     Arena<SourceRegion, SourceRegionId>,
     Intern,
     ChrnConfig,
-    ScriptCompiler,
+    ChrnCompiler,
 ) {
     mock_single_module_compiler_with_config(text, ChrnConfig::default())
 }
@@ -62,7 +62,7 @@ pub(super) fn mock_single_module_compiler_with_config(
     Arena<SourceRegion, SourceRegionId>,
     Intern,
     ChrnConfig,
-    ScriptCompiler,
+    ChrnCompiler,
 ) {
     let interner = mock_interner(0);
     let path_id = SourceId::new(0).into_tagged::<PathTag>();
@@ -85,7 +85,7 @@ pub(super) fn mock_single_module_compiler_with_config(
     // Should use compiler store now
     let mut arena = Arena::<SourceRegion, SourceRegionId>::new();
     arena.push(source_region);
-    let compiler = ScriptCompiler::init(Arena::<Module, ModuleId>::from(vec![module]));
+    let compiler = ChrnCompiler::init(Arena::<Module, ModuleId>::from(vec![module]));
 
     (arena, interner, settings, compiler)
 }
@@ -148,7 +148,7 @@ pub(super) fn mock_multiple_module_compiler(
     Arena<SourceRegion, SourceRegionId>,
     Intern,
     ChrnConfig,
-    ScriptCompiler,
+    ChrnCompiler,
 ) {
     let interner = mock_interner(0);
     let settings = ChrnConfig::default();
@@ -160,7 +160,7 @@ pub(super) fn mock_multiple_module_compiler(
     for region in regions {
         arena.push(region);
     }
-    let compiler = ScriptCompiler::init(Arena::<Module, ModuleId>::from(modules));
+    let compiler = ChrnCompiler::init(Arena::<Module, ModuleId>::from(modules));
 
     (arena, interner, settings, compiler)
 }
@@ -172,7 +172,7 @@ pub(super) fn mock_multiple_module_compiler(
 /// the orchestrator can skip ast creation when the lexer returns `None`. Such modules must
 /// produce `None` here, not panic.
 pub(super) fn build_registration_envs<'a>(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     arena: &'a Arena<SourceRegion, SourceRegionId>,
     asts: &'a [Option<AstInfo>],
 ) -> Vec<Option<RegistrationEnv<'a>>> {
@@ -182,7 +182,7 @@ pub(super) fn build_registration_envs<'a>(
         let module = &compiler.mods[mod_id];
 
         // No region => no env. This is the path for lib-style modules with no source
-        // (e.g., the implicit `core` module injected by `ScriptCompiler::init`).
+        // (e.g., the implicit `core` module injected by `ChrnCompiler::init`).
         let current_region = match &module.kind {
             ModuleKind::User(meta) => &arena[meta.region_id],
             ModuleKind::Core => {
@@ -217,7 +217,7 @@ pub(super) fn build_registration_envs<'a>(
 /// but its presence is not implied by the region's presence, and the `compilation_syms` slot
 /// is independently populated by the namespace resolver pass, so each is checked separately.
 pub(super) fn build_resolver_envs<'a>(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     arena: &'a Arena<SourceRegion, SourceRegionId>,
     asts: &'a [Option<AstInfo>],
     compilation_syms: &'a [Option<Vec<CompilationUnit>>],
@@ -317,7 +317,7 @@ pub(super) enum Stage {
 /// or reordering a stage is a change to `resolve_single_module` / `resolve_cross_module`
 /// only, not to every test.
 pub(super) struct Resolution {
-    pub compiler: ScriptCompiler,
+    pub compiler: ChrnCompiler,
     pub interner: Intern,
     pub ns: SourceDiagnosticSummary,
     pub member: SourceDiagnosticSummary,
@@ -348,7 +348,7 @@ impl Resolution {
     }
 
     /// Drops the diagnostics, keeping the state tests assert against.
-    pub(super) fn into_state(self) -> (ScriptCompiler, Intern) {
+    pub(super) fn into_state(self) -> (ChrnCompiler, Intern) {
         (self.compiler, self.interner)
     }
 
@@ -366,7 +366,7 @@ pub(super) fn run_stages(
     upto: Stage,
     cfg: &mut ChrnConfig,
     interner: &mut Intern,
-    compiler: &mut ScriptCompiler,
+    compiler: &mut ChrnCompiler,
     reg_envs: &[Option<RegistrationEnv>],
     arena: &Arena<SourceRegion, SourceRegionId>,
     asts: &[Option<AstInfo>],
@@ -540,7 +540,7 @@ fn build_asts(
     arena: &Arena<SourceRegion, SourceRegionId>,
     cfg: &mut ChrnConfig,
     interner: &mut Intern,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
 ) -> Vec<Option<AstInfo>> {
     let mut asts = Vec::new();
     for mod_idx in 0..compiler.mods.len() {
@@ -572,7 +572,7 @@ fn build_asts(
 
 /// Full pipeline over a single module, panicking on any resolution error so the returned
 /// compiler state is known to be fully resolved.
-pub(super) fn compile_and_resolve_single_module(text: &str) -> (ScriptCompiler, Intern) {
+pub(super) fn compile_and_resolve_single_module(text: &str) -> (ChrnCompiler, Intern) {
     resolve_single_module(text, Stage::Constraint)
         .expect_ok()
         .into_state()
@@ -582,7 +582,7 @@ pub(super) fn compile_and_resolve_single_module(text: &str) -> (ScriptCompiler, 
 pub(super) fn compile_and_resolve_cross_module(
     main_text: &str,
     sub_text: &str,
-) -> (ScriptCompiler, Intern) {
+) -> (ChrnCompiler, Intern) {
     resolve_cross_module(main_text, sub_text, Stage::Constraint)
         .expect_ok()
         .into_state()
@@ -593,7 +593,7 @@ pub(super) fn compile_and_resolve_cross_module(
 /// a circular dependency remain in `ReservedTypeSlot`).
 pub(super) fn type_resolve_single_module_keep_state(
     text: &str,
-) -> (Result<(), Vec<SourceDiagnostic>>, ScriptCompiler, Intern) {
+) -> (Result<(), Vec<SourceDiagnostic>>, ChrnCompiler, Intern) {
     let res = resolve_single_module(text, Stage::Type);
     let failed = res.err_count() > 0;
     let Resolution {
@@ -620,7 +620,7 @@ pub(super) fn type_resolve_single_module_keep_state(
 /// Finds a user-declared `let` variable by interned name, skipping compiler-generated
 /// intrinsic constants (e.g., `f32::E`). The vars arena holds generated constants first, so a
 /// plain name scan can return the wrong definition when names collide.
-pub(super) fn find_user_var(compiler: &ScriptCompiler, name_id: InternedIdUTF8) -> &VarDef {
+pub(super) fn find_user_var(compiler: &ChrnCompiler, name_id: InternedIdUTF8) -> &VarDef {
     compiler
         .vars
         .iter()
@@ -629,7 +629,7 @@ pub(super) fn find_user_var(compiler: &ScriptCompiler, name_id: InternedIdUTF8) 
 }
 
 /// Returns the constant value of a resolved `let` variable by name.
-pub(super) fn value_of(compiler: &ScriptCompiler, interner: &Intern, name: &str) -> Value {
+pub(super) fn value_of(compiler: &ChrnCompiler, interner: &Intern, name: &str) -> Value {
     let name_id = interner
         .get_interned_id_from_str(name)
         .unwrap_or_else(|| panic!("Variable '{}' was not interned", name));

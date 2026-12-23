@@ -48,7 +48,7 @@ use compilation::id_tag_decls::ConfigMemberTag;
 use compilation::lexer::token::Token as ScriptToken;
 use compilation::lookup::scopes::{self, scopes_concepts, scopes_concepts::AssociatedScopeKind};
 use compilation::parser::ast::ast_concepts::AbstractConfigKind;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::{
     DirectivePreprocessSchema, DirectivePreprocessSchemaKind, DirectiveUnparameterized,
@@ -358,7 +358,7 @@ impl Backend {
 /// Returns the [`CompletionItemKind`] that best represents the symbol for completion.
 ///
 /// Used by the completion handler to assign icons to items shown in the editor UI.
-fn symbol_completion_kind(compiler: &ScriptCompiler, sym: &Symbol) -> CompletionItemKind {
+fn symbol_completion_kind(compiler: &ChrnCompiler, sym: &Symbol) -> CompletionItemKind {
     match sym.kind {
         SymbolKind::Type(mut type_id) => {
             let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
@@ -462,7 +462,7 @@ fn set_completion_edit(item: &mut CompletionItem, range: Range) {
     item.text_edit = Some(CompletionTextEdit::Edit(TextEdit::new(range, new_text)));
 }
 
-fn is_intrinsic_namespace(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
+fn is_intrinsic_namespace(compiler: &ChrnCompiler, sym: &Symbol) -> bool {
     matches!(sym.kind, SymbolKind::Namespace)
         && matches!(
             sym.associated_scope,
@@ -472,7 +472,7 @@ fn is_intrinsic_namespace(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
 }
 
 fn symbol_completion_item(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     sym: &Symbol,
     label: String,
     module_suffix: bool,
@@ -629,7 +629,7 @@ fn completion_context(
 ///
 /// The injected core scope is not part of a user module's qualified namespace.
 /// Implicit identifiers come from the registry and must not be offered here.
-fn reachable_module_symbols(compiler: &ScriptCompiler, mod_id: ModuleId) -> Vec<SymbolId> {
+fn reachable_module_symbols(compiler: &ChrnCompiler, mod_id: ModuleId) -> Vec<SymbolId> {
     let mut symbols = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for scope_id in &compiler.mods[mod_id].scopes {
@@ -651,7 +651,7 @@ fn reachable_module_symbols(compiler: &ScriptCompiler, mod_id: ModuleId) -> Vec<
 /// Used by static-access completion so `i32::` finds the built-in type's namespace
 /// even though built-in types are not modules.
 fn namespace_scope_of_visible_symbol(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     name_id: InternedIdUTF8,
 ) -> Option<ScopeId> {
     for scope_type in [
@@ -680,7 +680,7 @@ fn namespace_scope_of_visible_symbol(
 /// `JAVA::types::java` are not reachable from the ordinary module scope tables,
 /// but they are valid inside override configuration paths.
 fn namespace_scope_of_intrinsic_symbol(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     name_id: InternedIdUTF8,
 ) -> Option<ScopeId> {
     compiler.syms.items.iter().find_map(|sym| {
@@ -736,7 +736,7 @@ fn static_access_target_path(
 }
 
 fn module_symbol_for_completion(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     mod_id: ModuleId,
     name_id: InternedIdUTF8,
 ) -> Option<SymbolId> {
@@ -767,7 +767,7 @@ fn module_symbol_for_completion(
 }
 
 fn resolve_completion_namespace_path(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     path: &[InternedIdUTF8],
     allow_intrinsic_root: bool,
 ) -> Option<AssociatedScopeKind> {
@@ -808,7 +808,7 @@ fn resolve_completion_namespace_path(
 // callee, which still has lexer tokens and the analyzed document's scopes.
 pub(crate) fn lookup_unfinished_callee(
     state: &DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     name_id: InternedIdUTF8,
     offset: usize,
     preceding_token: Option<ScriptToken>,
@@ -855,7 +855,7 @@ pub(crate) struct ConfigCompletionCandidate {
 
 fn config_namespace_scope_id(
     state: &DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     name_span: SourceSpan,
 ) -> Option<ScopeId> {
     let start = state
@@ -930,7 +930,7 @@ fn config_block_open_at(
 }
 
 fn config_type_info(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     mut type_id: TypeId,
 ) -> Option<(Vec<(InternedIdUTF8, CompletionItemKind)>, ConfigSchemaKind)> {
     for _ in 0..chrn_utils::MAX_LOOPS {
@@ -975,7 +975,7 @@ fn config_type_info(
 }
 
 fn configured_option_names(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     option_ids: &[ImplMemberId],
 ) -> Vec<InternedIdUTF8> {
     option_ids
@@ -1001,14 +1001,14 @@ fn config_member_type_id(
     }
 }
 
-fn config_root_type_id(compiler: &ScriptCompiler, cfg_root: &ConfigRoot) -> Option<TypeId> {
+fn config_root_type_id(compiler: &ChrnCompiler, cfg_root: &ConfigRoot) -> Option<TypeId> {
     cfg_root
         .linked_sym_id
         .map(|sym_id| compiler.extract_type_id(sym_id))
 }
 
 fn config_candidate_for_member(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     memb_id: TaggedId<ImplMemberId, ConfigMemberTag>,
     state: &DocumentState,
     pairs: &HashMap<u32, u32>,
@@ -1062,7 +1062,7 @@ fn cfg_kind_name_span(kind: &AbstractConfigKind) -> Option<SourceSpan> {
 
 fn cursor_in_override_config(
     state: &DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     byte_off: usize,
 ) -> bool {
     let Some(ast) = state.asts.first().and_then(Option::as_ref) else {
@@ -1118,7 +1118,7 @@ fn cursor_in_override_config(
 
 fn config_completion_candidate(
     state: &DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     byte_off: usize,
 ) -> Option<ConfigCompletionCandidate> {
     let pairs = config_delimiter_pairs(state);
@@ -1274,7 +1274,7 @@ fn override_config_namespace_path(
 }
 
 fn resolve_intrinsic_config_namespace_path(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     path: &[InternedIdUTF8],
 ) -> Option<ScopeId> {
     let (&root, tail) = path.split_first()?;
@@ -1302,7 +1302,7 @@ fn resolve_intrinsic_config_namespace_path(
 
 fn override_root_completion_items(
     state: &DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     prefix: &str,
 ) -> Vec<CompletionItem> {
     let roots: Vec<_> = if let Some(scope_id) = compiler.intrinsic_registry.complex_scope_id {
@@ -1334,7 +1334,7 @@ fn override_root_completion_items(
 
 pub(crate) fn config_completion_items(
     state: &DocumentState,
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     candidate: ConfigCompletionCandidate,
     prefix: &str,
     module_suffix: bool,
@@ -1477,7 +1477,7 @@ impl DeltaTokens {
 /// * `id`            — The raw interned ID of the identifier token.
 /// * `next_is_paren` — Whether the next token is `(`, indicating a call expression.
 fn classify_id_token(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     entity: Option<&SemanticEntity>,
     id: u32,
     next_is_paren: bool,
@@ -2145,7 +2145,7 @@ impl LanguageServer for Backend {
             }
         }
 
-        let qualified_items = |compiler: &ScriptCompiler, namespace| {
+        let qualified_items = |compiler: &ChrnCompiler, namespace| {
             let make_item = |id: SymbolId| {
                 let sym = &compiler.syms[id];
                 let name = state.interner.extract_utf8_str(sym.name_id);

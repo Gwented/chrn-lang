@@ -12,7 +12,7 @@ use chrn_utils::{
 use compilation::{
     chrn_config::{ChrnConfig, chrn_perf::chrn_perf_concepts::ChrnPerfReportOptions},
     module::{self, module_concepts::ModuleState},
-    script_compiler::reporter::Reporter,
+    chrn_compiler::reporter::Reporter,
 };
 use dumper::dump_settings::ModuleOptions;
 use lang::keywords;

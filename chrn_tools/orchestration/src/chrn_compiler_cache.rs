@@ -15,13 +15,13 @@ pub(crate) struct ModuleCache {
 
 // Should check imports if more is needed to cache
 //FIX:
-pub struct ScriptCompilerCache {
+pub struct ChrnCompilerCache {
     pub(crate) mod_cache: Vec<ModuleCache>,
 }
 
-impl ScriptCompilerCache {
-    pub fn new() -> ScriptCompilerCache {
-        ScriptCompilerCache {
+impl ChrnCompilerCache {
+    pub fn new() -> ChrnCompilerCache {
+        ChrnCompilerCache {
             mod_cache: Default::default(),
         }
     }

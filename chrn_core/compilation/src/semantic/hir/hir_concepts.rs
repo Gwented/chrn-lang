@@ -19,7 +19,7 @@ use lang::{
 };
 
 use crate::{
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         canonical_repre::{
             CanonicalRepreOptions, CanonicalTypeRepre, GeneralIdentOption, IdentOption,
@@ -96,7 +96,7 @@ pub enum Type {
 
 impl Type {
     pub fn canonical_repre(
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         interner: &Intern,
         type_id: TypeId,
     ) -> CanonicalTypeRepre {
@@ -110,7 +110,7 @@ impl Type {
 
     //TODO: Maybe this should be required since call sites are using invisible options
     pub fn canonical_repre_with_opts(
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         interner: &Intern,
         type_id: TypeId,
         opts: CanonicalRepreOptions,
@@ -121,7 +121,7 @@ impl Type {
     }
 
     pub fn canonical_repre_builtin(
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         interner: &Intern,
         builtin: &BuiltinType,
     ) -> CanonicalTypeRepre {
@@ -134,7 +134,7 @@ impl Type {
     }
 
     pub fn canonical_repre_builtin_with_opts(
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         interner: &Intern,
         builtin: &BuiltinType,
         opts: &CanonicalRepreOptions,
@@ -146,7 +146,7 @@ impl Type {
 
     /// `TypeDef` has it's identifier used rather than it's inner type
     fn canonical_repre_str(
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         interner: &Intern,
         mut type_id: TypeId,
         //TODO: Maybe an option also for if general identifiers should be used orr not?
@@ -177,7 +177,7 @@ impl Type {
     }
 
     fn canonical_repre_builtin_str(
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         interner: &Intern,
         builtin: &BuiltinType,
         opts: &CanonicalRepreOptions,
@@ -278,7 +278,7 @@ impl Type {
     }
 
     /// Uses compiler env to form the `TypeKind` of `Self`
-    pub fn to_kind(compiler: &ScriptCompiler, mut type_id: TypeId) -> TypeKind {
+    pub fn to_kind(compiler: &ChrnCompiler, mut type_id: TypeId) -> TypeKind {
         let checked = walk_type_id_deferred!(compiler.types, type_id);
         match &compiler.types[checked.inner].ty {
             Type::BuiltinTypeInfo(builtin_ty) => TypeKind::BuiltinType(builtin_ty.ty.kind()),
@@ -297,7 +297,7 @@ impl Type {
     }
 
     /// Gets the `TypeBoundaryFlags` associated with the given `TypeId`
-    pub fn boundaries(compiler: &ScriptCompiler, mut type_id: TypeId) -> Option<TypeBoundaryFlags> {
+    pub fn boundaries(compiler: &ChrnCompiler, mut type_id: TypeId) -> Option<TypeBoundaryFlags> {
         // Doesn't use walk deferred since typedef itself actually needs to go into it's inner type
         // for it's boundaries
         for _ in 0..chrn_utils::MAX_LOOPS {

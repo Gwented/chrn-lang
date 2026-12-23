@@ -16,8 +16,8 @@ use compilation::{
         resolver_state::CompilerStage,
         type_resolver::TypeResolver,
     },
-    script_compiler::{
-        ScriptCompiler, reporter::Reporter, script_compiler_store::ScriptCompilerStore,
+    chrn_compiler::{
+        ChrnCompiler, reporter::Reporter, chrn_compiler_store::ChrnCompilerStore,
     },
     semantic::{
         compilation_unit::CompilationUnit,
@@ -25,19 +25,19 @@ use compilation::{
     },
 };
 
-use crate::script_compiler_cache::ScriptCompilerCache;
+use crate::chrn_compiler_cache::ChrnCompilerCache;
 
 // Ok...
 // TODO: This should, um
 /// Runs every compiler step associated with chrn script/config file
 pub fn run_all(
     reporter: &mut Reporter,
-    compiler: &mut ScriptCompiler,
-    compiler_store: &mut ScriptCompilerStore,
+    compiler: &mut ChrnCompiler,
+    compiler_store: &mut ChrnCompilerStore,
     // Could make this optional
     // More like "Orchestrator"
     //TODO: I don't think this can stay external and maintain usefulness
-    compiler_cache: Option<&mut ScriptCompilerCache>,
+    compiler_cache: Option<&mut ChrnCompilerCache>,
 ) -> Result<(), ScriptError> {
     // Doing this first since if modules were identified during the parsing stage any
     // syntax error within another module would not be reportable since the parser failed.
@@ -238,13 +238,13 @@ pub fn run_all(
 /// * compiler_cache: Optional caching structure
 // What about LexerOutput for the Lexer itself to return?
 pub fn run_lexer(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     // Needs to be mutable for lexer
-    compiler_store: &mut ScriptCompilerStore,
+    compiler_store: &mut ChrnCompilerStore,
     // Could make this optional
     // More like "Orchestrator"
     //TODO: I don't think this can stay external and maintain usefulness
-    compiler_cache: &Option<&mut ScriptCompilerCache>,
+    compiler_cache: &Option<&mut ChrnCompilerCache>,
     current_mod_id: ModuleId,
 ) -> Option<LexerOutput> {
     let module = &compiler.mods[current_mod_id];
@@ -278,11 +278,11 @@ pub fn run_lexer(
 /// * current_mod_id: Current `ModuleId`
 /// * toks: Tokens associated with the given module
 pub fn run_parser(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     // Also needs mutable for lexer
-    compiler_store: &mut ScriptCompilerStore,
+    compiler_store: &mut ChrnCompilerStore,
     //TODO: I don't think this can stay external and maintain usefulness
-    compiler_cache: &Option<&mut ScriptCompilerCache>,
+    compiler_cache: &Option<&mut ChrnCompilerCache>,
     current_mod_id: ModuleId,
     toks: &[TokenInfo],
 ) -> (Option<AstInfo>, SourceDiagnosticSummary) {
@@ -310,7 +310,7 @@ pub fn run_parser(
 /// This leaves the `asts` structures connected as a reference on purpose to make
 /// ownership explicit.
 fn create_registration_envs<'a>(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     region_arena: &'a Arena<SourceRegion, SourceRegionId>,
     asts: &'a Vec<Option<AstInfo>>,
 ) -> Vec<Option<RegistrationEnv<'a>>> {
@@ -352,7 +352,7 @@ fn create_registration_envs<'a>(
 /// This leaves the `asts` structures connected as a reference on purpose to make
 /// ownership explicit.
 fn create_resolver_envs<'a>(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     region_arena: &'a Arena<SourceRegion, SourceRegionId>,
     compilation_syms: &'a Vec<Option<Vec<CompilationUnit>>>,
     asts: &'a Vec<Option<AstInfo>>,

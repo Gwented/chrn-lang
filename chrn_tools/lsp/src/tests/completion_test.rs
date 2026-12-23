@@ -4,7 +4,7 @@ use crate::tests::session::{Session, TempWorkspace, position_of};
 use chrn_utils::id_types::SourceRegionId;
 use chrn_utils::intern::{Intern, UTF8Tag};
 use chrn_utils::source_utils::source_span::SourceSpan;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 use std::sync::Arc;
 use tokio::runtime::Builder;
 use tower_lsp::lsp_types::{
@@ -24,7 +24,7 @@ fn nested_config_without_a_member_type_still_offers_member_options() {
         None,
         0,
     );
-    let compiler = ScriptCompiler::init(chrn_utils::arena::Arena::new());
+    let compiler = ChrnCompiler::init(chrn_utils::arena::Arena::new());
     let candidate = ConfigCompletionCandidate {
         open: 0,
         name_start: 0,
@@ -697,7 +697,7 @@ fn config_option_completion_inserts_assignment_syntax() {
         None,
         0,
     );
-    let compiler = ScriptCompiler::init(chrn_utils::arena::Arena::new());
+    let compiler = ChrnCompiler::init(chrn_utils::arena::Arena::new());
     let candidate = ConfigCompletionCandidate {
         open: 0,
         name_start: 0,

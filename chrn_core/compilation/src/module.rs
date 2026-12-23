@@ -35,8 +35,8 @@ use chrn_utils::{
 
 use crate::{
     module::module_finder::ModuleFinder,
-    script_compiler::{
-        ScriptCompiler, reporter::Reporter, script_compiler_store::ScriptCompilerStore,
+    chrn_compiler::{
+        ChrnCompiler, reporter::Reporter, chrn_compiler_store::ChrnCompilerStore,
     },
 };
 
@@ -49,7 +49,7 @@ pub fn extract_all_modules(
     mut cfg: ChrnConfig,
     //TODO: Need to figure out how reporter should be treated
     reporter: &mut Reporter,
-) -> Result<(ScriptCompiler, ScriptCompilerStore, SourceDiagnosticSummary), ModuleInitError> {
+) -> Result<(ChrnCompiler, ChrnCompilerStore, SourceDiagnosticSummary), ModuleInitError> {
     let mut summary = SourceDiagnosticSummary::default();
 
     let (main_mod, graph, interner, new_summary) =
@@ -236,7 +236,7 @@ pub fn extract_modules(
     reporter: &mut Reporter,
     mut interner: Intern,
     mut cfg: ChrnConfig,
-) -> (ScriptCompiler, ScriptCompilerStore, SourceDiagnosticSummary) {
+) -> (ChrnCompiler, ChrnCompilerStore, SourceDiagnosticSummary) {
     debug_assert_eq!(main_mod.self_id.id, 0);
     let mut summary = SourceDiagnosticSummary::default();
 
@@ -514,13 +514,13 @@ pub fn extract_modules(
     // Still concerning
     cfg.perf_tracker_mut().stop(ChrnPerfStage::ModuleGraph);
 
-    let compiler = ScriptCompiler::init(valid_mods);
+    let compiler = ChrnCompiler::init(valid_mods);
 
     // The store's arrays are dense and indexed by `ModuleId`, so they must cover every module the
     // compiler holds -- the implicit `core` module injected by `init` included, not just the user
     // modules in `valid_mods`.
     let store_capacity = compiler.mods.len();
-    let comp_store = ScriptCompilerStore::new(
+    let comp_store = ChrnCompilerStore::new(
         cfg,
         graph.region_arena,
         interner,

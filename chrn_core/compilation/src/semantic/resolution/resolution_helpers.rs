@@ -13,7 +13,7 @@ use crate::{
     },
     parser::ast::ast_exprs::{AbstractGeneric, PathSegment, TypeExpr},
     resolvers::resolver_env::ResolverEnv,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         preset_reporter::{self, RESOLUTION_ERROR_EXPECTED, preset_err::PresetErr},
         resolution::{
@@ -28,7 +28,7 @@ use crate::{
 // fine actually
 /// Convenience over `resolution::resolve_type_expr` which covers preset handling boiler-plate
 pub(crate) fn resolve_type_expr_ret_preset(
-    compiler: &mut ScriptCompiler,
+    compiler: &mut ChrnCompiler,
     associated_scope: AssociatedScopeKind,
     sp_ty_expr: &SpannedContainer<TypeExpr>,
     scope_type: ScopeType,
@@ -56,7 +56,7 @@ pub(crate) fn resolve_type_expr_ret_preset(
 
 /// Convenience over `resolution::resolve_static_access` which covers preset handling boiler-plate
 pub(crate) fn resolve_static_access_ret_preset(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     sp_path_segs: &[SpannedContainer<PathSegment>],
     current_scope: AssociatedScopeKind,
     scope_type: ScopeType,
@@ -85,7 +85,7 @@ pub(crate) fn resolve_static_access_ret_preset(
 
 /// Convenience over `resolution::resolve_generic` which covers preset handling boiler-plate
 pub(crate) fn resolve_generic_ret_preset(
-    compiler: &mut ScriptCompiler,
+    compiler: &mut ChrnCompiler,
     // Span me a new container
     // What? What does this mean?
     generic: &AbstractGeneric,

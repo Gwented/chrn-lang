@@ -1,8 +1,8 @@
 use chrn_utils::intern::Intern;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 
 use crate::dump_settings::DumpSettings;
 
-pub fn dump_env(compiler: &ScriptCompiler, interner: &Intern, settings: &DumpSettings) -> String {
+pub fn dump_env(compiler: &ChrnCompiler, interner: &Intern, settings: &DumpSettings) -> String {
     todo!()
 }

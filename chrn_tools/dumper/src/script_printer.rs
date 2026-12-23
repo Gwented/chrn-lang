@@ -1,19 +1,19 @@
-use compilation::{parser::ast::ast_concepts::AstInfo, script_compiler::ScriptCompiler};
+use compilation::{parser::ast::ast_concepts::AstInfo, chrn_compiler::ChrnCompiler};
 
 pub struct ScriptPrinter<'a> {
     ast_info: &'a AstInfo,
-    script_compiler: &'a ScriptCompiler,
+    chrn_compiler: &'a ChrnCompiler,
     indent: u32,
 }
 
 impl ScriptPrinter<'_> {
     pub fn new<'a>(
         ast_info: &'a AstInfo,
-        script_compiler: &'a ScriptCompiler,
+        chrn_compiler: &'a ChrnCompiler,
     ) -> ScriptPrinter<'a> {
         ScriptPrinter {
             ast_info,
-            script_compiler,
+            chrn_compiler,
             indent: 0,
         }
     }
@@ -21,7 +21,7 @@ impl ScriptPrinter<'_> {
     // Needs to exist for correctness assurance reasons mostly
     pub fn fmt_details(&mut self) -> String {
         let mut details = String::new();
-        for module in &self.script_compiler.mods.items {
+        for module in &self.chrn_compiler.mods.items {
             todo!("Hi modules")
         }
         panic!();

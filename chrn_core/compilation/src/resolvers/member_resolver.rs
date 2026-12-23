@@ -16,7 +16,7 @@ use crate::{
     resolvers::{
         USER_SYMBOL_EXPECTED, resolver_env::ResolverEnv, resolver_state::CompilerStage, typechecker,
     },
-    script_compiler::{ScriptCompiler, compiler_consts},
+    chrn_compiler::{ChrnCompiler, compiler_consts},
     semantic::{
         checker_helpers::DuplicateTracker,
         compilation_unit::CompilationUnit,
@@ -41,7 +41,7 @@ use crate::{
 pub struct MemberResolver<'a> {
     cfg: &'a mut ChrnConfig,
     interner: &'a Intern,
-    compiler: &'a mut ScriptCompiler,
+    compiler: &'a mut ChrnCompiler,
     summary: SourceDiagnosticSummary,
 }
 
@@ -50,7 +50,7 @@ impl MemberResolver<'_> {
     pub fn new<'a>(
         cfg: &'a mut ChrnConfig,
         interner: &'a Intern,
-        compiler: &'a mut ScriptCompiler,
+        compiler: &'a mut ChrnCompiler,
     ) -> MemberResolver<'a> {
         debug_assert_eq!(CompilerStage::Member, compiler.comp_stage);
         compiler.comp_stage.advance();

@@ -7,7 +7,7 @@ use dashu_float::{
 };
 use dashu_int::{IBig, ops::BitTest};
 
-use crate::script_compiler::compiler_consts;
+use crate::chrn_compiler::compiler_consts;
 
 const FINITE_FLOAT_CONVERSION_EXPECTED: &str = "finite float converts to DBig";
 

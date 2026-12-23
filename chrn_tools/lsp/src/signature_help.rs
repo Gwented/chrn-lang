@@ -1,5 +1,5 @@
 use compilation::lexer::token::Token;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::{
     DirectivePreprocessSchema, DirectivePreprocessSchemaKind,
@@ -17,7 +17,7 @@ use crate::document::Document;
 use crate::state::{DocumentState, SemanticEntity};
 use crate::text::position_to_offset;
 
-pub(crate) fn callable_func<'a>(compiler: &'a ScriptCompiler, sym: &Symbol) -> Option<&'a FuncDef> {
+pub(crate) fn callable_func<'a>(compiler: &'a ChrnCompiler, sym: &Symbol) -> Option<&'a FuncDef> {
     let mut type_id = match sym.kind {
         SymbolKind::Type(type_id) => type_id,
         SymbolKind::Variable(var_id) => {
@@ -40,7 +40,7 @@ pub(crate) fn builtin_params(func: &FuncDef) -> Vec<String> {
     let names: &[&str] = match func.builtin_kind {
         BuiltinFuncKind::Abs => &["x"],
         BuiltinFuncKind::Log | BuiltinFuncKind::ILog => &["base", "x"],
-        BuiltinFuncKind::StaticAssert => &["cond"],
+        BuiltinFuncKind::StaticAssert | BuiltinFuncKind::Assert => &["cond"],
         BuiltinFuncKind::Range => &["start", "end"],
         BuiltinFuncKind::Add
         | BuiltinFuncKind::Sub

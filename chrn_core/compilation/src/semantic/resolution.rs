@@ -36,7 +36,7 @@ use crate::{
         ast_exprs::{AbstractGeneric, PathSegment, TypeExpr},
     },
     resolvers::resolver_env::ResolverEnv,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         hir::{
             hir_concepts::{BuiltinTypeInfo, Type, TypeInfo},
@@ -52,7 +52,7 @@ use crate::{
 /// - lookup_pattern: The type of lookup which is recursively changed depending on if a direct
 /// member access is being searched, or if a library such as core can be searched externally.
 pub fn resolve_type_expr(
-    compiler: &mut ScriptCompiler,
+    compiler: &mut ChrnCompiler,
     associated_scope: AssociatedScopeKind,
     sp_ty_expr: &SpannedContainer<TypeExpr>,
     scope_type: ScopeType,
@@ -180,7 +180,7 @@ pub fn resolve_type_expr(
 // I don't think this can use the .variant_to_preset_err()
 /// Generic-specific resolution function
 fn resolve_generic(
-    compiler: &mut ScriptCompiler,
+    compiler: &mut ChrnCompiler,
     // Span me a new container
     generic: &AbstractGeneric,
     associated_scope: AssociatedScopeKind,
@@ -363,7 +363,7 @@ fn resolve_generic(
 /// resulting in a no-op. This is done because if there is no `::` after the current segment,
 /// then going further does no real help for resolution.
 pub fn resolve_static_access(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     sp_path_segs: &[SpannedContainer<PathSegment>],
     mut current_scope: AssociatedScopeKind,
     scope_type: ScopeType,
@@ -467,7 +467,7 @@ pub fn resolve_static_access(
 /// This should NOT be called unless the constraints of the actual function were already checked
 /// through `TypeResolver::resolve_call`
 pub fn resolve_func(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     kind: BuiltinFuncKind,
     // Doesn't take in `[ValueId]` since we need spanning info to report.
     args: &[ExprId],
@@ -587,7 +587,7 @@ pub fn resolve_func(
             };
             ResolveFuncResult::Val(val)
         }
-        BuiltinFuncKind::StaticAssert => {
+        BuiltinFuncKind::StaticAssert | BuiltinFuncKind::Assert => {
             debug_assert_eq!(args.len(), 1);
             let arg_expr = &compiler.exprs[args[0]];
             let arg_const_val_id = arg_expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);

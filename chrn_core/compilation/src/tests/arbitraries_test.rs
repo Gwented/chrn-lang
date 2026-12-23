@@ -6,7 +6,7 @@ use dashu_float::DBig;
 use dashu_int::{IBig, ops::BitTest};
 
 use crate::lexer::notations::IntegerNotation;
-use crate::script_compiler::compiler_consts;
+use crate::chrn_compiler::compiler_consts;
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, ArbitraryIntKind, NumericFloatParseError, NumericIntError,
     NumericIntParseError, float_from_f32, float_from_f64, int_from_i32, int_from_i64, int_from_u32,

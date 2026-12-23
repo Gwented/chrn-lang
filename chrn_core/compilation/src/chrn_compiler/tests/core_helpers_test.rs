@@ -20,8 +20,8 @@ use crate::{
         Import, ImportKind, Module, ModuleFlagMetadata, ModuleKind, UserModuleMetadata,
     },
     resolvers::typechecker::typechecker_concepts::ExpectedKindType,
-    script_compiler::{
-        ScriptCompiler,
+    chrn_compiler::{
+        ChrnCompiler,
         compiler_consts::{CORE_UNKNOWN, builtin_ty_to_id},
         helpers::{
             compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET,
@@ -54,13 +54,13 @@ use crate::{
 const BUILTIN_SYMBOL_EXPECTED: &str = "builtin symbol id in repository";
 const IEEE_FLOAT_EXPECTED: &str = "IEEE float type should be present in the core dataset";
 
-/// Builds the core module the same way `ScriptCompiler::init` does, with no user modules
-fn core_only_compiler() -> ScriptCompiler {
-    ScriptCompiler::init(Arena::new())
+/// Builds the core module the same way `ChrnCompiler::init` does, with no user modules
+fn core_only_compiler() -> ChrnCompiler {
+    ChrnCompiler::init(Arena::new())
 }
 
 /// Finds the exported namespace and checks its ownership and complete type surface.
-fn core_types_scope(compiler: &ScriptCompiler) -> ScopeId {
+fn core_types_scope(compiler: &ChrnCompiler) -> ScopeId {
     let core_mod_id = compiler.intrinsic_registry.core_mod_id;
     let core_scope_id = compiler.extract_scope_id(ScopeType::Core, core_mod_id);
     let name_id = intern::INTERNED_TYPES_LOWER.into_tagged::<UTF8Tag>();
@@ -397,15 +397,18 @@ fn core_funcs_follow_boundaries() {
             "is_callable at {type_id:?}"
         );
         assert_eq!(func_def.flags, core_func.flags, "flags at {type_id:?}");
-        let is_static_assert = core_func.kind == BuiltinFuncKind::StaticAssert;
+        let is_assertion = matches!(
+            core_func.kind,
+            BuiltinFuncKind::StaticAssert | BuiltinFuncKind::Assert
+        );
         assert_eq!(
             func_def.flags.affects_type_constraint(),
-            !is_static_assert,
+            !is_assertion,
             "affects_type_constraint at {type_id:?}"
         );
         assert_eq!(
             func_def.flags.needs_const_eval(),
-            is_static_assert,
+            core_func.kind == BuiltinFuncKind::StaticAssert,
             "needs_const_eval at {type_id:?}"
         );
         assert_eq!(
@@ -681,7 +684,7 @@ fn startup_reservations_include_user_module_symbols() {
         vec![import],
         ModuleKind::User(UserModuleMetadata::new(SourceRegionId::new(0))),
     );
-    let compiler = ScriptCompiler::init(Arena::from(vec![module]));
+    let compiler = ChrnCompiler::init(Arena::from(vec![module]));
     let ns_counts = core_instantiation_reservations();
 
     // A module binds its own name plus one identifier per import -- the alias when given, the file
@@ -731,7 +734,7 @@ struct RegisteredConstant<'a> {
 /// Looks up `name_id` in the scope a namespaced built-in owns and gathers everything
 /// `register_instantiation_var` pushed for it.
 fn registered_constant<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     scope_id: ScopeId,
     name_id: InternedIdUTF8,
 ) -> RegisteredConstant<'a> {
@@ -765,7 +768,7 @@ fn registered_constant<'a>(
 /// The scope a namespaced built-in owns, or `None` when the entry declares no namespace.
 /// Panics when the two disagree, since `register_builtin` derives one from the other.
 fn builtin_ns_scope(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     type_id: TypeId,
     ns: &[InstantiationSymbolBase],
 ) -> Option<ScopeId> {

@@ -6,14 +6,14 @@ use chrn_utils::{
 use compilation::{
     chrn_config::ChrnConfig,
     module,
-    script_compiler::{
-        ScriptCompiler, reporter::Reporter, script_compiler_store::ScriptCompilerStore,
+    chrn_compiler::{
+        ChrnCompiler, reporter::Reporter, chrn_compiler_store::ChrnCompilerStore,
     },
 };
 
-use crate::script_compiler_cache::ScriptCompilerCache;
+use crate::chrn_compiler_cache::ChrnCompilerCache;
 
-/// Performs the minimum operates to create a `ScriptCompiler` and `ScriptCompilerStore`.
+/// Performs the minimum operates to create a `ChrnCompiler` and `ChrnCompilerStore`.
 ///
 /// Supply an interner initialized with `Intern::init()` that owns all in-memory names
 /// in the source manager. Previously registered sources remain available for imports.
@@ -24,7 +24,7 @@ pub fn create_compiler(
     src_manager: SourceManager,
     reporter: &mut Reporter,
     cfg: ChrnConfig,
-) -> Result<(ScriptCompiler, ScriptCompilerStore), ModuleInitError> {
+) -> Result<(ChrnCompiler, ChrnCompilerStore), ModuleInitError> {
     let (compiler, store, new_summary) =
         module::extract_all_modules(src_kind, interner, src_manager, cfg, reporter)?;
     reporter.merge_summary_safe(new_summary);
@@ -32,8 +32,8 @@ pub fn create_compiler(
 }
 
 // Not sure if this will stay
-/// Performs the minimum operates to create a `ScriptCompiler` and `ScriptCompilerStore`, then
-/// creates `ScriptCompilerCache` alongside it.
+/// Performs the minimum operates to create a `ChrnCompiler` and `ChrnCompilerStore`, then
+/// creates `ChrnCompilerCache` alongside it.
 ///
 /// Supply an interner initialized with `Intern::init()` that owns all in-memory names
 /// in the source manager. Previously registered sources remain available for imports.
@@ -44,12 +44,12 @@ pub fn create_compiler_with_cache(
     src_manager: SourceManager,
     reporter: &mut Reporter,
     cfg: ChrnConfig,
-) -> Result<(ScriptCompiler, ScriptCompilerStore, ScriptCompilerCache), ModuleInitError> {
+) -> Result<(ChrnCompiler, ChrnCompilerStore, ChrnCompilerCache), ModuleInitError> {
     let (compiler, compiler_store, new_summary) =
         module::extract_all_modules(src_kind, interner, src_manager, cfg, reporter)?;
     reporter.merge_summary_safe(new_summary);
 
-    let cache = ScriptCompilerCache {
+    let cache = ChrnCompilerCache {
         mod_cache: Default::default(),
     };
 

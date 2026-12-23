@@ -1,7 +1,7 @@
 use chrn_utils::intern::Intern;
 use compilation::{
     lookup::scopes,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::hir::hir_symbols::{MemberSymbolKind, Symbol},
 };
 
@@ -16,7 +16,7 @@ impl CompilerQueryConfig {
 }
 
 pub fn find_symbols_named<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     interner: &Intern,
     target_ident: &str,
 ) -> (Vec<&'a Symbol>, Vec<&'a MemberSymbolKind>) {
@@ -29,7 +29,7 @@ pub fn find_symbols_named<'a>(
 }
 
 pub fn find_symbols_named_from_module<'a>(
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     interner: &Intern,
     ident: &str,
     target_mod_ident: &str,

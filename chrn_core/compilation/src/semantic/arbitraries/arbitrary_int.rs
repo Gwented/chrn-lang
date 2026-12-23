@@ -5,7 +5,7 @@ use dashu_int::IBig;
 use dashu_int::ops::BitTest;
 
 use crate::lexer::notations::IntegerNotation;
-use crate::script_compiler::compiler_consts;
+use crate::chrn_compiler::compiler_consts;
 
 const SHIFT_AMOUNT_OUT_OF_RANGE: &str = "shift amount out of range or exceeds limit";
 

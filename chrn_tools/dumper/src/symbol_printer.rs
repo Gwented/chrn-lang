@@ -1,17 +1,17 @@
 use chrn_utils::intern::Intern;
-use compilation::script_compiler::ScriptCompiler;
+use compilation::chrn_compiler::ChrnCompiler;
 
 use crate::dump_settings::DumpSettings;
 
 pub struct PrintContext<'a> {
-    compiler: &'a ScriptCompiler,
+    compiler: &'a ChrnCompiler,
     indent: usize,
     interner: &'a Intern,
 }
 
 impl PrintContext<'_> {
     pub(crate) fn new<'a>(
-        compiler: &'a ScriptCompiler,
+        compiler: &'a ChrnCompiler,
         indent: usize,
         interner: &'a Intern,
     ) -> PrintContext<'a> {
@@ -34,7 +34,7 @@ impl PrintContext<'_> {
 // TEST:
 // More like stringifying
 
-pub fn print_env(compiler: &ScriptCompiler, settings: &DumpSettings, interner: &Intern) -> String {
+pub fn print_env(compiler: &ChrnCompiler, settings: &DumpSettings, interner: &Intern) -> String {
     let mut ctx = PrintContext::new(compiler, 0, interner);
     todo!()
 }

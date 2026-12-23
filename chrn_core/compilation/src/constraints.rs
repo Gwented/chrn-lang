@@ -15,7 +15,7 @@ use lang::{
 
 use crate::{
     id_tag_decls::FuncDefTag,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
         hir::{
@@ -116,7 +116,7 @@ pub(super) fn can_be_type_builtin(meta: &BuiltinTypeMetadataKind, val: &Value) -
 //TEST:
 /// Checks given type against the constraints given
 pub(super) fn check_type_constraint(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     type_id: TypeId,
     ty_span: SourceSpan,
     cond_span: SourceSpan,
@@ -127,7 +127,7 @@ pub(super) fn check_type_constraint(
     // And here
     match ty {
         Type::Struct(struct_def) => {
-            // let symbol = &script_compiler.symbols[struct_def.sym_id ];
+            // let symbol = &chrn_compiler.symbols[struct_def.sym_id ];
             // let ast_id = symbol.ast_id.expect("Core should not be resolved");
             // let abs_struct = &self.ast_info.get_struct(ast_id);
             visited.push(type_id);
@@ -252,7 +252,7 @@ pub enum MakeFuncInstanceKeyError {
 
 /// Attempts to construct `FuncInstanceKey`
 pub fn make_func_instance_key(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     parent_id: TaggedId<SymbolId, FuncDefTag>,
     arg_expr_ids: &[ExprId],
 ) -> Result<FuncInstanceKey, MakeFuncInstanceKeyError> {
@@ -270,7 +270,7 @@ pub fn make_func_instance_key(
 }
 
 pub fn get_type_constraints(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     type_id: TypeId,
     ty_span: SourceSpan,
     is_rec: bool,

@@ -6,7 +6,7 @@ use lang::types::externs::ExternPlatformType;
 
 use crate::{
     lookup::scopes::scopes_concepts::ScopeType,
-    script_compiler::helpers::instantiation_symbols::{
+    chrn_compiler::helpers::instantiation_symbols::{
         InstantiationNamespace, InstantiationSymbolBase, InstantiationSymbolKind,
         InstantiationSymbolOrigin,
     },

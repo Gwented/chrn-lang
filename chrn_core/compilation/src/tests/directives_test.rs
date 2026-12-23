@@ -12,7 +12,7 @@ use lang::directive_consts::BUILTIN_DIRECTIVE_STRS;
 
 use super::helpers::{get_module_region, mock_single_module_compiler};
 use crate::{
-    script_compiler::compiler_consts::directive_to_id_const,
+    chrn_compiler::compiler_consts::directive_to_id_const,
     semantic::{
         arbitraries::ArbitraryIntKind::{self, I64, U64},
         hir::{

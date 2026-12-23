@@ -7,7 +7,7 @@ use chrn_utils::{
     source_utils::source_manager::SourceManager,
     source_utils::{source_diagnostic::footers::FooterKind, source_region::SourceRegion},
 };
-use compilation::script_compiler::reporter::Reporter;
+use compilation::chrn_compiler::reporter::Reporter;
 
 use crate::renderer::{self, render_kind::RenderKind};
 

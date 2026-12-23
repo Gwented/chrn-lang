@@ -16,7 +16,7 @@ use crate::{
     constraints,
     lookup::scopes::scopes_concepts::AssociatedScopeKind,
     resolvers::typechecker::typechecker_concepts::{ExpectedKind, ExpectedKindType},
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         hir::{
             hir_concepts::{Type, TypeInfo, TypeKind},
@@ -31,7 +31,7 @@ use crate::{
 //TODO: Need to figure out if these functions shoudl default to ids or just get a ref to the actual
 //`Type`, `Value`, etc.
 pub fn is_same_val(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     val_a: &Value,
     val_b: &Value,
@@ -106,7 +106,7 @@ pub fn is_same_val(
 
 /// Returns `true` if the given `ValueId` satisfies the constraints of the given `TypeId`
 pub fn check_val_aligns_with_ty(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     mut required_type_id: TypeId,
     constrained_val_id: ValueId,
 ) -> bool {
@@ -159,7 +159,7 @@ pub fn check_val_aligns_with_ty(
 
 /// Returns `true` if the given `ValueId` satisfies the constraints of the given `BuiltinType`
 pub fn check_val_aligns_with_ty_builtin(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     required_builtin: &BuiltinType,
     constrained_val_id: ValueId,
 ) -> bool {
@@ -352,7 +352,7 @@ pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: T
 }
 
 /// Returns `true` if the expected `ExpectedKind` aligns with the given `SymbolId`
-pub fn is_expected_sym<E>(compiler: &ScriptCompiler, expected: E, sym_id: SymbolId) -> bool
+pub fn is_expected_sym<E>(compiler: &ChrnCompiler, expected: E, sym_id: SymbolId) -> bool
 where
     E: Into<ExpectedKind>,
 {
@@ -372,7 +372,7 @@ where
 
 /// Returns `true` if the expected `ExpectedKindType` aligns with the given `TypeId`.
 /// Type version of `is_expected`
-pub fn is_expected_ty<E>(compiler: &ScriptCompiler, expected: E, type_id: TypeId) -> bool
+pub fn is_expected_ty<E>(compiler: &ChrnCompiler, expected: E, type_id: TypeId) -> bool
 where
     E: Into<ExpectedKindType>,
 {
@@ -408,7 +408,7 @@ pub fn check_field_or_variant(types: &Arena<TypeInfo, TypeId>, mut type_id: Type
 }
 
 /// Returns `true` if the type is a valid config root candidate, `false` if invalid
-pub fn check_cfg_root(compiler: &ScriptCompiler, sym_id: SymbolId) -> bool {
+pub fn check_cfg_root(compiler: &ChrnCompiler, sym_id: SymbolId) -> bool {
     let sym = &compiler.syms[sym_id];
     match sym.kind {
         SymbolKind::Type(mut type_id) => {
@@ -436,7 +436,7 @@ pub fn check_cfg_root(compiler: &ScriptCompiler, sym_id: SymbolId) -> bool {
 // This doesn't really have use because config members are required to search for other intrinsics
 // anyways so a failure to find a symbol is the only type of failure. As of right now.
 /// Returns `true` if the type is a valid override config member candidate, `false` if invalid
-pub fn check_cfg_memb_override(compiler: &ScriptCompiler, sym_id: SymbolId) -> bool {
+pub fn check_cfg_memb_override(compiler: &ChrnCompiler, sym_id: SymbolId) -> bool {
     let sym = &compiler.syms[sym_id];
     match sym.kind {
         // Only override section symbols can access a namespace in it's config root.
@@ -447,7 +447,7 @@ pub fn check_cfg_memb_override(compiler: &ScriptCompiler, sym_id: SymbolId) -> b
 
 // Not used either...
 /// Returns `true` if the type is a valid complex config member candidate, `false` if invalid
-pub fn check_cfg_memb_complex(compiler: &ScriptCompiler, sym_id: SymbolId) -> bool {
+pub fn check_cfg_memb_complex(compiler: &ChrnCompiler, sym_id: SymbolId) -> bool {
     let sym = &compiler.syms[sym_id];
     match sym.kind {
         SymbolKind::Type(mut type_id) => {
@@ -470,11 +470,11 @@ pub fn check_cfg_memb_complex(compiler: &ScriptCompiler, sym_id: SymbolId) -> bo
 }
 
 /// Returns `true` if anything within the given `expr_id` is `Type::Unknown`
-pub fn has_any_unknown(compiler: &ScriptCompiler, expr_id: ExprId) -> bool {
+pub fn has_any_unknown(compiler: &ChrnCompiler, expr_id: ExprId) -> bool {
     has_unknown_expr(compiler, expr_id, false)
 }
 
-fn has_unknown_expr(compiler: &ScriptCompiler, expr_id: ExprId, check_call_res: bool) -> bool {
+fn has_unknown_expr(compiler: &ChrnCompiler, expr_id: ExprId, check_call_res: bool) -> bool {
     let expr = &compiler.exprs[expr_id];
     let has_unknown_input = |expr_id| has_unknown_expr(compiler, expr_id, true);
     let type_is_unknown = || compiler.check_unknown(expr.type_id);

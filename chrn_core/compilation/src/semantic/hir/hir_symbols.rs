@@ -18,7 +18,7 @@ use crate::{
         VariantTag,
     },
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeType},
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::hir::{
         hir_concepts::Type,
         hir_exprs::Param,
@@ -103,7 +103,7 @@ pub enum SymbolKind {
 
 impl SymbolKind {
     // This is getting obscure now...
-    pub fn to_classified(compiler: &ScriptCompiler, sym_id: SymbolId) -> ChrnClassified {
+    pub fn to_classified(compiler: &ChrnCompiler, sym_id: SymbolId) -> ChrnClassified {
         let sym = &compiler.syms[sym_id];
         match &sym.kind {
             SymbolKind::Type(type_id) => Type::to_classified(&compiler.types, *type_id),
@@ -247,7 +247,7 @@ impl MemberSymbolKind {
     ///
     /// Only field and variant members are considered to have underlying types.
     // Should that be the case though?
-    pub fn boundaries(compiler: &ScriptCompiler, memb_id: MemberId) -> Option<TypeBoundaryFlags> {
+    pub fn boundaries(compiler: &ChrnCompiler, memb_id: MemberId) -> Option<TypeBoundaryFlags> {
         let type_id_opt = match &compiler.sym_membs[memb_id] {
             MemberSymbolKind::Field(field_repre) => Some(field_repre.type_id),
             MemberSymbolKind::Variant(variant_repre) => variant_repre.type_id,
@@ -634,6 +634,7 @@ pub enum BuiltinFuncKind {
     ILog,
     Abs,
     StaticAssert,
+    Assert,
     // ILog,
     // Ln
 }
@@ -669,6 +670,7 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::ILog => intern::INTERNED_ILOG,
             BuiltinFuncKind::Abs => intern::INTERNED_ABS,
             BuiltinFuncKind::StaticAssert => intern::INTERNED_STATIC_ASSERT,
+            BuiltinFuncKind::Assert => intern::INTERNED_ASSERT,
         };
         id.into_tagged::<UTF8Tag>()
     }
@@ -692,10 +694,11 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Range
             | BuiltinFuncKind::StartsW
             | BuiltinFuncKind::EndsW
-            | BuiltinFuncKind::Equals => RetTypeBehavior::Only(FuncSpecificType::Bool),
+            | BuiltinFuncKind::Equals
+            | BuiltinFuncKind::StaticAssert
+            | BuiltinFuncKind::Assert => RetTypeBehavior::Only(FuncSpecificType::Bool),
             BuiltinFuncKind::Log => RetTypeBehavior::Only(FuncSpecificType::Float),
             BuiltinFuncKind::ILog => RetTypeBehavior::Only(FuncSpecificType::Integer),
-            BuiltinFuncKind::StaticAssert => RetTypeBehavior::Only(FuncSpecificType::Bool),
         }
     }
 
@@ -713,6 +716,7 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Abs
             | BuiltinFuncKind::Log
             | BuiltinFuncKind::StaticAssert
+            | BuiltinFuncKind::Assert
             | BuiltinFuncKind::ILog => FuncForm::Call,
             BuiltinFuncKind::IsEmpty | BuiltinFuncKind::IsWhitespace => FuncForm::Predicate,
         }
@@ -746,6 +750,7 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::ILog => ChrnClassified::FuncILog,
             BuiltinFuncKind::Abs => ChrnClassified::FuncAbs,
             BuiltinFuncKind::StaticAssert => ChrnClassified::FuncStaticAssert,
+            BuiltinFuncKind::Assert => ChrnClassified::FuncAssert,
         }
     }
 }

@@ -1,7 +1,7 @@
 use super::helpers::*;
 use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::resolvers::typechecker::{check_val_aligns_with_ty, is_same_ty};
-use crate::script_compiler::compiler_consts::{
+use crate::chrn_compiler::compiler_consts::{
     CORE_BIGFLOAT, CORE_BIGINT, CORE_BOOL, CORE_CHAR, CORE_F64, CORE_I64, CORE_STR, CORE_U64,
     CORE_UNKNOWN,
 };
@@ -690,7 +690,7 @@ fn root_option_expr_and_value<'a>(
 }
 
 fn assert_i64_array(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     option_name: &str,
     value: &ValueInfo,
     expected: &[i64],
@@ -792,6 +792,23 @@ fn free_expr_reports_failed_static_assert_and_resolves_the_next_expression() {
         .const_val_id(compiler)
         .expect("next static_assert should evaluate");
     assert!(matches!(compiler.vals[next_value], Value::Bool(true)));
+}
+
+#[test]
+fn assert_evaluates_constant_conditions_like_static_assert() {
+    let source = "let checked = core::funcs::assert(true)\nassert(2 == 3)";
+    let resolution = resolve_single_module(source, Stage::Type);
+    assert_eq!(resolution.err_count(), 1, "{:?}", resolution.ty);
+    assert!(matches!(resolution.value_of("checked"), Value::Bool(true)));
+
+    assert_eq!(resolution.ty.diags.len(), 1);
+    let diag = &resolution.ty.diags[0];
+    assert_eq!(diag.level, DiagnosticLevel::Error);
+    assert_eq!(diag.core_msg, "assertion failed");
+    assert_eq!(diag.annotations.len(), 1);
+    let annotation = &diag.annotations[0];
+    assert_eq!(annotation.kind, AnnotationKind::Primary);
+    assert_eq!(&source[annotation.span.range_exclusive_usize()], "2 == 3");
 }
 
 #[test]
@@ -1065,7 +1082,7 @@ enum ExpectedArrayValue {
 }
 
 fn assert_nested_array_value(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     found: ValueId,
     expected: &ExpectedArrayValue,
 ) {

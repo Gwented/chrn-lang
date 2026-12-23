@@ -32,7 +32,7 @@ use crate::{
         constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
         resolver_state::CompilerStage,
     },
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         canonical_repre::{CanonicalRepreOptions, GeneralIdentOption, IdentOption},
         compilation_unit::CompilationUnit,
@@ -61,7 +61,7 @@ const VARIANT_TYPE_EXPR_EXPECTED: &str = "Typed enum variant should have a type 
 pub struct ConstraintResolver<'a> {
     pub(crate) cfg: &'a mut ChrnConfig,
     pub(crate) interner: &'a Intern,
-    pub(crate) compiler: &'a mut ScriptCompiler,
+    pub(crate) compiler: &'a mut ChrnCompiler,
     pub(crate) summary: SourceDiagnosticSummary,
 }
 
@@ -70,7 +70,7 @@ impl<'a> ConstraintResolver<'a> {
     pub fn new(
         cfg: &'a mut ChrnConfig,
         interner: &'a Intern,
-        compiler: &'a mut ScriptCompiler,
+        compiler: &'a mut ChrnCompiler,
     ) -> ConstraintResolver<'a> {
         debug_assert_eq!(CompilerStage::Constraint, compiler.comp_stage);
         compiler.comp_stage.advance();

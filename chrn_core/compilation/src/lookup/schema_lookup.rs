@@ -7,7 +7,7 @@ use lang::types::boundaries::TypeBoundaryFlags;
 
 use crate::{
     resolvers::typechecker,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         config_schemas::{
             self, AllowedOptionValueProc, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint,
@@ -120,7 +120,7 @@ pub fn get_schema_from_type_id(
 
 /// Returns `SchemaResult` depending on the validity of the given opt
 pub fn validate_opt(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     schema: &ConfigSchema,
     opt_name_id: InternedIdUTF8,

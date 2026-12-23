@@ -3,7 +3,7 @@ use lang::types::builtins::BuiltinType;
 
 use crate::{
     parser::ast::ast_concepts::BinaryOp,
-    script_compiler::{ScriptCompiler, compiler_consts},
+    chrn_compiler::{ChrnCompiler, compiler_consts},
     semantic::{
         hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo},
         values::{CONST_VALUE_EXPECTED, Value},
@@ -24,19 +24,19 @@ pub(crate) fn infer_type_from_func_specific(ty: FuncSpecificType) -> TypeId {
 }
 
 /// Infers a type using `ValueId`
-pub(crate) fn infer_type_from_val_id(compiler: &mut ScriptCompiler, val_id: ValueId) -> TypeId {
+pub(crate) fn infer_type_from_val_id(compiler: &mut ChrnCompiler, val_id: ValueId) -> TypeId {
     let (type_id, depth) = infer_val_type_and_list_depth(compiler, &compiler.vals[val_id]);
     wrap_in_list_types(compiler, type_id, depth)
 }
 
 /// Infers a type using `Value`
-pub(crate) fn infer_type_from_val(compiler: &mut ScriptCompiler, val: &Value) -> TypeId {
+pub(crate) fn infer_type_from_val(compiler: &mut ChrnCompiler, val: &Value) -> TypeId {
     let (type_id, depth) = infer_val_type_and_list_depth(compiler, val);
     wrap_in_list_types(compiler, type_id, depth)
 }
 
 /// Returns (`TypeId`, depth)
-fn infer_val_type_and_list_depth(compiler: &ScriptCompiler, val: &Value) -> (TypeId, usize) {
+fn infer_val_type_and_list_depth(compiler: &ChrnCompiler, val: &Value) -> (TypeId, usize) {
     let mut val = val;
     let mut depth = 0;
     while let Value::List(elements) = val {
@@ -71,7 +71,7 @@ fn infer_val_type_and_list_depth(compiler: &ScriptCompiler, val: &Value) -> (Typ
 }
 
 /// Returns `TypeId`, wrapped with type `List` `depth` times, iff `depth` > 0
-fn wrap_in_list_types(compiler: &mut ScriptCompiler, mut type_id: TypeId, depth: usize) -> TypeId {
+fn wrap_in_list_types(compiler: &mut ChrnCompiler, mut type_id: TypeId, depth: usize) -> TypeId {
     for _ in 0..depth {
         type_id = compiler.push_ty(TypeInfo::new(
             Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(type_id))),

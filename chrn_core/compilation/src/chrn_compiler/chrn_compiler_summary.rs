@@ -1,6 +1,6 @@
 /// Summary containing notable compiler notes during compilation
 #[derive(Debug, Default)]
-pub struct ScriptCompilerSummary {
+pub struct ChrnCompilerSummary {
     /// Detected during module graph stage.
     /// If reached, this will be set to the amount that needed to be reached to be considered exceeded.
     /// This contains the max module count for the given session so that it can stay dynamic.
@@ -10,9 +10,9 @@ pub struct ScriptCompilerSummary {
     // pub recursive_descent_exceeded: u16
 }
 
-impl ScriptCompilerSummary {
-    pub const fn new() -> ScriptCompilerSummary {
-        ScriptCompilerSummary {
+impl ChrnCompilerSummary {
+    pub const fn new() -> ChrnCompilerSummary {
+        ChrnCompilerSummary {
             exceeded_max_mods: None,
         }
     }

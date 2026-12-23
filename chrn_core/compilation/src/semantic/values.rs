@@ -11,7 +11,7 @@ use lang::{
 };
 
 use crate::{
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
 };
 
@@ -117,7 +117,7 @@ impl Value {
 
     // We could use cows
     // TODO: Use value repre maybe
-    pub fn to_string(&self, compiler: &ScriptCompiler, interner: &Intern) -> String {
+    pub fn to_string(&self, compiler: &ChrnCompiler, interner: &Intern) -> String {
         match self {
             Value::ArbitraryInt(int) => int.to_string(),
             Value::ArbitraryFloat(float) => float.to_string(),
@@ -174,7 +174,7 @@ impl Value {
         }
     }
 
-    pub fn is_composite(&self, compiler: &ScriptCompiler) -> bool {
+    pub fn is_composite(&self, compiler: &ChrnCompiler) -> bool {
         match self {
             Value::List(_) |
             Value::Tuple(_) => true,
@@ -207,7 +207,7 @@ impl Value {
     /// Reduces `Self`
     pub fn reduce(
         &self,
-        compiler: &ScriptCompiler,
+        compiler: &ChrnCompiler,
         opt: ValueReduceToOptions,
         depth: u32,
     ) -> ValueReduceToOutput<'_> {

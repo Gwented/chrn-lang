@@ -1,7 +1,7 @@
 use chrn_utils::intern;
 use lang::types::externs::{ExternPlatformType, java_types::JavaTypeKind};
 
-use crate::script_compiler::{
+use crate::chrn_compiler::{
     extern_helpers::{new_extern_namespace, new_extern_sym},
     helpers::instantiation_symbols::InstantiationSymbolBase,
 };

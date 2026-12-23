@@ -6,7 +6,7 @@ use chrn_utils::{
     },
 };
 
-use crate::script_compiler::script_compiler_summary::ScriptCompilerSummary;
+use crate::chrn_compiler::chrn_compiler_summary::ChrnCompilerSummary;
 
 // Summary owns reporter or reporter owns summary? eagle emoji.
 /// Diagnostic and summary holder for compiler activity
@@ -19,7 +19,7 @@ pub struct Reporter {
     // Today?
     // Yuppy
     /// Summary of what the compiler did today
-    pub(crate) summary: ScriptCompilerSummary,
+    pub(crate) summary: ChrnCompilerSummary,
 }
 
 impl Reporter {
@@ -27,14 +27,14 @@ impl Reporter {
     pub fn new(max_diags: usize) -> Reporter {
         Reporter {
             diag_summary: SourceDiagnosticSummary::default(),
-            summary: ScriptCompilerSummary::new(),
+            summary: ChrnCompilerSummary::new(),
             diag_budget: MemoryBudgetUsize::new(max_diags),
         }
     }
 
     // This is only done when the internals are ACTUALLY something that ONLY happens at crate level,
     // this isn't from Java hypnosis (I think?)
-    pub const fn compiler_summary(&self) -> &ScriptCompilerSummary {
+    pub const fn compiler_summary(&self) -> &ChrnCompilerSummary {
         &self.summary
     }
 

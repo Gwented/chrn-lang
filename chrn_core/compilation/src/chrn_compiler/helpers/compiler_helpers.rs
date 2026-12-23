@@ -7,7 +7,7 @@ use chrn_utils::intern::UTF8Tag;
 use chrn_utils::{id_types::InternedIdUTF8, intern};
 
 use crate::{
-    script_compiler::compiler_consts, semantic::hir::hir_directives::DirectiveUnparameterized,
+    chrn_compiler::compiler_consts, semantic::hir::hir_directives::DirectiveUnparameterized,
 };
 
 /// Unparameterized directives dataset

@@ -9,7 +9,7 @@ use crate::lookup::member_lookup::MemberLookupResult;
 use crate::lookup::scopes::scopes_concepts::AssociatedScopeKind;
 use crate::resolvers::resolver_env::ResolverEnv;
 use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
-use crate::script_compiler::ScriptCompiler;
+use crate::chrn_compiler::ChrnCompiler;
 use crate::semantic::algo;
 use crate::semantic::hir::hir_concepts::{Type, TypeKind};
 use crate::semantic::hir::hir_directives::DirectivePreprocessSchemaKind;
@@ -49,7 +49,7 @@ pub(crate) const RESOLUTION_ERROR_EXPECTED: &str = "Failed resolution should yie
 pub(crate) fn report_preset<S: SourceDiagnosticSink>(
     // If we want a scenario where it doesn't require diagnostics, then we should make a trait where
     // the summary can choose to abide by summary rules.
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     sink: &mut S,
     preset_err: PresetErr,
     region: &SourceRegion,
@@ -62,7 +62,7 @@ pub(crate) fn report_preset<S: SourceDiagnosticSink>(
 
 /// Reports every preset diagnostic in the returned order.
 pub(crate) fn report_preset_return<S: SourceDiagnosticSink>(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     sink: &mut S,
     preset_err_return: PresetErrReturn,
     region: &SourceRegion,
@@ -84,7 +84,7 @@ pub(crate) fn report_preset_return<S: SourceDiagnosticSink>(
 
 /// Runs all checks associated with the given `PresetErr`, then returns its `SourceDiagnosticBuilder`
 pub(crate) fn create_diag_builder_preset(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     preset_err: PresetErr,
     region: &SourceRegion,
     cfg: &ChrnConfig,
@@ -772,7 +772,7 @@ fn make_directive_constraint_err_msg(
 
 /// Convenience function to create general errors associated with a `TypeExprResult`
 pub fn type_expr_result_to_preset_err(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     res: &TypeExprResult,
     env: &ResolverEnv,
@@ -1080,7 +1080,7 @@ pub fn static_access_result_to_preset_err(
 // };
 
 pub fn member_lookup_result_to_preset_err(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     res: &MemberLookupResult,
     env: &ResolverEnv,

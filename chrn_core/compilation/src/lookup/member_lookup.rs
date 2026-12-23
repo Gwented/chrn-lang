@@ -4,7 +4,7 @@ use chrn_utils::{
 };
 
 use crate::{
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::hir::{hir_concepts::Type, hir_symbols::SymbolKind},
 };
 
@@ -36,7 +36,7 @@ pub enum MemberLookupResult {
 /// Collects all members if possible from a given type id
 ///
 /// Return type is empty if the given type cannot carry members
-pub fn collect_members(compiler: &ScriptCompiler, mut current_type_id: TypeId) -> Vec<MemberId> {
+pub fn collect_members(compiler: &ChrnCompiler, mut current_type_id: TypeId) -> Vec<MemberId> {
     for _ in 0..chrn_utils::MAX_LOOPS {
         match &compiler.types[current_type_id].ty {
             Type::Struct(struct_def) => return id_tags::clone_vec_untagged(&struct_def.fields),
@@ -65,7 +65,7 @@ pub fn collect_members(compiler: &ScriptCompiler, mut current_type_id: TypeId) -
 // TODO: Lookup patterns
 /// Look for the identifier given as a member for the given `TypeId`
 pub fn lookup_member(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     mut current_type_id: TypeId,
     target_name_id: InternedIdUTF8,
     lookup_pat: MemberLookupPattern,

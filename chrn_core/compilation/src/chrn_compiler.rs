@@ -5,8 +5,8 @@ pub mod compiler_consts;
 
 pub(crate) mod helpers;
 pub mod reporter;
-pub mod script_compiler_store;
-pub mod script_compiler_summary;
+pub mod chrn_compiler_store;
+pub mod chrn_compiler_summary;
 #[cfg(test)]
 mod tests;
 
@@ -25,7 +25,7 @@ use chrn_utils::{
 
 use crate::id_tag_decls::{DirectiveUnparameterizedTag, FuncInstanceTag};
 use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
-use crate::script_compiler::helpers::instantiation_symbols::{
+use crate::chrn_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
 };
 use crate::semantic::canonical_repre::IdentOption;
@@ -47,7 +47,7 @@ use crate::{
     },
     module::module_concepts::{Bind, Import, ImportKind, Module, ModuleState},
     resolvers::resolver_state::CompilerStage,
-    script_compiler::helpers::{
+    chrn_compiler::helpers::{
         compiler_helpers,
         core_helpers::core_helpers_dataset as core_helpers,
         extern_helpers::{self},
@@ -80,9 +80,8 @@ use crate::{
 
 const SYMBOL_IN_ARENA_EXPECTED: &str = "Symbol ID should exist in the arena";
 
-// TODO: Rename me
-/// Script compiler that holds all essential data for incremental updates through resolution
-pub struct ScriptCompiler {
+/// Chrn compiler that holds all essential data for incremental updates through resolution
+pub struct ChrnCompiler {
     /// All modules found during compilation
     pub mods: Arena<Module, ModuleId>,
     /// Contains every module's stored types
@@ -125,11 +124,11 @@ pub struct ScriptCompiler {
 // Ok now this really needs to be an option
 // pub const VALUE_UNKNOWN: usize = 0;
 
-impl ScriptCompiler {
+impl ChrnCompiler {
     //FIX: Arbitrary ordering of pushes tied to the actual order of the enums. Should not be tied
     //to anything, similar to the interner's constants.
     /// Loads core library and builds script specific compiler with parameters given
-    pub fn init(mods: Arena<Module, ModuleId>) -> ScriptCompiler {
+    pub fn init(mods: Arena<Module, ModuleId>) -> ChrnCompiler {
         // WARN: This is a little dangerous because it is a contract saying, this MUST load core as
         // the next scope. As long as load_core is called first, this remains truthful.
         let core_mod_id = mods.make_id();
@@ -154,7 +153,7 @@ impl ScriptCompiler {
         let ns_counts = core_helpers::core_instantiation_reservations();
         let scope_capacity = mod_count + 1 + ns_counts.scopes;
 
-        let mut compiler = ScriptCompiler {
+        let mut compiler = ChrnCompiler {
             mods,
             // + 1 for `Type::Unknown`, which has no declaration.
             types: Arena::with_capacity(
@@ -1468,7 +1467,7 @@ impl ScriptCompiler {
     }
 }
 
-impl MemoryCost for ScriptCompiler {
+impl MemoryCost for ChrnCompiler {
     fn cost(&self) -> usize {
         let bind_cost = size_of::<Bind>();
         let mod_metadata_cost = todo!();

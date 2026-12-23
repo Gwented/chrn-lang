@@ -7,7 +7,7 @@ use chrn_utils::{
 use crate::{
     lookup::scopes::scopes_concepts::ScopeType,
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::hir::hir_symbols::SymbolOrigin,
 };
 
@@ -103,7 +103,7 @@ impl ResolvedExpr {
         }
     }
 
-    pub fn const_val_id(&self, compiler: &ScriptCompiler) -> Option<ValueId> {
+    pub fn const_val_id(&self, compiler: &ChrnCompiler) -> Option<ValueId> {
         compiler.val_infos[self.val_info_id].const_val_id
     }
 }

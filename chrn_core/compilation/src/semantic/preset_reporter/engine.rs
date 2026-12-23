@@ -9,7 +9,7 @@ use macrosc::s_suffix;
 
 use crate::{
     lookup::member_lookup,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::preset_reporter::engine_concepts::{
         AvailableKind, EngineOption, EngineOptionBase, ListAvailable,
     },
@@ -28,7 +28,7 @@ use crate::{
 /// For example, a list available members option may be given, but if no members are present nothing
 /// was altered.
 pub fn enrich(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     mut builder: SourceDiagnosticBuilder,
     opt_bases: &[EngineOptionBase],
@@ -63,7 +63,7 @@ pub fn enrich(
 ///
 /// Returns `true` on success, `false` on failure
 pub(super) fn exec_list_available(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     interner: &Intern,
     builder: SourceDiagnosticBuilder,
     list_available: &ListAvailable,

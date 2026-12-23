@@ -18,7 +18,7 @@ use crate::{
     },
     parser::ast::ast_exprs::PathSegment,
     resolvers::resolver_env::ResolverEnv,
-    script_compiler::ScriptCompiler,
+    chrn_compiler::ChrnCompiler,
     semantic::{
         preset_reporter::preset_err::{LookupError, PresetErr},
         resolution::{resolution_concepts::StaticAccessOption, resolution_helpers},
@@ -29,7 +29,7 @@ use crate::{
 /// Looks up ambiguous expr and expects a `SymbolLookupOutput`.
 /// Generates an error upon seeing a type.
 pub fn find_sym_id_with_static_ret_preset(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     initial_scope: AssociatedScopeKind,
     sp_path_segs: &[SpannedContainer<PathSegment>],
     scope_type: ScopeType,
@@ -80,7 +80,7 @@ pub fn find_sym_id_with_static_ret_preset(
 
 /// Convenience over `scopes::find_sym_id` which covers preset handling boiler-plate
 pub fn find_sym_id_ret_preset(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     associated_scope: AssociatedScopeKind,
     sp_target_name_id: SpannedContainer<InternedIdUTF8>,
     scope_type: ScopeType,
@@ -108,7 +108,7 @@ pub fn find_sym_id_ret_preset(
 
 /// Convenience over `scopes::find_sym_id` which covers preset handling boiler-plate
 pub fn find_sym_id_intrinsic_ret_preset(
-    compiler: &ScriptCompiler,
+    compiler: &ChrnCompiler,
     associated_scope: AssociatedScopeKind,
     sp_target_name_id: SpannedContainer<InternedIdUTF8>,
     scope_type: ScopeType,

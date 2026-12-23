@@ -16,7 +16,7 @@ use lang::types::{
 use crate::{
     lookup::scopes::scopes_concepts::ScopeType,
     resolvers::typechecker::typechecker_concepts::ExpectedKindType,
-    script_compiler::{
+    chrn_compiler::{
         compiler_consts::CORE_UNKNOWN,
         helpers::instantiation_symbols::{
             InstantiationFunc, InstantiationFuncArg, InstantiationFuncArgLayout,
@@ -1392,7 +1392,7 @@ const RANGE_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
 );
 
 /// Loaded by `load_core_funcs`. Must be done after compile-time types are loaded.
-pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 8] = [
+pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 9] = [
     new_core_func(
         intern::INTERNED_IS_EMPTY,
         BuiltinFuncKind::IsEmpty,
@@ -1461,6 +1461,13 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 8] = [
         BuiltinFuncKind::StaticAssert,
         TypeBoundaryFlags::all(),
         FuncDefFlags::FLAG_NEEDS_CONST_EVAL,
+        InstantiationFuncArgLayout::new(&[BOOL_ARG], &[]),
+    ),
+    new_core_func(
+        intern::INTERNED_ASSERT,
+        BuiltinFuncKind::Assert,
+        TypeBoundaryFlags::all(),
+        FuncDefFlags::NONE,
         InstantiationFuncArgLayout::new(&[BOOL_ARG], &[]),
     ),
 ];
