@@ -19,6 +19,7 @@
 //!     ├─ create_resolver_envs                 — envs that carry compilation_syms
 //!     ├─ MemberResolver::resolve              — field/variant resolution
 //!     ├─ TypeResolver::resolve                — type inference & checking
+//!     ├─ TypeResolver::finish                 — remaining const evaluation diagnostics
 //!     ├─ ConstraintResolver::resolve          — constraint checking
 //!     └─ build_symbol_map                     — populate the span → entity index
 //! ```
@@ -494,6 +495,7 @@ impl DocumentState {
                     self.ty_errors.append_summary(&mut ty_summary);
                 }
             }
+            self.ty_errors.merge(type_resolver.finish());
 
             // Constraint resolution for all units. Same rationale as
             // above: do not abort on parse errors, the resolver will skip past

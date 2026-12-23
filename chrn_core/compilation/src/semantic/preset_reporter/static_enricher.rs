@@ -24,14 +24,17 @@ pub(super) fn enrich_binary_op(
     rhs: ValueKind,
 ) -> SourceDiagnosticBuilder {
     match (lhs, op, rhs) {
-        //TODO: Still make a function for this
-        // (ValueKind::InternedStr, BinaryOp::Add, ValueKind::InternedStr) => {
-        //     builder.add_note("String concatenation is not supported".into())
-        // }
-        //TODO: make a function
-        (ValueKind::InternedStr, BinaryOp::Mult, ValueKind::InternedStr) => {
-            builder.add_note("string repetition is not supported")
-        }
+        (
+            ValueKind::InternedStr,
+            BinaryOp::Mult,
+            // is_integer
+            ValueKind::U64 | ValueKind::I64 | ValueKind::BigInt,
+        )
+        | (
+            ValueKind::U64 | ValueKind::I64 | ValueKind::BigInt,
+            BinaryOp::Mult,
+            ValueKind::InternedStr,
+        ) => builder.add_note("string repetition is not supported"),
         (ValueKind::Bool, _, _) | (_, _, ValueKind::Bool) if op.is_arithmetic_op() => {
             builder.add_note("`bool` is not an integer internally")
         }
@@ -45,7 +48,7 @@ pub(super) fn enrich_unary_op(
     operand: ValueKind,
 ) -> SourceDiagnosticBuilder {
     match (op, operand) {
-        (UnaryOp::Not, ValueKind::I64) => {
+        (UnaryOp::Not, ValueKind::I64 | ValueKind::U64 | ValueKind::BigInt) => {
             builder.add_note("if this was intended to be `BITNOT` use `~` 🦀")
         }
         _ => builder,

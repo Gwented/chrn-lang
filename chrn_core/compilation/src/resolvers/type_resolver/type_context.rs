@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use chrn_utils::{
-    id_types::{ExprId, SymbolId, ValueInfoId},
+    id_types::{ExprId, SourceId, SymbolId, ValueInfoId},
     intern::Intern,
     source_utils::source_diagnostic::SourceDiagnosticSummary,
 };
@@ -24,7 +24,7 @@ pub struct TypeContext {
     /// possible.
     pub(super) needs_check: bool,
     /// Stores values that should emit an error if not resolvable at comptime
-    pub(super) needs_const_eval: HashSet<ExprId>,
+    pub(super) needs_const_eval: HashSet<NeedsConstEval>,
     /// Queue of symbols that another symbol depends on which has not been resolved yet.
     /// Example: If we have, "let y = x + 2" we do not know the value of x yet, so x is stored as a
     /// symbol that is unresolved, y is pushed as a symbol that will be resolved later within the
@@ -55,12 +55,25 @@ impl TypeContext {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub(super) struct NeedsConstEval {
+    pub(super) expr_id: ExprId,
+    /// So reporting can be properly routed if not resolved in time
+    pub(super) src_id: SourceId,
+}
+
+impl NeedsConstEval {
+    pub(super) fn new(expr_id: ExprId, src_id: SourceId) -> Self {
+        Self { expr_id, src_id }
+    }
+}
+
 /// Helper for `try_resolve_pending`
 pub(super) struct PendingEnv<'a> {
     pub compiler: &'a mut ScriptCompiler,
     pub cfg: &'a mut ChrnConfig,
     pub summary: &'a mut SourceDiagnosticSummary,
-    pub needs_const_eval: &'a mut HashSet<ExprId>,
+    pub needs_const_eval: &'a mut HashSet<NeedsConstEval>,
     pub interner: &'a mut Intern,
 }
 
@@ -69,7 +82,7 @@ impl<'a> PendingEnv<'a> {
         compiler: &'a mut ScriptCompiler,
         cfg: &'a mut ChrnConfig,
         summary: &'a mut SourceDiagnosticSummary,
-        needs_const_eval: &'a mut HashSet<ExprId>,
+        needs_const_eval: &'a mut HashSet<NeedsConstEval>,
         interner: &'a mut Intern,
     ) -> Self {
         Self {
@@ -112,6 +125,8 @@ impl PendingSymbol {
 #[derive(Debug)]
 pub(super) struct PendingExpr {
     pub(super) pending_id: ExprId,
+    /// So reporting can be properly routed if not resolved
+    pub(super) src_id: SourceId,
     pub(super) kind: PendingExprKind,
 }
 
@@ -139,8 +154,12 @@ pub(super) enum StandingExprState {
 }
 
 impl PendingExpr {
-    pub(super) fn new(pending_id: ExprId, kind: PendingExprKind) -> PendingExpr {
-        PendingExpr { pending_id, kind }
+    pub(super) fn new(pending_id: ExprId, src_id: SourceId, kind: PendingExprKind) -> PendingExpr {
+        PendingExpr {
+            pending_id,
+            src_id,
+            kind,
+        }
     }
 }
 

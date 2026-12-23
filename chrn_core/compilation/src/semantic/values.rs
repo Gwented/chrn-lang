@@ -333,7 +333,7 @@ impl ValueKind {
     /// NOTE: Since language concepts like tuples and arrays themselves actually have boundaries,
     /// those will be given, no recursive resolution related to the value is done so that should be
     /// handled accordingly externally.
-    pub fn boundaries(self) -> Option<TypeBoundaryFlags> {
+    pub const fn boundaries(self) -> Option<TypeBoundaryFlags> {
         match self {
             //WARN: They ARE both integers but not sure how to go about this abstraction
             // Please stop hallucinating type system semantics
@@ -349,6 +349,13 @@ impl ValueKind {
             ValueKind::List | ValueKind::Tuple => Some(TypeBoundaryFlags::COLLECTION),
             // Should an `Unknown` boundary exist? That seems like it would complicate things
             ValueKind::Func | ValueKind::Nil => None,
+        }
+    }
+
+    pub const fn is_int(self) -> bool {
+        match self {
+            ValueKind::BigInt | ValueKind::I64 | ValueKind::U64 => true,
+            _ => false,
         }
     }
 }

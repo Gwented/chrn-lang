@@ -153,13 +153,13 @@ fn parse_free_expr_rejects_export_and_recovers() {
     assert_eq!(&text[annotation.span.range_exclusive_usize()], "export");
 
     let items = section_items(&ast, SectionKind::Neutral);
-    assert_eq!(items.len(), 2);
+    assert_eq!(items.len(), 3);
     let next_expr = ast.get_free_expr(items[0]);
     assert_eq!(
         &text[next_expr.span.range_exclusive_usize()],
-        "static_assert(false)"
+        "static_assert(true)"
     );
-    let var = ast.get_var(items[1]);
+    let var = ast.get_var(items[2]);
     assert_eq!(interner.extract_utf8_str(var.name_id), "unrelated");
     assert!(var.is_priv);
 }

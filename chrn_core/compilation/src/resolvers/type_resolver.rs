@@ -22,7 +22,7 @@ use chrn_utils::err_codes::ErrorCode;
 use chrn_utils::id_types::id_tags::TaggedId;
 use chrn_utils::id_types::{
     AstId, DirectiveId, ExprId, FreeExprId, ImplId, ImplMemberId, InternedId, InternedIdUTF8,
-    MemberId, ModuleId, ScopeId, SymbolId, TypeId, ValueId, ValueInfoId,
+    MemberId, ModuleId, ScopeId, SourceId, SymbolId, TypeId, ValueId, ValueInfoId,
 };
 use chrn_utils::intern::Intern;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -96,8 +96,8 @@ use crate::semantic::{checker_helpers, evaluator, inference, preset_reporter, re
 use crate::{constraints, walk_type_id_deferred};
 
 use crate::resolvers::type_resolver::type_context::{
-    ParentInfo, ParentState, ParentStateBase, PendingEnv, PendingExpr, PendingExprKind,
-    PendingSymbol, StandingExprState, TypeContext,
+    NeedsConstEval, ParentInfo, ParentState, ParentStateBase, PendingEnv, PendingExpr,
+    PendingExprKind, PendingSymbol, StandingExprState, TypeContext,
 };
 
 const PENDING_SYMBOL_EXPECTED: &str = "Pending symbol should still be queued";
@@ -157,21 +157,18 @@ impl<'res> TypeResolver<'res> {
         }
     }
 
-    // No syntactic representation exists currently to even type something that could make it here
-    // so won't handle until aactually dooable
     /// Finalizes const evaluation related diagnostics if needed
     pub fn finish(self) -> SourceDiagnosticSummary {
         // The diagnostics are always emptied each `resolve()` so no point in using the one owned by
         // `self` if we're just going to transfer to a variable for ownership purposes
-        let summary = SourceDiagnosticSummary::default();
-        for expr_id in self.ty_ctx.needs_const_eval {
-            todo!("Finish me when I'm reachable");
+        let mut summary = SourceDiagnosticSummary::default();
+        for NeedsConstEval { expr_id, src_id } in self.ty_ctx.needs_const_eval {
             let expr = &self.compiler.exprs[expr_id];
             let span = expr.meta.expect_user().span;
+            // Maybe a little more detail? Like `binary operation could not...`?
             let core_msg = "cannot be evaluated at compile time";
-            let builder =
-                SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, todo!())
-                    .add_annotation(span, AnnotationKind::Primary, None);
+            let builder = SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, src_id)
+                .add_annotation(span, AnnotationKind::Primary, None);
             summary.push_diag(builder.build());
         }
         summary
@@ -2915,9 +2912,8 @@ impl<'res> TypeResolver<'res> {
                 // NOTE: This has yet to have had a bug in a long time even with the tests
                 // surrounding it, which test particular types of dependency chains that put more pressure
                 // on the more subject to error parts like the children notifying parents.
-                //
-                // WARN: Check if I work please
-                match Self::traverse_expr(&mut pending_env, res_env, user) {
+                let src_id = pending_sym.pending_exprs[i].src_id;
+                match Self::traverse_expr(&mut pending_env, res_env, user, src_id) {
                     Ok((has_resolved_ty, has_const_val)) => {
                         let pending_expr = &mut pending_sym.pending_exprs[i];
 
@@ -3078,6 +3074,7 @@ impl<'res> TypeResolver<'res> {
         pending_env: &mut PendingEnv,
         res_env: &ResolverEnv,
         current_expr_id: ExprId,
+        src_id: SourceId,
     ) -> Result<(bool, bool), PresetErrReturn> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
 
@@ -3123,7 +3120,7 @@ impl<'res> TypeResolver<'res> {
                     return Ok((false, false));
                 };
                 has_resolved_ty = true;
-                has_const_val |= const_val_id.is_some();
+                has_const_val = const_val_id.is_some();
 
                 let expr = &mut pending_env.compiler.exprs[current_expr_id];
                 expr.type_id = new_type_id;
@@ -3134,6 +3131,7 @@ impl<'res> TypeResolver<'res> {
             }
             ExprHir::Call { .. } => {
                 if !has_const_val {
+                    let needs_const_eval = NeedsConstEval::new(current_expr_id, src_id);
                     let (res, state) = Self::resolve_call(
                         pending_env.compiler,
                         pending_env.cfg,
@@ -3143,15 +3141,14 @@ impl<'res> TypeResolver<'res> {
                     )
                     //TODO: Fix the envs then uunnunremove this
                     .inspect_err(|_| {
-                        pending_env.needs_const_eval.remove(&current_expr_id);
+                        pending_env.needs_const_eval.remove(&needs_const_eval);
                     })?;
 
-                    // Will be applied when actually possible
                     // Needs or else it won't report if it's not resolved in time
                     Self::handle_needs_const_eval_state(
                         pending_env.needs_const_eval,
                         state,
-                        current_expr_id,
+                        needs_const_eval,
                     );
 
                     if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
@@ -3312,7 +3309,7 @@ impl<'res> TypeResolver<'res> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
         //WARN: Seems to be working
         if let Some(user) = expr.user {
-            return Self::traverse_expr(pending_env, res_env, user);
+            return Self::traverse_expr(pending_env, res_env, user, src_id);
         }
 
         Ok((has_resolved_ty, has_const_val))
@@ -3690,7 +3687,11 @@ impl<'res> TypeResolver<'res> {
                                             PendingExprKind::Standing(StandingExprState::Unresolved)
                                         };
 
-                                        let pending_expr = PendingExpr::new(expr_id, pending_kind);
+                                        let pending_expr = PendingExpr::new(
+                                            expr_id,
+                                            env.region.src_id,
+                                            pending_kind,
+                                        );
                                         self.ty_ctx.store_pending_expr(found_sym_id, pending_expr);
                                     }
 
@@ -3718,7 +3719,8 @@ impl<'res> TypeResolver<'res> {
                                         PendingExprKind::Standing(StandingExprState::Unresolved)
                                     };
 
-                                    let pending_expr = PendingExpr::new(expr_id, pending_kind);
+                                    let pending_expr =
+                                        PendingExpr::new(expr_id, env.region.src_id, pending_kind);
 
                                     //NOTE: ONLY THIS POINT SHOULD STORE THE SYMBOL. This is how the
                                     //connection is made so that, y = x + 2, goes from x -> x + 2 -> None
@@ -4186,7 +4188,7 @@ impl<'res> TypeResolver<'res> {
                 Self::handle_needs_const_eval_state(
                     &mut self.ty_ctx.needs_const_eval,
                     state,
-                    final_expr_id,
+                    NeedsConstEval::new(final_expr_id, env.region.src_id),
                 );
 
                 if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
@@ -4637,17 +4639,15 @@ impl<'res> TypeResolver<'res> {
 
     //TODO: Split actual attempt to call the function into something else
     /// Expects a `Call` expr to be given
-    /// When the `bool` in `Ok(_, `Option<bool>`)` is `None` that means const eval semanitcs should
-    /// be ignored. `Some(false)` means it doesn't need to be removed from the const eval tracker.
-    /// `Some(true)` means it should be inserted.
+    /// The returned state indicates how to update the const evaluation tracker.
     fn resolve_call(
         compiler: &mut ScriptCompiler,
         cfg: &ChrnConfig,
         interner: &mut Intern,
         env: &ResolverEnv,
         // Takes in the call entirely because otherwise `traverse_expr` wouldn't be able to mutably
-        // borrow the compiler here since it would want `&[ExprId]` which is borrowed from the
-        // compiler
+        // borrow the compiler here since it would want `&[ExprId]` for args which is borrowed
+        // from the compiler
         call_expr_id: ExprId,
     ) -> Result<(ResolveCallSuccess, NeedsConstEvalState), PresetErrReturn> {
         let mut needs_const_eval_state = NeedsConstEvalState::NoAction;
@@ -4683,6 +4683,7 @@ impl<'res> TypeResolver<'res> {
             };
             return Err(preset_err.into());
         }
+        debug_assert!(outer_call_expr.const_val_id(compiler).is_none());
 
         let func_def = match &compiler.types[caller_type_id].ty {
             Type::Func(func_def) => func_def,
@@ -5030,16 +5031,16 @@ impl<'res> TypeResolver<'res> {
 
     // Looks a lot like a method.
     fn handle_needs_const_eval_state(
-        tracker: &mut HashSet<ExprId>,
+        tracker: &mut HashSet<NeedsConstEval>,
         state: NeedsConstEvalState,
-        expr_id: ExprId,
+        needs_const_eval: NeedsConstEval,
     ) {
         match state {
             NeedsConstEvalState::Store => {
-                tracker.insert(expr_id);
+                tracker.insert(needs_const_eval);
             }
             NeedsConstEvalState::Remove => {
-                tracker.remove(&expr_id);
+                tracker.remove(&needs_const_eval);
             }
             NeedsConstEvalState::NoAction => (),
         };

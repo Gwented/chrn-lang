@@ -413,12 +413,13 @@ pub fn parse(
                     }
                 }
             },
-            // The neutral section allows standalone calls such as `static_assert(...)`.
+            // Only allowing calls and random identifiers like this since nothing meaningful can
+            // come from something random like `2 * 2`
             Token::Id(_) => {
                 if !is_priv {
-                    let export = ctx.peek_behind(1);
+                    let export_tok = ctx.peek_behind(1);
                     let (diag, _) = ctx.create_diag_builder(
-                        &export,
+                        &export_tok,
                         "cannot use `export` on a free expression".into(),
                     );
                     ctx.summary.push_diag(diag.build());
@@ -427,9 +428,7 @@ pub fn parse(
                     continue;
                 };
 
-                if is_priv {
-                    ast_info.push_item(SectionKind::Neutral, Item::FreeExpr(expr));
-                }
+                ast_info.push_item(SectionKind::Neutral, Item::FreeExpr(expr));
             }
             Token::HashSymbol => {
                 ctx.advance_tok();
@@ -438,9 +437,7 @@ pub fn parse(
 
                 if let Ok(direct) = parse_directive_preprocess(&mut ctx, &budget, interner) {
                     let item = Item::Impl(AbstractImpl::Directive(direct));
-                    //NOTE: Not sure where to put it but just comp unit for now
                     ast_info.push_item(sect_kind, item);
-                    // ast_info.param_directives.push(direct);
                 }
             }
             Token::Invalid(id) => {
@@ -463,8 +460,6 @@ pub fn parse(
             t => {
                 // Interesting name..
                 let (branch, allowed_msg) = if state.is_neutral() {
-                    //TODO: It's either this or allow "_ = thing"
-                    // parse_ambiguous_expr(&mut ctx, &budget, interner);
                     (NeutralBranch::Searching.into(), "a statement or section")
                 } else {
                     (SectionBranch::Searching.into(), "a section")

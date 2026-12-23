@@ -58,11 +58,11 @@ known := 3
 // cassert := static_assert(three == (2 + 2))
 // Need to be able to have single statements like this
 
-
-static_assert(2 == 3)
-
+// New gimmick where I add 900 functions and call it progress
+static_assert((a - (a - b)) == b)
 a := 6 b := 4
-// x := core::maeh::add(a,b)
+// VALID C CODE
+a a a a a a a
 
 // alias x(u: i32) = [log(self)] // If self can go into params (It will) whats the point of effects?
 // "affects" <-
@@ -70,7 +70,9 @@ a := 6 b := 4
 // Ignore this ignore this entirely DO NOT LOOK AT THIS
 // fn x(): i32 = {}
 
-e#3 := add(2, 2) // Should be 3
+e#3 := 2 + 2 // Should be 3
+
+static_assert(e#3 == 3)
 
 // Are you sure?
 // lazy bind ""
@@ -84,7 +86,8 @@ e#3 := add(2, 2) // Should be 3
 // realy do this. Gwented.
 // HOW DOES IT KNOW MY NAME??
 // c_str:="chrn"[4]
-chrn_arr := ['c', 'h', 'e', 'r', 'n']
+chrn_arr := ['c', 'h', 'e', 'r', 'n'][0]
+// b := b"I'm a conveniently typed array of bytes"
 //type `Tuple<ArbitraryInt, ArbitraryInt, ArbitraryInt, str, ArbitraryInt>`
 //cannot apply `==` to type `Tuple<ArbitraryInt, str, ArbitraryInt, str, ArbitraryInt>`
 //
@@ -95,12 +98,8 @@ chrn_arr := ['c', 'h', 'e', 'r', 'n']
 
 
 cap_idents := ["__cap", "_capacity", "capacity"]x:=4y:=3
-// Add me
-// tuple := (2, 3)
 // Maybe ignore me
 // set := {2, 3}
-// z := cap_idents[1]
-//let x = iptr::BITS
 
 /* Why does this not report the duplicate xs but reports the print values?
 let x = 'h'

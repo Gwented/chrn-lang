@@ -1,2 +1,8 @@
-nest->
-export struct OtherHalf {}
+
+
+@def
+import "../chrn_core/chrn_tests/examples/other.chrn"
+
+// Why isn't `x` inferred to be string?
+x := other::z + "3" // we don't know 
+@end
