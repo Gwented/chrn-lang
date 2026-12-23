@@ -21,7 +21,7 @@
 //! | Request                | Helper called                  |
 //! |------------------------|--------------------------------|
 //! | `textDocument/hover`           | [`crate::hover::compute_hover`]         |
-//! | `textDocument/definition`      | [`crate::state::DocumentState::get_definition_location`] |
+//! | `textDocument/definition`      | [`crate::state::DocumentState::definition_site`] |
 //! | `textDocument/references`      | [`crate::references::compute_references`] |
 //! | `textDocument/documentHighlight` | [`crate::references::compute_document_highlights`] |
 //! | `textDocument/rename`          | [`crate::rename::compute_rename`]       |
@@ -38,19 +38,21 @@
 //! were spawned for; stale results are discarded before cache mutation and in
 //! [`crate::analyser::publish_if_current`].
 
-use chrn_utils::source_utils::source_manager::SourceManager;
 use chrn_utils::source_utils::source_span::SourceSpan;
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use chrn_utils::{
+    id_types::InternedId,
+    intern::{PRELOADED_STRINGS, UTF8Tag},
+};
 use compilation::ESCAPE_PREFIX;
-use compilation::config_loader::{ConfigLoader, ConfigLoaderOutput};
 use compilation::id_tag_decls::ConfigMemberTag;
 use compilation::lexer::token::Token as ScriptToken;
-use compilation::lookup::scopes::{self, scopes_concepts};
-use compilation::module::module_concepts::ModuleState;
+use compilation::lookup::scopes::{self, scopes_concepts, scopes_concepts::AssociatedScopeKind};
 use compilation::parser::ast::ast_concepts::AbstractConfigKind;
 use compilation::script_compiler::ScriptCompiler;
 use compilation::semantic::hir::hir_concepts::Type;
-use compilation::semantic::hir::hir_directives::DirectivePreprocessSchemaKind;
+use compilation::semantic::hir::hir_directives::{
+    DirectivePreprocessSchema, DirectivePreprocessSchemaKind, DirectiveUnparameterized,
+};
 use compilation::semantic::hir::hir_impls::{
     ConfigMemberMetadataKind, ConfigRoot, ConfigRootMetadataKind, ImplMemberKind,
 };
@@ -73,62 +75,49 @@ use chrn_utils::id_types::{
 };
 use compilation::semantic::config_schemas::{ConfigSchemaKind, get_cfg_schema};
 
-use crate::analyser::analyze_and_publish_task;
-use crate::analyser::{dependency_snapshots_are_current, resolve_document_modules};
+use crate::analyser::{analyze_and_publish_task, analyze_document};
 use crate::document::Document;
 use crate::signature_help::{builtin_params, callable_func, directive_params, signature_label};
 use crate::state::{DocumentCache, DocumentState, STATE_LOCK_TIMEOUT};
-use crate::text::apply_text_change;
+use crate::text::{apply_text_change, edit_byte_range};
 
 // Semantic token support (keyword/string/number highlighting)
 use crate::state::SemanticEntity;
-use chrn_utils::intern::Intern;
-use chrn_utils::source_utils::source_diagnostic::SourceDiagnosticSummary;
-use compilation::chrn_config::ChrnConfig;
 use lang::types::builtins::BuiltinTypeKind as ChBuiltinTypeKind;
-use std::io::Cursor;
 
-/// Semantic token type indices matching the legend declared in [`Backend::initialize`].
-///
-/// The `as_u32` method returns the index into the `token_types` vector advertised
-/// to the client.  **The order must match the legend in [`Backend::initialize`](Backend::initialize).**
-/// If a variant is added or removed here, the corresponding entry must be added or
-/// removed in the `token_types` vec inside `initialize()`, and vice versa.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SemanticTokenType {
-    Keyword,
-    String,
-    Number,
-    Type,
-    Function,
-    Macro,
-    Operator,
-    Variable,
-    Property,
-    Class,
-    EnumMember,
-    Regexp,
-    Comment,
+// Keep token indices and the advertised legend in the same declaration.
+macro_rules! semantic_token_types {
+    ($($variant:ident => $kind:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum SemanticTokenType {
+            $($variant),+
+        }
+
+        impl SemanticTokenType {
+            const LEGEND: &'static [tower_lsp::lsp_types::SemanticTokenType] =
+                &[$(tower_lsp::lsp_types::SemanticTokenType::$kind),+];
+
+            pub const fn as_u32(self) -> u32 {
+                self as u32
+            }
+        }
+    };
 }
 
-impl SemanticTokenType {
-    pub fn as_u32(self) -> u32 {
-        match self {
-            SemanticTokenType::Keyword => 0,
-            SemanticTokenType::String => 1,
-            SemanticTokenType::Number => 2,
-            SemanticTokenType::Type => 3,
-            SemanticTokenType::Function => 4,
-            SemanticTokenType::Macro => 5,
-            SemanticTokenType::Operator => 6,
-            SemanticTokenType::Variable => 7,
-            SemanticTokenType::Property => 8,
-            SemanticTokenType::Class => 9,
-            SemanticTokenType::EnumMember => 10,
-            SemanticTokenType::Regexp => 11,
-            SemanticTokenType::Comment => 12,
-        }
-    }
+semantic_token_types! {
+    Keyword => KEYWORD,
+    String => STRING,
+    Number => NUMBER,
+    Type => TYPE,
+    Function => FUNCTION,
+    Macro => MACRO,
+    Operator => OPERATOR,
+    Variable => VARIABLE,
+    Property => PROPERTY,
+    Class => CLASS,
+    EnumMember => ENUM_MEMBER,
+    Regexp => REGEXP,
+    Comment => COMMENT,
 }
 
 /// The central LSP server state, shared across all request handlers via `Arc`.
@@ -145,10 +134,12 @@ pub struct Backend {
     /// repeat when a URI is closed and reopened.
     next_version: Arc<AtomicU64>,
     snippet_support: Arc<AtomicBool>,
+    definition_link_support: Arc<AtomicBool>,
     /// Hash of the last-published diagnostics per URI; used to suppress
     /// redundant `publishDiagnostics` notifications.  Only an 8-byte digest is
     /// stored per document rather than the full JSON payload.
-    pub diags_cache: Arc<RwLock<HashMap<String, u64>>>,
+    /// The asynchronous lock also orders publishes and close notifications.
+    pub diags_cache: Arc<tokio::sync::Mutex<HashMap<String, u64>>>,
     /// Latest open, save, or debounced-change analysis task for each URI.
     pub pending_tasks: Arc<RwLock<HashMap<String, JoinHandle<()>>>>,
     /// Bounds detached blocking compiler jobs when an async task is aborted.
@@ -166,217 +157,24 @@ impl Backend {
             pending_versions: Arc::new(RwLock::new(HashMap::new())),
             next_version: Arc::new(AtomicU64::new(1)),
             snippet_support: Arc::new(AtomicBool::new(false)),
-            diags_cache: Arc::new(RwLock::new(HashMap::new())),
+            definition_link_support: Arc::new(AtomicBool::new(false)),
+            diags_cache: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
             pending_tasks: Arc::new(RwLock::new(HashMap::new())),
             analysis_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             doc_cache: Arc::new(DocumentCache::new(50)),
         }
     }
 
-    /// Blocking half of feature-driven analysis. Call only through the bounded
-    /// [`Self::get_analyzed_state`] wrapper.
-    ///
-    /// Preferred over spawning a task when the caller already holds the document text
-    /// (e.g., in hover / definition / references / rename handlers that need the state
-    /// before they can respond).
-    ///
-    /// Returns `None` if the document header cannot be parsed or a state lock does
-    /// not become available within the interactive request budget.
-    fn get_analyzed_state_blocking(
-        &self,
-        uri: &tower_lsp::lsp_types::Url,
-        text: Arc<String>,
-        expected_generation: Option<u64>,
-    ) -> Option<Arc<RwLock<crate::state::DocumentState>>> {
-        let uri_str = uri.to_string();
-
-        // Try to get existing analyzed state first
-        if let Some(state_arc) = self.doc_cache.get(&uri_str) {
-            let cached_text_matches = self
-                .doc_cache
-                .get_text(&uri_str)
-                .is_some_and(|cached| Arc::ptr_eq(&cached, &text) || *cached == *text);
-            if !cached_text_matches {
-                // Continue below and replace the stale cache entry.
-            } else {
-                let needs_analysis = match state_arc.try_read_for(STATE_LOCK_TIMEOUT) {
-                    Some(state) => state.compiler.is_none() || *state.text != *text,
-                    None => return Some(Arc::clone(&state_arc)),
-                };
-
-                if !needs_analysis {
-                    return Some(state_arc);
-                }
-            }
-        }
-
-        // Shared with `resolve_document_modules` so both entry points register the
-        // same path: `Url::path` stays percent-encoded, and registering that form
-        // here gave the same file two `PathId`s depending on which entry point
-        // analyzed it.
-        let path_buf = crate::analyser::uri_to_path(uri);
-        let mut chrn_cfg = ChrnConfig::default();
-
-        let interner = Intern::init();
-        let mut src_manager = SourceManager::new();
-        let path_id = src_manager.register_path(&path_buf);
-        let mut cfg_loader_warns = SourceDiagnosticSummary::default();
-        // Mirrors `extract_main`: a recovered-but-malformed region leaves the main
-        // module in `BrokenRegion`, which later stages treat as "do not re-parse".
-        let mut main_state = ModuleState::Loaded;
-        let region = match ConfigLoader::new(
-            chrn_utils::id_types::SourceRegionId::new(0),
-            Cursor::new(text.as_bytes()),
-            path_id.inner(),
-            &chrn_cfg,
-        )
-        .load_config()
-        {
-            ConfigLoaderOutput::Success(region, summary) => {
-                cfg_loader_warns = summary;
-                region
-            }
-            ConfigLoaderOutput::Broken(broken_region, cfg_err) => {
-                // Background analysis owns diagnostic publication. Feature-driven
-                // analysis only needs a recoverable state.
-                _ = cfg_err;
-                main_state = ModuleState::BrokenRegion;
-                broken_region
-            }
-            ConfigLoaderOutput::UnrecoverableErr(cfg_err) => {
-                // No region data is recoverable; the loader produced no
-                // `script_start` so the default 0 keeps the relative span
-                // shift a no-op (the file is treated as if it had no `@def`).
-                _ = cfg_err;
-                return None;
-            }
-        };
-
-        // Read the current version WITHOUT bumping it.  This synchronous path
-        // never publishes diagnostics itself, so it must not claim ownership of
-        // the version counter: bumping it here invalidated the debounced
-        // `did_change` task (whose `still_current` check compares versions),
-        // which swallowed the diagnostics publish for that change entirely —
-        // the editor then kept showing stale diagnostics until the next edit.
-        // Peeking instead lets the pending debounced task run, hit the cache
-        // this call just populated, and publish the fresh diagnostics exactly
-        // once.  (The even older hardcoded `0` had the inverse problem: it
-        // made `publish_if_current` in the async task see `0 != my_version`
-        // and drop every publish.)
-        let my_version = self
-            .pending_versions
-            .read()
-            .get(&uri_str)
-            .copied()
-            .unwrap_or(0);
-
-        // Resolve imported modules outside the DocumentState write lock.  This is
-        // the same pre-analysis step used by the async analysis task and prevents
-        // the deadlock where `ensure_analyzed` held the per-document lock while
-        // calling `DocumentCache::get_text`. Move in the original source manager
-        // so config-load paths and imported paths share one identity space.
-        let mut prepared = resolve_document_modules(
-            uri,
-            Arc::clone(&text),
-            region,
-            main_state,
-            &mut chrn_cfg,
-            &self.doc_cache,
-            &self.docs,
-            my_version,
-            interner,
-            src_manager,
-        );
-
-        // Merge config-loader warnings from the Success path into the
-        // resolution's config_errors so they are persisted through
-        // ensure_analyzed and surface via get_lsp_diagnostics.
-        if !cfg_loader_warns.diags.is_empty() {
-            prepared
-                .resolution
-                .config_errors
-                .append_summary(&mut cfg_loader_warns);
-        }
-
-        let state_arc = self.doc_cache.insert_or_get_when(
-            &uri_str,
-            Arc::clone(&text),
-            prepared.state,
-            || {
-                if let Some(generation) = expected_generation {
-                    let generation_matches = matches!(
-                        self.pending_versions.read().get(&uri_str),
-                        Some(&current) if current == generation
-                    );
-                    generation_matches
-                        && dependency_snapshots_are_current(
-                            &prepared.dependency_snapshots,
-                            &self.docs,
-                        )
-                        && self.docs.read().get(&uri_str).is_some_and(|current| {
-                            Arc::ptr_eq(current, &text) || **current == *text
-                        })
-                } else {
-                    !self.docs.read().contains_key(&uri_str)
-                        && dependency_snapshots_are_current(
-                            &prepared.dependency_snapshots,
-                            &self.docs,
-                        )
-                }
-            },
-        )?;
-
-        let imported_uris = {
-            let mut state = state_arc.try_write_for(STATE_LOCK_TIMEOUT)?;
-            state.ensure_analyzed(prepared.resolution)
-        };
-
-        if !dependency_snapshots_are_current(&prepared.dependency_snapshots, &self.docs) {
-            self.doc_cache.invalidate_if_state(&uri_str, &state_arc);
-            return None;
-        }
-
-        if let Some(imported_uris) = imported_uris
-            && !self.doc_cache.register_dependencies_for_state_when(
-                &uri_str,
-                &state_arc,
-                &imported_uris,
-                || dependency_snapshots_are_current(&prepared.dependency_snapshots, &self.docs),
-            )
-        {
-            return None;
-        }
-
-        Some(state_arc)
-    }
-
     async fn get_analyzed_state(
         &self,
-        uri: &tower_lsp::lsp_types::Url,
+        uri: &Url,
         text: Arc<String>,
-    ) -> Option<Arc<RwLock<crate::state::DocumentState>>> {
-        let expected_generation = self.pending_versions.read().get(uri.as_ref()).copied();
-        if let Some(state_arc) = self.doc_cache.get(uri.as_ref()) {
-            let cached_text_matches = self
-                .doc_cache
-                .get_text(uri.as_ref())
-                .is_some_and(|cached| Arc::ptr_eq(&cached, &text) || *cached == *text);
-            if !cached_text_matches {
-                // Continue into bounded analysis and replace the stale entry.
-            } else {
-                match state_arc.try_read() {
-                    Some(state) if state.compiler.is_some() && *state.text == *text => {
-                        drop(state);
-                        return Some(Arc::clone(&state_arc));
-                    }
-                    // A background analysis already owns the state. Let the handler's
-                    // bounded read decide whether it completes within the request budget.
-                    None => return Some(Arc::clone(&state_arc)),
-                    Some(_) => {}
-                }
-            }
+    ) -> Option<Arc<RwLock<DocumentState>>> {
+        if let Some(state) = self.doc_cache.get_analyzed(uri.as_ref(), &text) {
+            return Some(state);
         }
 
+        let expected_generation = self.pending_versions.read().get(uri.as_ref()).copied();
         let permit = tokio::time::timeout(
             STATE_LOCK_TIMEOUT,
             Arc::clone(&self.analysis_slots).acquire_owned(),
@@ -388,7 +186,15 @@ impl Backend {
         let uri = uri.clone();
         let task = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            backend.get_analyzed_state_blocking(&uri, text, expected_generation)
+            analyze_document(
+                &uri,
+                text,
+                &backend.doc_cache,
+                &backend.pending_versions,
+                &backend.docs,
+                expected_generation,
+            )?
+            .ok()
         });
         tokio::time::timeout(STATE_LOCK_TIMEOUT, task)
             .await
@@ -421,32 +227,18 @@ impl Backend {
     /// Reanalyze every affected open document with a fresh tracked generation.
     fn invalidate_and_schedule(&self, uri: &str, delay: Duration) {
         let affected = self.doc_cache.invalidate(uri);
-        let documents: Vec<_> = {
-            let docs = self.docs.read();
-            affected
-                .into_iter()
-                .filter_map(|uri| {
-                    let text = Arc::clone(docs.get(&uri)?);
-                    Some((uri, text))
-                })
-                .collect()
-        };
-        for (uri, text) in documents {
-            // Serialize task installation with text replacement and close. A stale
-            // dependent scheduling pass must not resurrect a closed document.
-            let docs = self.docs.read();
-            if !docs
-                .get(&uri)
-                .is_some_and(|current| Arc::ptr_eq(current, &text) || **current == *text)
-            {
+        // Keep task installation serialized with text replacement and close.
+        let docs = self.docs.read();
+        let mut tasks = self.pending_tasks.write();
+        for uri in affected {
+            let Some(text) = docs.get(&uri).cloned() else {
                 continue;
-            }
+            };
             let Ok(document_uri) = Url::parse(&uri) else {
                 continue;
             };
             let version = self.bump_version(&uri);
             let backend = self.clone();
-            let mut tasks = self.pending_tasks.write();
             if let Some(previous) = tasks.remove(&uri) {
                 previous.abort();
             }
@@ -471,51 +263,57 @@ impl Backend {
         }
     }
 
-    /// Applies LSP content changes to a document, updating the docs map.
-    /// Returns the new `Arc<String>` on success, or shows an error message
-    /// and returns `None` on failure.
-    ///
-    /// The previous implementation cloned the entire document up front and
-    /// then allocated another full `String` per change event.  This version
-    /// borrows the existing text for the first change and only allocates the
-    /// strings `apply_text_change` itself produces — one full-document
-    /// allocation fewer per `did_change` notification.
+    /// Applies the changes in order and commits the text only if they all succeed.
     fn apply_content_changes(
         &self,
-        params: &tower_lsp::lsp_types::DidChangeTextDocumentParams,
-        uri_str: &str,
-    ) -> Option<Arc<String>> {
+        uri: &str,
+        changes: Vec<tower_lsp::lsp_types::TextDocumentContentChangeEvent>,
+    ) -> Result<bool, String> {
         let mut docs = self.docs.write();
-        let existing = docs.remove(uri_str).unwrap_or_default();
-        let mut updated: Option<String> = None;
-        for change in params.content_changes.iter() {
-            let current: &str = updated.as_deref().unwrap_or(&existing);
-            match apply_text_change(current, change) {
-                Ok(next) => updated = Some(next),
-                Err(_e) => {
-                    docs.insert(uri_str.to_string(), existing);
-                    return None;
-                }
+        let Some(existing) = docs.get_mut(uri) else {
+            return Ok(false);
+        };
+        let mut changes = changes.into_iter();
+        let Some(first) = changes.next() else {
+            return Ok(false);
+        };
+        let mut updated = if first.range.is_some() {
+            apply_text_change(existing, &first)?
+        } else {
+            first.text
+        };
+        for change in changes {
+            if let Some(range) = change.range {
+                let range = edit_byte_range(&updated, range)?;
+                updated.replace_range(range, &change.text);
+            } else {
+                updated = change.text;
             }
         }
-        // No change events means the text is unchanged; reuse the existing Arc.
-        let updated_arc = match updated {
-            Some(u) => Arc::new(u),
-            None => existing,
-        };
-        docs.insert(uri_str.to_string(), Arc::clone(&updated_arc));
-        Some(updated_arc)
+        *existing = Arc::new(updated);
+        Ok(true)
     }
 
     /// Ensures the file where a symbol is defined is analyzed and cached,
     /// enabling cross-module operations (rename, references) to find
     /// occurrences in the definition file even when it hasn't been opened.
     async fn ensure_definition_file_analyzed(&self, def_path: &std::path::Path) {
-        if let Ok(def_uri) = tower_lsp::lsp_types::Url::from_file_path(def_path)
-            && let Ok(text) = tokio::fs::read_to_string(def_path).await
-        {
-            self.get_analyzed_state(&def_uri, Arc::new(text)).await;
+        let Ok(def_uri) = Url::from_file_path(def_path) else {
+            return;
+        };
+        if let Some(text) = self.definition_file_text(&def_uri, def_path).await {
+            self.get_analyzed_state(&def_uri, text).await;
         }
+    }
+
+    async fn definition_file_text(&self, uri: &Url, path: &std::path::Path) -> Option<Arc<String>> {
+        if let Some(text) = self
+            .get_document_text(uri.as_ref())
+            .or_else(|| self.doc_cache.get_text(uri.as_ref()))
+        {
+            return Some(text);
+        }
+        tokio::fs::read_to_string(path).await.ok().map(Arc::new)
     }
 
     /// Analyzes the file declaring the entity at `pos` when that file is a
@@ -543,7 +341,7 @@ impl Backend {
                         return None;
                     }
                     let (def_path, _, _) = state.definition_site(e)?;
-                    if def_path == std::path::Path::new(uri.path()) {
+                    if def_path == crate::analyser::uri_to_path(uri) {
                         return None;
                     }
                     Some(def_path.to_path_buf())
@@ -649,22 +447,19 @@ fn escaped_completion_bounds(state: &DocumentState, offset: usize) -> Option<(us
         })
 }
 
-fn set_completion_edits(items: &mut [CompletionItem], text: &str, start: usize, end: usize) {
-    // Replace only the member prefix; clients can otherwise match an identical
-    // qualifier before `::` or `.` and treat the insertion as a no-op.
-    let range = Range::new(
-        crate::text::offset_to_position(text, start),
-        crate::text::offset_to_position(text, end),
-    );
-    for item in items {
-        item.text_edit = Some(CompletionTextEdit::Edit(TextEdit {
-            range,
-            new_text: item
-                .insert_text
-                .clone()
-                .unwrap_or_else(|| item.label.clone()),
-        }));
-    }
+fn completion_edit_range(text: &str, start: usize, end: usize) -> Range {
+    let mut cursor = crate::text::PositionCursor::new(text);
+    Range::new(cursor.position_at(start), cursor.position_at(end))
+}
+
+fn set_completion_edit(item: &mut CompletionItem, range: Range) {
+    // Replace only the prefix. A matching qualifier before `::` or `.`
+    // can otherwise cause the client to treat insertion as a no-op.
+    let new_text = item
+        .insert_text
+        .clone()
+        .unwrap_or_else(|| item.label.clone());
+    item.text_edit = Some(CompletionTextEdit::Edit(TextEdit::new(range, new_text)));
 }
 
 fn is_intrinsic_namespace(compiler: &ScriptCompiler, sym: &Symbol) -> bool {
@@ -695,7 +490,7 @@ fn symbol_completion_item(
         let doc = Document::func_docs(func.builtin_kind);
         item.documentation = Some(Documentation::MarkupContent(MarkupContent {
             kind: MarkupKind::Markdown,
-            value: doc.compose_with_signature(&signature),
+            value: doc.compose_description(),
         }));
         item.detail = Some(signature);
         item.insert_text = Some(if call_completion {
@@ -711,6 +506,87 @@ fn symbol_completion_item(
         item.label.push_str("(..)");
     }
     item
+}
+
+fn follows_directive_hash(state: &DocumentState, name_start: usize) -> bool {
+    let Some(relative_start) = name_start.checked_sub(state.script_start) else {
+        return false;
+    };
+    let name_index = state
+        .tokens
+        .partition_point(|token| (token.span.start as usize) < relative_start);
+    state.tokens[..name_index]
+        .iter()
+        .rfind(|token| token.tok != ScriptToken::EOF)
+        .is_some_and(|token| {
+            token.tok == ScriptToken::HashSymbol && token.span.end as usize <= relative_start
+        })
+}
+
+fn has_following_arguments(state: &DocumentState, name_end: usize) -> bool {
+    let relative_end = crate::text::abs_to_rel_offset(name_end as u32, state.script_start);
+    let next_index = state
+        .tokens
+        .partition_point(|token| token.span.start < relative_end);
+    state
+        .tokens
+        .get(next_index)
+        .is_some_and(|token| token.tok == ScriptToken::OParen)
+}
+
+fn directive_completion_item(
+    id: InternedIdUTF8,
+    name: &str,
+    has_arguments: bool,
+    snippet_support: bool,
+) -> Option<CompletionItem> {
+    let schema = DirectivePreprocessSchema::try_from_interned_id(id);
+    if schema.is_none() && DirectiveUnparameterized::try_from_interned_str(id).is_none() {
+        return None;
+    }
+
+    let mut item = completion_item(name.to_string(), CompletionItemKind::KEYWORD, false);
+    item.filter_text = Some(name.to_string());
+    item.insert_text = Some(name.to_string());
+    let mut signature = format!("#{name}");
+    if let Some(schema) = schema.filter(|schema| schema.arg_layout.arg_len() > 0) {
+        let params = directive_params(schema);
+        signature = signature_label(&signature, &params);
+        item.label.push_str("(..)");
+        item.kind = Some(CompletionItemKind::FUNCTION);
+        if !has_arguments {
+            let args: Vec<_> = (0..params.len())
+                .map(|index| {
+                    let default = match (schema.kind, index) {
+                        (DirectivePreprocessSchemaKind::MaxNumericBits, 0) => {
+                            compilation::DEFAULT_MAX_NUMERIC_BITS.to_string()
+                        }
+                        _ => String::new(),
+                    };
+                    if snippet_support {
+                        format!("${{{}:{default}}}", index + 1)
+                    } else {
+                        default
+                    }
+                })
+                .collect();
+            let args = args.join(", ");
+            item.insert_text = Some(if snippet_support {
+                item.insert_text_format = Some(InsertTextFormat::SNIPPET);
+                format!("{name}({args})$0")
+            } else {
+                format!("{name}({args})")
+            });
+        }
+    }
+    item.detail = Some(signature);
+    item.documentation = Document::directive_docs(id).map(|doc| {
+        Documentation::MarkupContent(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: doc.compose_description(),
+        })
+    });
+    Some(item)
 }
 
 fn completion_context(
@@ -782,16 +658,17 @@ fn namespace_scope_of_visible_symbol(
         scopes_concepts::ScopeType::Front,
         scopes_concepts::ScopeType::Neutral,
     ] {
-        let sym_id = scopes::find_sym_id(
+        let Some(found) = scopes::find_sym_id(
             compiler,
             scopes_concepts::AssociatedScopeKind::Module(ModuleId::new(0)),
             name_id,
             scope_type,
             scopes_concepts::ScopeLookupPattern::NoRestrictions,
             scopes_concepts::ScopeLookupPreferenceFlags::none(),
-        )?
-        .found_sym_id;
-        let sym = &compiler.syms[sym_id];
+        ) else {
+            continue;
+        };
+        let sym = &compiler.syms[found.found_sym_id];
         if let Some(scopes_concepts::AssociatedScopeKind::Scope(scope_id)) = sym.associated_scope {
             return Some(scope_id);
         }
@@ -821,54 +698,41 @@ fn namespace_scope_of_intrinsic_symbol(
     })
 }
 
-#[derive(Clone, Copy)]
-enum CompletionNamespace {
-    Module(ModuleId),
-    Scope(ScopeId),
-}
-
-fn completion_namespace_for_symbol(sym: &Symbol) -> Option<CompletionNamespace> {
-    match sym.associated_scope? {
-        scopes_concepts::AssociatedScopeKind::Module(mod_id) => {
-            Some(CompletionNamespace::Module(mod_id))
-        }
-        scopes_concepts::AssociatedScopeKind::Scope(scope_id) => {
-            Some(CompletionNamespace::Scope(scope_id))
-        }
-    }
-}
-
 /// Extracts every namespace segment before the completion prefix from lexer
 /// tokens. Walking tokens keeps comments and whitespace out of the path while
 /// retaining the full `a::b::` chain instead of only the nearest identifier.
-fn static_access_target_path(state: &DocumentState, prefix_start: usize) -> Vec<InternedIdUTF8> {
-    let relative_start = prefix_start.saturating_sub(state.script_start) as u32;
-    let mut index = state
+fn static_access_target_path(
+    state: &DocumentState,
+    prefix_start: usize,
+) -> Option<Vec<InternedIdUTF8>> {
+    let relative_start = prefix_start.checked_sub(state.script_start)? as u32;
+    let end = state
         .tokens
         .partition_point(|token| token.span.end <= relative_start);
+    let mut tokens = state.tokens[..end]
+        .iter()
+        .rev()
+        .skip_while(|token| token.tok == ScriptToken::EOF);
+    if tokens.next()?.tok != ScriptToken::StaticAccess {
+        return None;
+    }
+
     let mut reversed = Vec::new();
-
-    loop {
-        let Some(access) = index.checked_sub(1).and_then(|i| state.tokens.get(i)) else {
-            break;
-        };
-        if !matches!(access.tok, ScriptToken::StaticAccess) {
-            break;
-        }
-        index -= 1;
-
-        let Some(segment) = index.checked_sub(1).and_then(|i| state.tokens.get(i)) else {
-            break;
-        };
-        let ScriptToken::Id(ident) = segment.tok else {
+    while let Some(token) = tokens.next() {
+        let ScriptToken::Id(ident) = token.tok else {
             break;
         };
         reversed.push(ident.name_id);
-        index -= 1;
+        if tokens
+            .next()
+            .is_none_or(|token| token.tok != ScriptToken::StaticAccess)
+        {
+            break;
+        }
     }
 
     reversed.reverse();
-    reversed
+    Some(reversed)
 }
 
 fn module_symbol_for_completion(
@@ -906,26 +770,25 @@ fn resolve_completion_namespace_path(
     compiler: &ScriptCompiler,
     path: &[InternedIdUTF8],
     allow_intrinsic_root: bool,
-) -> Option<CompletionNamespace> {
+) -> Option<AssociatedScopeKind> {
     let (&head, tail) = path.split_first()?;
     let mut cursor = if let Some(mod_id) = crate::state::visible_module(compiler, head) {
-        CompletionNamespace::Module(mod_id)
-    } else if let Some(scope_id) = namespace_scope_of_visible_symbol(compiler, head).or_else(|| {
-        allow_intrinsic_root
-            .then(|| namespace_scope_of_intrinsic_symbol(compiler, head))
-            .flatten()
-    }) {
-        CompletionNamespace::Scope(scope_id)
+        AssociatedScopeKind::Module(mod_id)
     } else {
-        return None;
+        let scope_id = namespace_scope_of_visible_symbol(compiler, head).or_else(|| {
+            allow_intrinsic_root
+                .then(|| namespace_scope_of_intrinsic_symbol(compiler, head))
+                .flatten()
+        })?;
+        AssociatedScopeKind::Scope(scope_id)
     };
 
     for &name_id in tail {
         let sym_id = match cursor {
-            CompletionNamespace::Module(mod_id) => {
+            AssociatedScopeKind::Module(mod_id) => {
                 module_symbol_for_completion(compiler, mod_id, name_id)?
             }
-            CompletionNamespace::Scope(scope_id) => scopes::find_sym_id(
+            AssociatedScopeKind::Scope(scope_id) => scopes::find_sym_id(
                 compiler,
                 scopes_concepts::AssociatedScopeKind::Scope(scope_id),
                 name_id,
@@ -935,7 +798,7 @@ fn resolve_completion_namespace_path(
             )
             .map(|found| found.found_sym_id)?,
         };
-        cursor = completion_namespace_for_symbol(&compiler.syms[sym_id])?;
+        cursor = compiler.syms[sym_id].associated_scope?;
     }
 
     Some(cursor)
@@ -952,12 +815,12 @@ pub(crate) fn lookup_unfinished_callee(
 ) -> Option<SymbolId> {
     match preceding_token {
         Some(ScriptToken::StaticAccess) => {
-            let path = static_access_target_path(state, offset);
+            let path = static_access_target_path(state, offset)?;
             match resolve_completion_namespace_path(compiler, &path, false)? {
-                CompletionNamespace::Module(mod_id) => {
+                AssociatedScopeKind::Module(mod_id) => {
                     module_symbol_for_completion(compiler, mod_id, name_id)
                 }
-                CompletionNamespace::Scope(scope_id) => compiler.scopes[scope_id]
+                AssociatedScopeKind::Scope(scope_id) => compiler.scopes[scope_id]
                     .scope
                     .table
                     .iter_interned()
@@ -982,7 +845,6 @@ pub(crate) fn lookup_unfinished_callee(
 
 pub(crate) struct ConfigCompletionCandidate {
     pub(crate) open: u32,
-    pub(crate) close: u32,
     pub(crate) name_start: u32,
     pub(crate) type_id: Option<TypeId>,
     pub(crate) scope_id: Option<ScopeId>,
@@ -996,18 +858,25 @@ fn config_namespace_scope_id(
     compiler: &ScriptCompiler,
     name_span: SourceSpan,
 ) -> Option<ScopeId> {
-    state.symbol_map.iter().find_map(|(span, entity)| {
-        let SemanticEntity::Symbol(sym_id) = entity else {
-            return None;
-        };
-        let sym = &compiler.syms[*sym_id];
-        (*span == name_span && matches!(sym.kind, SymbolKind::Namespace))
-            .then(|| match sym.associated_scope {
-                Some(scopes_concepts::AssociatedScopeKind::Scope(scope_id)) => Some(scope_id),
+    let start = state
+        .symbol_map
+        .partition_point(|(span, _)| span.start < name_span.start);
+    state.symbol_map[start..]
+        .iter()
+        .take_while(|(span, _)| span.start == name_span.start)
+        .find_map(|(span, entity)| {
+            let SemanticEntity::Symbol(sym_id) = entity else {
+                return None;
+            };
+            let sym = &compiler.syms[*sym_id];
+            if *span != name_span || !matches!(sym.kind, SymbolKind::Namespace) {
+                return None;
+            }
+            match sym.associated_scope {
+                Some(AssociatedScopeKind::Scope(scope_id)) => Some(scope_id),
                 _ => None,
-            })
-            .flatten()
-    })
+            }
+        })
 }
 
 /// Map config delimiters to their closing brace. Shorthand arrows share their
@@ -1037,11 +906,12 @@ fn config_delimiter_pairs(state: &DocumentState) -> HashMap<u32, u32> {
     pairs
 }
 
-fn config_block_bounds(
+fn config_block_open_at(
     state: &DocumentState,
     pairs: &HashMap<u32, u32>,
     name_end: u32,
-) -> Option<(u32, u32)> {
+    cursor: u32,
+) -> Option<u32> {
     // The delimiter immediately follows the name in the lexer stream, including
     // when comments or whitespace intervene. Do not borrow a later child's brace.
     let from = state
@@ -1049,18 +919,14 @@ fn config_block_bounds(
         .partition_point(|token| token.span.start < name_end);
     let delimiter = state.tokens.get(from)?;
     let open = delimiter.span.start;
-    let close = match delimiter.tok {
-        ScriptToken::OCurlyBracket | ScriptToken::NotSlimArrow => pairs.get(&open).copied(),
-        _ => return None,
-    };
-
-    // An incomplete config block has no closing token yet.  Treating the document end as its
-    // boundary keeps completion useful while the user is typing the block.
-    let close = close.unwrap_or_else(|| {
-        (state.serial_start.unwrap_or(state.text.len()) - state.script_start) as u32
-    });
-
-    Some((open, close))
+    if !matches!(
+        delimiter.tok,
+        ScriptToken::OCurlyBracket | ScriptToken::NotSlimArrow
+    ) {
+        return None;
+    }
+    // With no closing token, the block also contains the cursor at EOF.
+    (open <= cursor && pairs.get(&open).is_none_or(|&close| cursor < close)).then_some(open)
 }
 
 fn config_type_info(
@@ -1146,11 +1012,12 @@ fn config_candidate_for_member(
     memb_id: TaggedId<ImplMemberId, ConfigMemberTag>,
     state: &DocumentState,
     pairs: &HashMap<u32, u32>,
+    cursor: u32,
     candidates: &mut Vec<ConfigCompletionCandidate>,
 ) {
     let member = compiler.get_cfg_member(memb_id);
 
-    if let Some((open, close)) = config_block_bounds(state, pairs, member.common.name_span.end) {
+    if let Some(open) = config_block_open_at(state, pairs, member.common.name_span.end, cursor) {
         let configured_members = member
             .cfg_members
             .iter()
@@ -1159,7 +1026,6 @@ fn config_candidate_for_member(
 
         candidates.push(ConfigCompletionCandidate {
             open,
-            close,
             name_start: member.common.name_span.start,
             type_id: config_member_type_id(member),
             scope_id: config_namespace_scope_id(state, compiler, member.common.name_span),
@@ -1170,7 +1036,7 @@ fn config_candidate_for_member(
     }
 
     for &child_id in &member.cfg_members {
-        config_candidate_for_member(compiler, child_id, state, pairs, candidates);
+        config_candidate_for_member(compiler, child_id, state, pairs, cursor, candidates);
     }
 }
 
@@ -1217,10 +1083,7 @@ fn cursor_in_override_config(
         let Some(name_span) = cfg_kind_name_span(&cfg.kind) else {
             return false;
         };
-        let Some((open, close)) = config_block_bounds(state, pairs, name_span.end) else {
-            return false;
-        };
-        if !(open <= relative_cursor && relative_cursor < close) {
+        if config_block_open_at(state, pairs, name_span.end, relative_cursor).is_none() {
             return false;
         }
 
@@ -1278,19 +1141,20 @@ fn config_completion_candidate(
         let Some(ast_id) = impl_hir.ast_id else {
             continue;
         };
-        let AbstractConfigKind::Root(_, root_meta) = &ast.get_cfg_root(ast_id).kind else {
+        let kind = &ast.get_cfg_root(ast_id).kind;
+        let AbstractConfigKind::Root(_, root_meta) = kind else {
             continue;
         };
-        let Some(root_name_span) = cfg_kind_name_span(&ast.get_cfg_root(ast_id).kind) else {
+        let Some(root_name_span) = cfg_kind_name_span(kind) else {
             continue;
         };
-        let Some((open, close)) = config_block_bounds(state, &pairs, root_name_span.end) else {
+        let Some(open) = config_block_open_at(state, &pairs, root_name_span.end, relative_cursor)
+        else {
             continue;
         };
 
         candidates.push(ConfigCompletionCandidate {
             open,
-            close,
             name_start: root_name_span.start,
             type_id: matches!(root_meta, ConfigRootMetadataKind::Complex)
                 .then(|| config_root_type_id(compiler, cfg_root))
@@ -1318,13 +1182,19 @@ fn config_completion_candidate(
         });
 
         for &memb_id in &cfg_root.common.cfg_membs {
-            config_candidate_for_member(compiler, memb_id, state, &pairs, &mut candidates);
+            config_candidate_for_member(
+                compiler,
+                memb_id,
+                state,
+                &pairs,
+                relative_cursor,
+                &mut candidates,
+            );
         }
     }
 
     candidates
         .into_iter()
-        .filter(|candidate| candidate.open <= relative_cursor && relative_cursor < candidate.close)
         .max_by_key(|candidate| (candidate.open, candidate.name_start))
 }
 
@@ -1420,8 +1290,7 @@ fn resolve_intrinsic_config_namespace_path(
             scopes_concepts::ScopeLookupPreferenceFlags::none(),
         )?
         .found_sym_id;
-        let CompletionNamespace::Scope(next_scope_id) =
-            completion_namespace_for_symbol(&compiler.syms[sym_id])?
+        let AssociatedScopeKind::Scope(next_scope_id) = compiler.syms[sym_id].associated_scope?
         else {
             return None;
         };
@@ -1551,8 +1420,6 @@ struct DeltaTokens {
     tokens: Vec<SemanticToken>,
     prev_line: u32,
     prev_start: u32,
-    /// `false` until the first token is pushed; the first token is absolute.
-    started: bool,
 }
 
 impl DeltaTokens {
@@ -1567,8 +1434,7 @@ impl DeltaTokens {
     ) {
         let mut offset = start;
         for line in crate::text::split_lines(&text[start..end]) {
-            let content = line.strip_suffix('\n').unwrap_or(line);
-            let content = content.strip_suffix('\r').unwrap_or(content);
+            let content = crate::text::line_content(line);
             if !content.is_empty() {
                 let position = cursor.position_at(offset);
                 self.push(position, content.encode_utf16().count() as u32, token_type);
@@ -1581,16 +1447,11 @@ impl DeltaTokens {
     ///
     /// `start_pos` must not precede the previously pushed token.
     fn push(&mut self, start_pos: Position, length: u32, token_type: u32) {
-        let (delta_line, delta_start) = if !self.started {
-            self.started = true;
-            (start_pos.line, start_pos.character)
-        } else if start_pos.line == self.prev_line {
-            (0, start_pos.character.saturating_sub(self.prev_start))
+        let delta_line = start_pos.line - self.prev_line;
+        let delta_start = if delta_line == 0 {
+            start_pos.character - self.prev_start
         } else {
-            (
-                start_pos.line.saturating_sub(self.prev_line),
-                start_pos.character,
-            )
+            start_pos.character
         };
         self.prev_line = start_pos.line;
         self.prev_start = start_pos.character;
@@ -1689,10 +1550,16 @@ impl LanguageServer for Backend {
         &self,
         params: tower_lsp::lsp_types::InitializeParams,
     ) -> jsonrpc::Result<tower_lsp::lsp_types::InitializeResult> {
+        let text_document = params.capabilities.text_document;
+        self.definition_link_support.store(
+            text_document
+                .as_ref()
+                .and_then(|capabilities| capabilities.definition.as_ref()?.link_support)
+                .unwrap_or(false),
+            Ordering::Relaxed,
+        );
         self.snippet_support.store(
-            params
-                .capabilities
-                .text_document
+            text_document
                 .and_then(|text_document| text_document.completion)
                 .and_then(|completion| completion.completion_item)
                 .and_then(|item| item.snippet_support)
@@ -1729,27 +1596,7 @@ impl LanguageServer for Backend {
                 tower_lsp::lsp_types::SemanticTokensServerCapabilities::SemanticTokensOptions(
                     tower_lsp::lsp_types::SemanticTokensOptions {
                         legend: tower_lsp::lsp_types::SemanticTokensLegend {
-                            // Provide a richer set of token kinds so clients can color
-                            // keywords, types, functions, macros, operators and variables
-                            // differently.
-                            // **The order must match the local `SemanticTokenType` enum.**
-                            // When adding/removing a variant in that enum, update this
-                            // vec to match.
-                            token_types: vec![
-                                tower_lsp::lsp_types::SemanticTokenType::KEYWORD, // 0
-                                tower_lsp::lsp_types::SemanticTokenType::STRING,  // 1
-                                tower_lsp::lsp_types::SemanticTokenType::NUMBER,  // 2
-                                tower_lsp::lsp_types::SemanticTokenType::TYPE,    // 3
-                                tower_lsp::lsp_types::SemanticTokenType::FUNCTION, // 4
-                                tower_lsp::lsp_types::SemanticTokenType::MACRO,   // 5
-                                tower_lsp::lsp_types::SemanticTokenType::OPERATOR, // 6
-                                tower_lsp::lsp_types::SemanticTokenType::VARIABLE, // 7
-                                tower_lsp::lsp_types::SemanticTokenType::PROPERTY, // 8
-                                tower_lsp::lsp_types::SemanticTokenType::CLASS,   // 9
-                                tower_lsp::lsp_types::SemanticTokenType::ENUM_MEMBER, // 10
-                                tower_lsp::lsp_types::SemanticTokenType::REGEXP,  // 11
-                                tower_lsp::lsp_types::SemanticTokenType::COMMENT, // 12
-                            ],
+                            token_types: SemanticTokenType::LEGEND.to_vec(),
                             token_modifiers: vec![],
                         },
                         range: None,
@@ -1783,42 +1630,50 @@ impl LanguageServer for Backend {
 
     async fn did_save(&self, params: tower_lsp::lsp_types::DidSaveTextDocumentParams) {
         let uri = params.text_document.uri.to_string();
-        if let Some(text) = params.text {
-            self.docs.write().insert(uri.clone(), Arc::new(text));
-        } else if !self.docs.read().contains_key(&uri) {
-            return;
-        }
-        self.invalidate_and_schedule(&uri, Duration::ZERO);
-    }
-
-    async fn did_close(&self, params: tower_lsp::lsp_types::DidCloseTextDocumentParams) {
-        let uri = params.text_document.uri.to_string();
         {
             let mut docs = self.docs.write();
-            docs.remove(&uri);
-            // Keep removal serialized with task installation for open documents.
-            self.pending_versions.write().remove(&uri);
-            self.diags_cache.write().remove(&uri);
-            if let Some(handle) = self.pending_tasks.write().remove(&uri) {
-                handle.abort();
+            let Some(current) = docs.get_mut(&uri) else {
+                return;
+            };
+            if let Some(text) = params.text {
+                *current = Arc::new(text);
             }
         }
         self.invalidate_and_schedule(&uri, Duration::ZERO);
     }
 
-    async fn did_change(&self, params: tower_lsp::lsp_types::DidChangeTextDocumentParams) {
-        let uri = params.text_document.uri.to_string();
-        if self.apply_content_changes(&params, &uri).is_none() {
-            _ = self
-                .client
-                .show_message(
-                    tower_lsp::lsp_types::MessageType::ERROR,
-                    "Failed to apply text change",
-                )
-                .await;
-            return;
+    async fn did_close(&self, params: tower_lsp::lsp_types::DidCloseTextDocumentParams) {
+        let uri = params.text_document.uri;
+        {
+            let mut docs = self.docs.write();
+            if docs.remove(uri.as_str()).is_none() {
+                return;
+            }
+            // Keep removal serialized with task installation for open documents.
+            self.pending_versions.write().remove(uri.as_str());
+            if let Some(handle) = self.pending_tasks.write().remove(uri.as_str()) {
+                handle.abort();
+            }
         }
-        self.invalidate_and_schedule(&uri, Duration::from_millis(150));
+        self.invalidate_and_schedule(uri.as_str(), Duration::ZERO);
+        let mut published = self.diags_cache.lock().await;
+        if !self.docs.read().contains_key(uri.as_str()) {
+            published.remove(uri.as_str());
+            self.client.publish_diagnostics(uri, Vec::new(), None).await;
+        }
+    }
+
+    async fn did_change(&self, params: tower_lsp::lsp_types::DidChangeTextDocumentParams) {
+        let uri = params.text_document.uri;
+        match self.apply_content_changes(uri.as_str(), params.content_changes) {
+            Ok(true) => self.invalidate_and_schedule(uri.as_str(), Duration::from_millis(150)),
+            Ok(false) => {}
+            Err(error) => {
+                self.client
+                    .show_message(tower_lsp::lsp_types::MessageType::ERROR, error)
+                    .await;
+            }
+        }
     }
 
     async fn hover(
@@ -1827,10 +1682,7 @@ impl LanguageServer for Backend {
     ) -> jsonrpc::Result<Option<tower_lsp::lsp_types::Hover>> {
         let uri = params.text_document_position_params.text_document.uri;
         let pos = params.text_document_position_params.position;
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
         let state = match state_arc.try_read_for(STATE_LOCK_TIMEOUT) {
@@ -1846,10 +1698,7 @@ impl LanguageServer for Backend {
     ) -> jsonrpc::Result<Option<tower_lsp::lsp_types::SignatureHelp>> {
         let uri = params.text_document_position_params.text_document.uri;
         let pos = params.text_document_position_params.position;
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
         let Some(state) = state_arc.try_read_for(STATE_LOCK_TIMEOUT) else {
@@ -1866,10 +1715,7 @@ impl LanguageServer for Backend {
         let pos = params.text_document_position.position;
         let new_name = params.new_name;
 
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
 
@@ -1886,10 +1732,7 @@ impl LanguageServer for Backend {
         let uri = params.text_document_position.text_document.uri;
         let pos = params.text_document_position.position;
 
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
 
@@ -1910,10 +1753,7 @@ impl LanguageServer for Backend {
     ) -> jsonrpc::Result<Option<Vec<tower_lsp::lsp_types::DocumentHighlight>>> {
         let uri = params.text_document_position_params.text_document.uri;
         let position = params.text_document_position_params.position;
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
         let Some(state) = state_arc.try_read_for(STATE_LOCK_TIMEOUT) else {
@@ -1929,10 +1769,7 @@ impl LanguageServer for Backend {
         params: tower_lsp::lsp_types::SemanticTokensParams,
     ) -> jsonrpc::Result<Option<tower_lsp::lsp_types::SemanticTokensResult>> {
         let uri = params.text_document.uri;
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
 
@@ -2092,73 +1929,57 @@ impl LanguageServer for Backend {
         let uri = params.text_document_position_params.text_document.uri;
         let pos = params.text_document_position_params.position;
 
-        let Some(text) = self.get_document_text(uri.as_ref()) else {
-            return Ok(None);
-        };
-        let Some(state_arc) = self.get_analyzed_state(&uri, text).await else {
+        let Some(state_arc) = self.get_state(&uri).await else {
             return Ok(None);
         };
 
-        // `(def_path, def_span, def_script_start)` — the script start of the
-        // target region is needed to convert the relative `def_span` (which
-        // is relative to the target region's `src_bytes`) into an absolute
-        // file byte offset usable as an LSP `Position`.
-        let def_target = {
+        let (def_path, def_span, script_start, source_text) = {
             let Some(state) = state_arc.try_read_for(STATE_LOCK_TIMEOUT) else {
                 return Ok(None);
             };
-            let byte_offset = crate::text::position_to_offset(&state.text, pos);
-            if state.offset_in_comment(byte_offset) {
-                None
-            } else {
-                state.get_entity_at_offset(byte_offset).and_then(|entity| {
-                    let (def_path, def_span, _) = state.get_definition_location(entity)?;
-                    let def_script_start = state.region_arena[def_span.region_id].script_start;
-                    Some((def_path, def_span, def_script_start))
-                })
+            let offset = crate::text::position_to_offset(&state.text, pos);
+            if state.offset_in_comment(offset) {
+                return Ok(None);
             }
+            let Some((path, span, _)) = state
+                .get_entity_at_offset(offset)
+                .and_then(|entity| state.definition_site(entity))
+            else {
+                return Ok(None);
+            };
+            let script_start = state.region_arena[span.region_id].script_start;
+            (
+                path.to_path_buf(),
+                span,
+                script_start,
+                Arc::clone(&state.text),
+            )
         };
 
-        let Some((def_path, def_span, def_script_start)) = def_target else {
-            return Ok(None);
-        };
-
-        let target_uri = Url::from_file_path(&def_path).unwrap_or_else(|_| uri.clone());
-
-        // The target file's text is needed to turn the span into a position.
-        let target_text = if def_path == uri.path() {
-            state_arc
-                .try_read_for(STATE_LOCK_TIMEOUT)
-                .map(|state| Arc::clone(&state.text))
+        let (target_uri, target_text) = if def_path == crate::analyser::uri_to_path(&uri) {
+            (uri.clone(), source_text)
         } else {
-            let target_uri_str = target_uri.to_string();
-            match self
-                .doc_cache
-                .get_text(&target_uri_str)
-                .or_else(|| self.docs.read().get(&target_uri_str).map(Arc::clone))
-            {
-                Some(t) => Some(t),
-                None => tokio::fs::read_to_string(&def_path)
-                    .await
-                    .ok()
-                    .map(Arc::new),
-            }
+            let Ok(target_uri) = Url::from_file_path(&def_path) else {
+                return Ok(None);
+            };
+            let Some(text) = self.definition_file_text(&target_uri, &def_path).await else {
+                return Ok(None);
+            };
+            (target_uri, text)
         };
 
-        let Some(t_text) = target_text else {
-            return Ok(None);
-        };
+        let span = crate::text::rel_to_abs_span(def_span, script_start);
+        let mut cursor = crate::text::PositionCursor::new(&target_text);
+        let target_range = Range::new(
+            cursor.position_at(span.start as usize),
+            cursor.position_at(span.end as usize),
+        );
 
-        // `def_span` is relative to the target region's `src_bytes`; add the target
-        // region's `script_start` to put it in absolute file coordinates before
-        // converting to an LSP `Position`.
-        let abs_start = crate::text::rel_to_abs_offset(def_span.start, def_script_start) as usize;
-        let abs_end = crate::text::rel_to_abs_offset(def_span.end, def_script_start) as usize;
-        let target_range = Range {
-            start: crate::text::offset_to_position(&t_text, abs_start),
-            end: crate::text::offset_to_position(&t_text, abs_end),
-        };
-
+        if !self.definition_link_support.load(Ordering::Relaxed) {
+            return Ok(Some(GotoDefinitionResponse::Scalar(
+                tower_lsp::lsp_types::Location::new(target_uri, target_range),
+            )));
+        }
         Ok(Some(GotoDefinitionResponse::Link(vec![LocationLink {
             origin_selection_range: Some(Range {
                 start: pos,
@@ -2209,6 +2030,14 @@ impl LanguageServer for Backend {
             return Ok(Some(CompletionResponse::Array(Vec::new())));
         }
 
+        let inside_literal = state.get_token_at_offset(byte_off).is_some_and(|token| {
+            matches!(token.tok, ScriptToken::Str(_) | ScriptToken::Char(_))
+                && byte_off - script_start > token.span.start as usize
+        });
+        if inside_literal {
+            return Ok(Some(CompletionResponse::Array(Vec::new())));
+        }
+
         let (mut start_b, mut end_b) = crate::text::find_word_bounds(&state.text, byte_off);
         // Word bounds include `>` for section names such as `nest->`. A config
         // arrow is a delimiter, including when a prefix directly follows it.
@@ -2232,10 +2061,14 @@ impl LanguageServer for Backend {
         };
         let prefix = state.text.get(name_start..byte_off).unwrap_or_default();
         let module_suffix = !state.text[end_b..].starts_with("::");
-        let (section, in_condition) = completion_context(state, byte_off);
-        let call_completion = in_condition && !state.text[byte_off..].starts_with('(');
         let snippet_support = self.snippet_support.load(Ordering::Relaxed);
 
+        let edit_range = std::cell::OnceCell::new();
+        let set_edit = |item: &mut CompletionItem| {
+            let range =
+                edit_range.get_or_init(|| completion_edit_range(&state.text, start_b, end_b));
+            set_completion_edit(item, *range);
+        };
         let set_member_edits = |items: &mut [CompletionItem]| {
             if escaped {
                 for item in items.iter_mut() {
@@ -2244,57 +2077,49 @@ impl LanguageServer for Backend {
                     item.filter_text = Some(format!("{ESCAPE_PREFIX}{}", item.label));
                 }
             }
-            set_completion_edits(items, &state.text, start_b, end_b);
+            items.iter_mut().for_each(set_edit);
         };
 
-        if let Some(directive_prefix) = prefix.strip_prefix('#') {
-            let relative_start = crate::text::abs_to_rel_offset(start_b as u32, script_start);
-            let hash_index = state
-                .tokens
-                .partition_point(|token| token.span.start < relative_start);
-            let is_directive = state.tokens.get(hash_index).is_some_and(|token| {
-                token.span.start == relative_start && token.tok == ScriptToken::HashSymbol
-            });
-            // Arguments may follow the complete name after whitespace or comments,
-            // including when the cursor is still in the middle of that name.
-            let relative_end = crate::text::abs_to_rel_offset(end_b as u32, script_start);
-            let next_index = state
-                .tokens
-                .partition_point(|token| token.span.start < relative_end);
-            let has_arguments = state
-                .tokens
-                .get(next_index)
-                .is_some_and(|token| token.tok == ScriptToken::OParen);
-            let kind = DirectivePreprocessSchemaKind::MaxNumericBits;
-            let name_id = kind.name_id();
-            let name = state.interner.extract_utf8_str(name_id);
+        // General word bounds include punctuation used by section names and
+        // generics. A directive edit covers only the identifier after the hash.
+        let directive_name_start = prefix
+            .rfind('#')
+            .map(|hash| start_b + hash + 1)
+            .or_else(|| follows_directive_hash(state, start_b).then_some(start_b));
+        if !escaped && let Some(name_start) = directive_name_start {
+            let directive_prefix = &state.text[name_start..byte_off];
+            let is_ident_char = |c: char| c.is_alphanumeric() || c == '_';
             let mut items = Vec::new();
-            if is_directive && name.starts_with(directive_prefix) {
-                let mut item =
-                    completion_item(format!("{name}(..)"), CompletionItemKind::FUNCTION, false);
-                let signature =
-                    signature_label(&format!("#{name}"), &directive_params(kind.schema()));
-                item.filter_text = Some(name.to_string());
-                item.insert_text = Some(if has_arguments {
-                    name.to_string()
-                } else if snippet_support {
-                    item.insert_text_format = Some(InsertTextFormat::SNIPPET);
-                    format!("{name}(${{1:{}}})$0", compilation::DEFAULT_MAX_NUMERIC_BITS)
-                } else {
-                    format!("{name}({})", compilation::DEFAULT_MAX_NUMERIC_BITS)
-                });
-                let doc = Document::directive_docs(name_id)
-                    .expect("max_numeric_bits has hover documentation");
-                item.documentation = Some(Documentation::MarkupContent(MarkupContent {
-                    kind: MarkupKind::Markdown,
-                    value: doc.compose_with_signature(&signature),
-                }));
-                item.detail = Some(signature);
-                items.push(item);
+            if follows_directive_hash(state, name_start)
+                && directive_prefix.chars().all(is_ident_char)
+            {
+                let name_end = state.text[byte_off..]
+                    .find(|c| !is_ident_char(c))
+                    .map_or(state.text.len(), |end| byte_off + end);
+                let has_arguments = has_following_arguments(state, name_end);
+                for (name, id) in PRELOADED_STRINGS {
+                    if !name.starts_with(directive_prefix) {
+                        continue;
+                    }
+                    let id = id.into_tagged::<UTF8Tag>();
+                    if let Some(item) =
+                        directive_completion_item(id, name, has_arguments, snippet_support)
+                    {
+                        items.push(item);
+                    }
+                }
+                if !items.is_empty() {
+                    let range = completion_edit_range(&state.text, name_start, name_end);
+                    for item in &mut items {
+                        set_completion_edit(item, range);
+                    }
+                }
             }
-            set_completion_edits(&mut items, &state.text, start_b + 1, end_b);
             return Ok(Some(CompletionResponse::Array(items)));
         }
+
+        let (section, in_condition) = completion_context(state, byte_off);
+        let call_completion = in_condition && !has_following_arguments(state, end_b);
 
         // Single `:` should not trigger completions; only `::` (static access) should.
         // Without this guard, typing the first colon of `::` fires the trigger character
@@ -2320,135 +2145,58 @@ impl LanguageServer for Backend {
             }
         }
 
-        // Static access is detected at the word start so a partially typed member
-        // (`i32::MA`) still triggers it, not just an empty token after `::`.
-        let is_static_access_completion = start_b >= 2
-            && state.text.as_bytes()[start_b - 1] == b':'
-            && state.text.as_bytes()[start_b - 2] == b':';
-        if is_static_access_completion {
+        let qualified_items = |compiler: &ScriptCompiler, namespace| {
+            let make_item = |id: SymbolId| {
+                let sym = &compiler.syms[id];
+                let name = state.interner.extract_utf8_str(sym.name_id);
+                name.starts_with(prefix).then(|| {
+                    symbol_completion_item(
+                        compiler,
+                        sym,
+                        name.to_string(),
+                        module_suffix,
+                        call_completion,
+                        snippet_support,
+                    )
+                })
+            };
+            match namespace {
+                AssociatedScopeKind::Module(mod_id) if mod_id == ModuleId::new(0) => {
+                    reachable_module_symbols(compiler, mod_id)
+                        .into_iter()
+                        .filter(|id| {
+                            compiler.syms[*id].scope_origin != scopes_concepts::ScopeType::Front
+                        })
+                        .filter_map(make_item)
+                        .collect()
+                }
+                AssociatedScopeKind::Module(mod_id) => compiler.mods[mod_id]
+                    .exports
+                    .iter()
+                    .copied()
+                    .filter_map(make_item)
+                    .collect(),
+                AssociatedScopeKind::Scope(scope_id) => compiler.scopes[scope_id]
+                    .scope
+                    .table
+                    .iter_interned()
+                    .filter_map(|(_, id)| make_item(id))
+                    .collect(),
+            }
+        };
+
+        let static_path = static_access_target_path(state, start_b);
+        if static_path.is_some() || dot_target_name.is_some() {
             let mut items = Vec::new();
             if let Some(compiler) = &state.compiler {
-                let path = static_access_target_path(state, start_b);
-                let allow_intrinsic_root = cursor_in_override_config(state, compiler, byte_off);
+                let dot_path =
+                    dot_target_name.and_then(|name| state.interner.get_interned_id_from_str(name));
+                let path = static_path.as_deref().unwrap_or(dot_path.as_slice());
+                let allow_intrinsic = cursor_in_override_config(state, compiler, byte_off);
                 if let Some(namespace) =
-                    resolve_completion_namespace_path(compiler, &path, allow_intrinsic_root)
+                    resolve_completion_namespace_path(compiler, path, allow_intrinsic)
                 {
-                    let mut push_symbol = |sym_id: SymbolId| {
-                        let sym = &compiler.syms[sym_id];
-                        let name = state.interner.extract_utf8_str(sym.name_id);
-                        if prefix.is_empty() || name.starts_with(prefix) {
-                            items.push(symbol_completion_item(
-                                compiler,
-                                sym,
-                                name.to_string(),
-                                module_suffix,
-                                call_completion,
-                                snippet_support,
-                            ));
-                        }
-                    };
-
-                    match namespace {
-                        CompletionNamespace::Module(mod_id) if mod_id == ModuleId::new(0) => {
-                            for sym_id in reachable_module_symbols(compiler, mod_id) {
-                                let sym = &compiler.syms[sym_id];
-                                if sym.scope_origin == scopes_concepts::ScopeType::Front {
-                                    continue;
-                                }
-                                push_symbol(sym_id);
-                            }
-                        }
-                        CompletionNamespace::Module(mod_id) => {
-                            for &sym_id in &compiler.mods[mod_id].exports {
-                                push_symbol(sym_id);
-                            }
-                        }
-                        CompletionNamespace::Scope(scope_id) => {
-                            for (_, sym_id) in compiler.scopes[scope_id].scope.table.iter_interned()
-                            {
-                                push_symbol(sym_id);
-                            }
-                        }
-                    }
-                }
-            }
-            set_member_edits(&mut items);
-            return Ok(Some(CompletionResponse::Array(items)));
-        }
-
-        let target_name = dot_target_name;
-
-        if let Some(target_name) = target_name {
-            let mut items: Vec<CompletionItem> = Vec::new();
-            if let Some(target_id) = state.interner.get_interned_id_from_str(target_name)
-                && let Some(compiler) = &state.compiler
-            {
-                if let Some(mod_id) = crate::state::visible_module(compiler, target_id) {
-                    let module = &compiler.mods[mod_id];
-                    if module.self_id.id == 0 {
-                        // Current module: everything reachable through its own scope
-                        // tables. This mirrors qualified scope lookup,
-                        // so compiler-internal namespace members such as `i8::MAX` (which live
-                        // in builtin-type namespace scopes) are never offered here.
-                        for sym_id in reachable_module_symbols(compiler, module.self_id) {
-                            let sym = &compiler.syms[sym_id];
-                            if sym.scope_origin == scopes_concepts::ScopeType::Front {
-                                continue;
-                            }
-                            let sym_name = state.interner.extract_utf8_str(sym.name_id);
-                            if prefix.is_empty() || sym_name.starts_with(prefix) {
-                                items.push(symbol_completion_item(
-                                    compiler,
-                                    sym,
-                                    sym_name.to_string(),
-                                    module_suffix,
-                                    call_completion,
-                                    snippet_support,
-                                ));
-                            }
-                        }
-                    } else {
-                        // Other modules: show only exported symbols
-                        for sym_id in &module.exports {
-                            let sym = &compiler.syms[*sym_id];
-                            let sym_name = state.interner.extract_utf8_str(sym.name_id);
-                            if prefix.is_empty() || sym_name.starts_with(prefix) {
-                                items.push(symbol_completion_item(
-                                    compiler,
-                                    sym,
-                                    sym_name.to_string(),
-                                    module_suffix,
-                                    call_completion,
-                                    snippet_support,
-                                ));
-                            }
-                        }
-                    }
-                } else if let Some(scope_id) =
-                    namespace_scope_of_visible_symbol(compiler, target_id).or_else(|| {
-                        cursor_in_override_config(state, compiler, byte_off)
-                            .then(|| namespace_scope_of_intrinsic_symbol(compiler, target_id))
-                            .flatten()
-                    })
-                {
-                    // Not a module: a namespace-bearing symbol such as a built-in type
-                    // or an intrinsic override namespace. Its members live in the
-                    // associated scope rather than in a module export list.
-                    let ns_scope = &compiler.scopes[scope_id];
-                    for (_, memb_id) in ns_scope.scope.table.iter_interned() {
-                        let member = &compiler.syms[memb_id];
-                        let member_name = state.interner.extract_utf8_str(member.name_id);
-                        if prefix.is_empty() || member_name.starts_with(prefix) {
-                            items.push(symbol_completion_item(
-                                compiler,
-                                member,
-                                member_name.to_string(),
-                                module_suffix,
-                                call_completion,
-                                snippet_support,
-                            ));
-                        }
-                    }
+                    items = qualified_items(compiler, namespace);
                 }
             }
             set_member_edits(&mut items);
@@ -2472,25 +2220,7 @@ impl LanguageServer for Backend {
             && let Some(path) = override_config_namespace_path(state, start_b)
             && let Some(scope_id) = resolve_intrinsic_config_namespace_path(compiler, &path)
         {
-            let mut items: Vec<_> = compiler.scopes[scope_id]
-                .scope
-                .table
-                .iter_interned()
-                .filter_map(|(_, sym_id)| {
-                    let sym = &compiler.syms[sym_id];
-                    let name = state.interner.extract_utf8_str(sym.name_id);
-                    (prefix.is_empty() || name.starts_with(prefix)).then(|| {
-                        symbol_completion_item(
-                            compiler,
-                            sym,
-                            name.to_string(),
-                            module_suffix,
-                            call_completion,
-                            snippet_support,
-                        )
-                    })
-                })
-                .collect();
+            let mut items = qualified_items(compiler, AssociatedScopeKind::Scope(scope_id));
             set_member_edits(&mut items);
             return Ok(Some(CompletionResponse::Array(items)));
         }
@@ -2508,12 +2238,7 @@ impl LanguageServer for Backend {
             } else {
                 for item in &mut items {
                     if item.kind == Some(CompletionItemKind::MODULE) {
-                        set_completion_edits(
-                            std::slice::from_mut(item),
-                            &state.text,
-                            start_b,
-                            end_b,
-                        );
+                        set_edit(item);
                     }
                 }
             }
@@ -2566,9 +2291,7 @@ impl LanguageServer for Backend {
                     for (_, sym_id) in scope.table.iter_interned() {
                         let sym = &compiler.syms[sym_id];
                         let name = state.interner.extract_utf8_str(sym.name_id);
-                        if (prefix.is_empty() || name.starts_with(prefix))
-                            && seen.insert(name.to_string())
-                        {
+                        if (prefix.is_empty() || name.starts_with(prefix)) && seen.insert(name) {
                             items.push(symbol_completion_item(
                                 compiler,
                                 sym,
@@ -2586,8 +2309,7 @@ impl LanguageServer for Backend {
             for sym_id in compiler.intrinsic_registry.glob_implicit_idents.values() {
                 let sym = &compiler.syms[*sym_id];
                 let name = state.interner.extract_utf8_str(sym.name_id);
-                if (prefix.is_empty() || name.starts_with(prefix)) && seen.insert(name.to_string())
-                {
+                if (prefix.is_empty() || name.starts_with(prefix)) && seen.insert(name) {
                     items.push(symbol_completion_item(
                         compiler,
                         sym,
@@ -2598,8 +2320,6 @@ impl LanguageServer for Backend {
                     ));
                 }
             }
-
-            // TODO: Offer directives from their new registry once its tooling API is defined.
         }
 
         // An explicit escape completes only identifier candidates.
@@ -2615,7 +2335,7 @@ impl LanguageServer for Backend {
                 .next()
                 .is_none_or(|rest| rest.trim().is_empty());
         for (label, kind) in SUGGESTIONS {
-            if (prefix.is_empty() || label.starts_with(prefix)) && seen.insert(label.to_string()) {
+            if (prefix.is_empty() || label.starts_with(prefix)) && seen.insert(*label) {
                 let mut item = completion_item(label.to_string(), *kind, module_suffix);
                 if declaration_snippet {
                     let snippet = match *label {
@@ -2630,12 +2350,7 @@ impl LanguageServer for Backend {
                     if let Some(snippet) = snippet {
                         item.insert_text = Some(snippet);
                         item.insert_text_format = Some(InsertTextFormat::SNIPPET);
-                        set_completion_edits(
-                            std::slice::from_mut(&mut item),
-                            &state.text,
-                            start_b,
-                            end_b,
-                        );
+                        set_edit(&mut item);
                     }
                 }
                 let generic = match *label {
@@ -2660,12 +2375,7 @@ impl LanguageServer for Backend {
                     && !state.text[end_b..].starts_with([' ', '\t'])
                 {
                     item.insert_text = Some(format!("{label} "));
-                    set_completion_edits(
-                        std::slice::from_mut(&mut item),
-                        &state.text,
-                        start_b,
-                        end_b,
-                    );
+                    set_edit(&mut item);
                 }
                 items.push(item);
             }
@@ -2673,7 +2383,7 @@ impl LanguageServer for Backend {
 
         for item in &mut items {
             if item.kind == Some(CompletionItemKind::MODULE) {
-                set_completion_edits(std::slice::from_mut(item), &state.text, start_b, end_b);
+                set_edit(item);
             }
         }
         Ok(Some(CompletionResponse::Array(items)))

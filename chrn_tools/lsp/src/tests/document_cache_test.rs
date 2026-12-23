@@ -444,7 +444,7 @@ async fn test_did_close_clears_every_backend_entry() {
         "the version counter is dropped"
     );
     assert!(
-        !backend.diags_cache.read().contains_key(uri.as_ref()),
+        !backend.diags_cache.lock().await.contains_key(uri.as_ref()),
         "the diagnostic digest is dropped"
     );
     assert!(
@@ -739,6 +739,99 @@ fn ranged_edits_respect_carriage_return_line_endings() {
                     .as_str(),
                 "@end\rfirst: 1\rsecond: 3\r",
                 "line 2 addresses the second serialized value, preserving CR separators"
+            );
+        });
+}
+
+#[test]
+fn test_cache_replacing_uri_at_capacity_keeps_other_entries() {
+    let cache = DocumentCache::new(2);
+    let existing = "file:///existing.chrn";
+    let replaced = "file:///replaced.chrn";
+    let old_dependency = "file:///old_dependency.chrn";
+
+    let old_text = Arc::new("let value = 1".to_string());
+    let other = cache.get_or_create(existing, Arc::clone(&old_text), 0, None, 1);
+    cache.get_or_create(replaced, old_text, 0, None, 1);
+    assert!(cache.register_dependencies(replaced, &[old_dependency.to_string()]));
+
+    let updated = Arc::new("let value = 2".to_string());
+    let replacement =
+        cache.insert_or_get(replaced, Arc::clone(&updated), detached_state(updated, 2));
+
+    assert!(Arc::ptr_eq(&cache.get(existing).unwrap(), &other));
+    assert!(
+        cache
+            .invalidate(old_dependency)
+            .iter()
+            .all(|uri| uri != replaced)
+    );
+    assert!(Arc::ptr_eq(&cache.get(replaced).unwrap(), &replacement));
+}
+
+#[test]
+fn closing_a_document_clears_diagnostics_and_late_updates_keep_it_closed() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("late_document_notifications");
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(!session.open(&uri, "let =").await.is_empty());
+            session.close(&uri).await;
+            assert!(session.diagnostics(&uri).is_empty());
+
+            session.change_full(&uri, "let reopened = 1").await;
+            session.save(&uri, Some("let reopened = 2")).await;
+            let backend = session.backend();
+            assert!(!backend.docs.read().contains_key(uri.as_str()));
+            assert!(backend.doc_cache.get(uri.as_str()).is_none());
+            assert!(!backend.pending_tasks.read().contains_key(uri.as_str()));
+        });
+}
+
+#[test]
+fn test_evicted_open_importer_republishes_diagnostics_after_dependency_change() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("evicted_open_importer");
+            let dependency = "export let ITEM = 1\n";
+            let dependency_uri = workspace.write("dep.chrn", dependency);
+            let path = dependency_uri.to_file_path().unwrap();
+            let text = format!(
+                "import \"{}\" as dep\nlet value = dep::ITEM\n",
+                path.display()
+            );
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            assert!(session.open(&dependency_uri, dependency).await.is_empty());
+            assert!(session.open(&uri, &text).await.is_empty());
+
+            let cache = &session.backend().doc_cache;
+            let filler = Arc::new("let extra = 0\n".to_string());
+            for i in 0..50 {
+                let uri = workspace.uri(&format!("filler{i}.chrn"));
+                cache.get_or_create(uri.as_str(), Arc::clone(&filler), 0, None, 1);
+            }
+            assert!(
+                cache.get(uri.as_str()).is_none(),
+                "the importer was evicted"
+            );
+
+            session
+                .change_full(&dependency_uri, "export let OTHER = 1\n")
+                .await;
+            let diagnostics = session.diagnostics(&uri);
+            assert!(
+                diagnostics.iter().any(|diag| diag.message.contains("ITEM")),
+                "the dependency edit must reanalyze the evicted open importer: {diagnostics:?}"
             );
         });
 }

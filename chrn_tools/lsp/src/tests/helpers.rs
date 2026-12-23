@@ -9,7 +9,6 @@ use compilation::{
     module::{load_source, module_concepts::ModuleState},
 };
 use parking_lot::RwLock;
-use tower_lsp::lsp_types::Url;
 
 use crate::{
     analyser::{PreparedDocument, resolve_document_modules},
@@ -51,9 +50,7 @@ pub(super) fn resolve_memory_sources(
         panic!("the test's entry source must load successfully");
     };
     assert!(summary.diags.is_empty(), "{summary:?}");
-    // The URI is intentionally unrelated: the registered source owns its identity.
     resolve_document_modules(
-        &Url::parse("file:///unrelated-to-virtual-entry.chrn").unwrap(),
         text,
         region,
         ModuleState::Loaded,

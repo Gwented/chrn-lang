@@ -49,8 +49,7 @@ use compilation::lookup::scopes::scopes_concepts::AssociatedScopeKind;
 use compilation::lookup::scopes::scopes_concepts::ScopeLookupPattern;
 use compilation::lookup::scopes::scopes_concepts::ScopeLookupPreferenceFlags;
 use compilation::lookup::scopes::scopes_concepts::ScopeType;
-use compilation::module::module_concepts::ImportKind;
-use compilation::module::module_concepts::{ModuleKind, ModuleState};
+use compilation::module::module_concepts::{ImportKind, Module, ModuleKind, ModuleState};
 
 use chrn_utils::id_types::id_tags::TaggedId;
 use compilation::parser::ast::ast_concepts::{AbstractDecl, AbstractImpl, AstInfo, Item};
@@ -147,10 +146,9 @@ pub enum SemanticEntity {
 
 /// All analysis results for a single `.chrn` document at a specific version.
 ///
-/// A new `DocumentState` is created by [`DocumentCache::get_or_create`] whenever the
-/// document text changes.  At creation time only lexical information (`tokens`,
-/// `trivia`) is available.  The remaining fields are populated lazily when
-/// [`ensure_analyzed`](DocumentState::ensure_analyzed) is called.
+/// At construction only lexical information is available. The analysis path
+/// populates the remaining fields with [`ensure_analyzed`](Self::ensure_analyzed)
+/// before caching the state.
 ///
 /// ## Field lifetime notes
 /// * `text` is shared via `Arc` to avoid copying; do not hold references to it across
@@ -254,9 +252,8 @@ impl DocumentState {
     /// Module resolution must already have been performed by
     /// [`crate::analyser::resolve_document_modules`]; this method only runs the
     /// parsing, name-resolution, type-checking, and symbol-map construction phases.
-    /// Keeping module resolution outside the write lock eliminates the deadlock that
-    /// occurred when the old `ensure_analyzed` held the lock while calling
-    /// `DocumentCache::get_text`.
+    /// The resolution and state must come from the same preparation so their
+    /// source IDs and interner IDs refer to the same data.
     ///
     /// Returns imported module URI strings, or `None` if already analyzed.
     pub(crate) fn ensure_analyzed(
@@ -270,7 +267,6 @@ impl DocumentState {
         let mut chrn_cfg = ChrnConfig::default();
         let mut directive_store = DirectivePreprocessStore::new();
         let analyser::ModuleResolution {
-            bind,
             main_region,
             main_mod,
             sub_mods,
@@ -793,7 +789,7 @@ impl DocumentState {
     /// an LSP `Position`). The method internally subtracts `script_start` to convert
     /// it to a relative offset that matches the spans stored in `symbol_map`.
     pub fn get_entity_at_offset(&self, offset: usize) -> Option<&SemanticEntity> {
-        let rel_offset = offset.saturating_sub(self.script_start);
+        let rel_offset = offset.checked_sub(self.script_start)?;
 
         // `symbol_map` is sorted by `span.start`, so every span that can contain
         // `rel_offset` sits at or before the first entry starting after it, and no
@@ -927,59 +923,55 @@ impl DocumentState {
         let main_id = ModuleId::new(0);
         let main_mod = &compiler.mods[main_id];
 
-        // Each of the main module's own imports seeds the walk with its own span;
-        // everything reached from there inherits it.
-        let mut queue: VecDeque<(ModuleId, SourceSpan)> = VecDeque::new();
-        for import in &main_mod.imports {
-            if let ImportKind::Source(sp_path_id, mod_id) = &import.kind {
-                queue.push_back((*mod_id, sp_path_id.span));
-            }
-        }
+        let ModuleKind::User(main_meta) = &main_mod.kind else {
+            return origins;
+        };
+        let main_src = self.region_arena[main_meta.region_id].src_id;
+        let mut queue: VecDeque<_> = foreign_imports(main_mod, None).collect();
+        let mut visited_modules = HashSet::from([main_id]);
+        let mut failed = Vec::new();
 
-        // The main module is pre-marked: a self-import must not make this document
-        // foreign to itself, and an import cycle must terminate.
-        let mut seen: HashSet<u32> = HashSet::new();
-        seen.insert(main_id.id);
-
-        while let Some((mod_id, anchor)) = queue.pop_front() {
-            if !seen.insert(mod_id.id) {
+        while let Some((src_id, mod_id, anchor)) = queue.pop_front() {
+            if src_id == main_src {
                 continue;
             }
-
-            let module = &compiler.mods[mod_id];
-
-            if let ModuleKind::User(meta) = &module.kind {
-                let region = &self.region_arena[meta.region_id];
-                let label = match self.src_manager.extract_source(region.src_id) {
-                    SourceKind::Path(source) => source
-                        .path
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                        .unwrap_or("imported module")
-                        .to_string(),
-                    SourceKind::InMemory(_) => self
-                        .src_manager
-                        .display_source(region.src_id, &self.interner)
-                        .into_owned(),
-                };
-
-                origins.insert(
-                    region.src_id,
-                    analyser::ForeignOrigin {
-                        anchor: Some(anchor),
-                        label,
-                    },
-                );
-            }
-
-            for import in &module.imports {
-                if let ImportKind::Source(_, child_id) = &import.kind {
-                    queue.push_back((*child_id, anchor));
+            if let Some(mod_id) = mod_id {
+                if visited_modules.insert(mod_id) {
+                    origins.insert(src_id, self.foreign_origin(src_id, anchor));
+                    queue.extend(foreign_imports(&compiler.mods[mod_id], Some(anchor)));
                 }
+            } else {
+                failed.push((src_id, anchor));
             }
         }
 
+        // A rejected alias for an otherwise reachable file must not override
+        // the first successful import's anchor.
+        for (src_id, anchor) in failed {
+            origins
+                .entry(src_id)
+                .or_insert_with(|| self.foreign_origin(src_id, anchor));
+        }
         origins
+    }
+
+    fn foreign_origin(&self, src_id: SourceId, anchor: SourceSpan) -> analyser::ForeignOrigin {
+        let label = match self.src_manager.extract_source(src_id) {
+            SourceKind::Path(source) => source
+                .path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("imported module")
+                .to_string(),
+            SourceKind::InMemory(_) => self
+                .src_manager
+                .display_source(src_id, &self.interner)
+                .into_owned(),
+        };
+        analyser::ForeignOrigin {
+            anchor: Some(anchor),
+            label,
+        }
     }
 
     /// Returns the interned ID, start byte, and end byte of the identifier token
@@ -1013,7 +1005,7 @@ impl DocumentState {
     /// internally subtracts `script_start` to convert it to the relative offset
     /// against which the token spans are stored.
     pub fn get_token_at_offset(&self, byte_offset: usize) -> Option<&TokenInfo> {
-        let rel_offset = byte_offset.saturating_sub(self.script_start);
+        let rel_offset = byte_offset.checked_sub(self.script_start)?;
         let idx = self
             .tokens
             .partition_point(|t| (t.span.end as usize) <= rel_offset);
@@ -1056,14 +1048,16 @@ impl DocumentState {
     }
 
     /// Path of the file backing `mod_id`'s source region.
-    fn module_path(&self, mod_id: ModuleId) -> Option<&Path> {
+    fn module_site(&self, mod_id: ModuleId) -> Option<(&Path, SourceSpan)> {
         let compiler = self.compiler.as_ref()?;
         let ModuleKind::User(meta) = &compiler.mods[mod_id].kind else {
             return None;
         };
         let region = &self.region_arena[meta.region_id];
         match self.src_manager.extract_source(region.src_id) {
-            SourceKind::Path(source) => Some(source.path.as_path()),
+            SourceKind::Path(source) => {
+                Some((source.path.as_path(), SourceSpan::new(meta.region_id, 0, 0)))
+            }
             SourceKind::InMemory(_) => None,
         }
     }
@@ -1110,7 +1104,7 @@ impl DocumentState {
                 owner_sym_id,
                 ..
             } => Some((
-                self.module_path(ModuleId::new(0))?,
+                self.module_site(ModuleId::new(0))?.0,
                 *decl_span,
                 *owner_sym_id,
             )),
@@ -1120,18 +1114,18 @@ impl DocumentState {
                     .get_cfg_member(memb_id.into_tagged::<ConfigMemberTag>())
                     .common
                     .name_span;
-                Some((self.module_path(ModuleId::new(0))?, name_span, None))
+                Some((self.module_site(ModuleId::new(0))?.0, name_span, None))
             }
             SemanticEntity::Module(mod_id) => {
-                Some((self.module_path(*mod_id)?, SourceSpan::default(), None))
+                let (path, span) = self.module_site(*mod_id)?;
+                Some((path, span, None))
             }
             // Schema-defined names have no source declaration to jump to.
             SemanticEntity::ConfigOption { .. } => None,
         }
     }
 
-    /// Owning [`String`] form of [`definition_site`](Self::definition_site), for
-    /// callers that need the path beyond the borrow of `self`.
+    /// Owning string form of [`definition_site`](Self::definition_site).
     pub fn get_definition_location(
         &self,
         entity: &SemanticEntity,
@@ -1145,17 +1139,13 @@ impl DocumentState {
     /// distinguish only members from top-level symbols here. References and rename
     /// share this cross-module search.
     ///
-    /// Returns `(state_uri, text_arc, span_start, span_end, script_start)` tuples
-    /// so callers can convert byte offsets to LSP positions without re‑acquiring
-    /// the document state.  `script_start` is included because the spans returned
-    /// by the symbol map are **relative** to the region's `src_bytes`; callers
-    /// add `script_start` to obtain absolute file coordinates.
+    /// Returns one entry per file, with spans relative to its script region.
     pub fn find_matching_entities(
         doc_cache: &DocumentCache,
         def_path: &Path,
         def_span: SourceSpan,
         def_owner_sym_id: Option<SymbolId>,
-    ) -> Vec<EntityOccurrence> {
+    ) -> Vec<EntityOccurrences> {
         // Collect state Arcs while holding the cache lock, then release it before
         // acquiring any DocumentState locks.  This prevents the lock-order inversion
         // that contributed to the deadlock: a reader holding DocumentCache while
@@ -1163,7 +1153,7 @@ impl DocumentState {
         // DocumentCache.
         let mut states: Vec<(String, Arc<RwLock<DocumentState>>)> = Vec::new();
         doc_cache.for_each_state(|state_uri, state_arc| {
-            states.push((state_uri.to_string(), Arc::clone(&state_arc)));
+            states.push((state_uri.to_string(), state_arc));
         });
 
         let mut results = Vec::new();
@@ -1171,32 +1161,28 @@ impl DocumentState {
             let Some(state) = state_arc.try_read_for(STATE_LOCK_TIMEOUT) else {
                 continue;
             };
-            for (span, ent) in &state.symbol_map {
-                // `definition_site` walks arenas and, for members, the owning AST
-                // node.  The owner check reads the entity's own fields, so it
-                // rejects whole categories of entry before any of that runs.
-                if !entity_may_define(ent, def_owner_sym_id) {
-                    continue;
-                }
-                // `definition_site` borrows the path out of the source manager, so this
-                // runs allocation-free — one `String` per symbol-map entry per
-                // cached document used to be built here just to be compared away.
-                // The two integer fields are checked first because they reject
-                // almost every entry before the path comparison is reached.
-                if let Some((other_path, other_span, other_owner)) = state.definition_site(ent)
-                    && other_span.start == def_span.start
-                    && other_span.end == def_span.end
-                    && other_owner.is_some() == def_owner_sym_id.is_some()
-                    && other_path == def_path
-                {
-                    results.push((
-                        state_uri.clone(),
-                        Arc::clone(&state.text),
-                        span.start,
-                        span.end,
-                        state.script_start,
-                    ));
-                }
+            let spans = state
+                .symbol_map
+                .iter()
+                .filter_map(|(span, ent)| {
+                    if !entity_may_define(ent, def_owner_sym_id) {
+                        return None;
+                    }
+                    let (path, definition, owner) = state.definition_site(ent)?;
+                    (definition.start == def_span.start
+                        && definition.end == def_span.end
+                        && owner.is_some() == def_owner_sym_id.is_some()
+                        && path == def_path)
+                        .then_some(*span)
+                })
+                .collect::<Vec<_>>();
+            if !spans.is_empty() {
+                results.push(EntityOccurrences {
+                    uri: state_uri,
+                    text: Arc::clone(&state.text),
+                    script_start: state.script_start,
+                    spans,
+                });
             }
         }
         results
@@ -1240,12 +1226,31 @@ impl DocumentState {
     }
 }
 
-/// One occurrence of a symbol found by [`DocumentState::find_matching_entities`]:
-/// `(uri, file text, span start, span end, script start)`.
-///
-/// The span endpoints are **relative** to the region's `src_bytes`; `script_start`
-/// shifts them into the absolute file coordinates an LSP position needs.
-pub type EntityOccurrence = (String, Arc<String>, u32, u32, usize);
+fn foreign_imports(
+    module: &Module,
+    anchor: Option<SourceSpan>,
+) -> impl Iterator<Item = (SourceId, Option<ModuleId>, SourceSpan)> {
+    module
+        .imports
+        .iter()
+        .filter_map(move |import| match &import.kind {
+            ImportKind::Source(source, mod_id) => {
+                Some((source.inner, Some(*mod_id), anchor.unwrap_or(source.span)))
+            }
+            ImportKind::ErrorSource(source) => {
+                Some((source.inner, None, anchor.unwrap_or(source.span)))
+            }
+            _ => None,
+        })
+}
+
+/// Occurrences found in one document and the source needed to convert them.
+pub struct EntityOccurrences {
+    pub uri: String,
+    pub text: Arc<String>,
+    pub script_start: usize,
+    pub spans: Vec<SourceSpan>,
+}
 
 /// Splits a config root into the two parts every caller here needs: the header shared
 /// by both kinds, and the root-level option-assignment statements.
@@ -1287,7 +1292,7 @@ pub(crate) fn visible_module(
 /// itself, in twenty-odd lines apiece.
 fn module_inputs<'a>(
     asts: &'a [Option<AstInfo>],
-    mods: &Arena<compilation::module::module_concepts::Module, ModuleId>,
+    mods: &Arena<Module, ModuleId>,
     regions: &'a Arena<SourceRegion, SourceRegionId>,
 ) -> Vec<Option<(&'a AstInfo, &'a SourceRegion)>> {
     (0..mods.len())
@@ -1329,12 +1334,18 @@ fn entity_may_define(entity: &SemanticEntity, def_owner_sym_id: Option<SymbolId>
 /// refcount bought nothing.
 type CacheEntry = (Arc<String>, Arc<RwLock<DocumentState>>, AtomicU64);
 
+struct Imports {
+    uris: HashSet<String>,
+    /// Open importers still need diagnostic refreshes after analysis is evicted.
+    document_is_open: bool,
+}
+
 /// Internal storage for [`DocumentCache`].
 struct CacheInner {
     /// Primary document map: URI → (source text, analysis state, access_tick).
     docs: HashMap<String, CacheEntry>,
     /// URI → set of module URIs it imports (forward dependency edges).
-    imports: HashMap<String, HashSet<String>>,
+    imports: HashMap<String, Imports>,
     /// URI → set of URIs that import it (reverse dependency index).
     dependents: HashMap<String, HashSet<String>>,
 }
@@ -1348,8 +1359,7 @@ struct CacheInner {
 /// * Tokenisation (via `Lexer`) happens **outside** any lock to avoid blocking
 ///   readers while lexing a large file.
 /// * When the cache exceeds `max_size` a simple eviction strategy removes the
-///   oldest entries in HashMap iteration order (not strictly LRU, but sufficient
-///   for typical usage where a few dozen files are open at once).
+///   least recently used entry.
 ///
 /// ## Dependency tracking
 /// The cache maintains two complementary maps:
@@ -1412,6 +1422,25 @@ impl DocumentCache {
         self.tick.fetch_add(1, Ordering::Relaxed)
     }
 
+    /// Looks up a state and its text together under the same cache lock.
+    fn get_matching(&self, uri: &str, text: &Arc<String>) -> Option<Arc<RwLock<DocumentState>>> {
+        self.hit(&self.inner.read(), uri, text)
+    }
+
+    /// Returns cached analysis for this text without waiting for a state lock.
+    /// A contended state is handed off so the caller can use its normal lock budget.
+    pub(crate) fn get_analyzed(
+        &self,
+        uri: &str,
+        text: &Arc<String>,
+    ) -> Option<Arc<RwLock<DocumentState>>> {
+        let state = self.get_matching(uri, text)?;
+        let analyzed = state
+            .try_read()
+            .is_none_or(|guard| guard.compiler.is_some());
+        analyzed.then_some(state)
+    }
+
     /// Returns an existing [`DocumentState`] for `uri` when the source text is
     /// unchanged, or creates a new one by tokenising `text`.
     ///
@@ -1464,17 +1493,7 @@ impl DocumentCache {
         let tokens = lex_output.toks;
         let trivia = lex_output.trivia;
 
-        // 3. Re-acquire write lock to insert
-        let mut cache = self.inner.write();
-
-        // Double check after acquiring write lock in case another thread created it
-        if let Some(existing) = self.hit(&cache, uri, &text) {
-            return existing;
-        }
-
-        self.evict_if_needed(&mut cache);
-
-        let state = Arc::new(RwLock::new(DocumentState::new(
+        let state = DocumentState::new(
             Arc::clone(&text),
             tokens,
             trivia,
@@ -1483,13 +1502,8 @@ impl DocumentCache {
             script_start,
             serial_start,
             version,
-        )));
-
-        cache.docs.insert(
-            uri.to_string(),
-            (text, Arc::clone(&state), AtomicU64::new(self.next_tick())),
         );
-        state
+        self.insert_or_get(uri, text, state)
     }
 
     /// Inserts a pre-built [`DocumentState`] for `uri`, or returns the existing
@@ -1504,33 +1518,8 @@ impl DocumentCache {
         text: Arc<String>,
         state: DocumentState,
     ) -> Arc<RwLock<DocumentState>> {
-        // 1. Fast path: exact text already cached
-        if let Some(existing) = self.hit(&self.inner.read(), uri, &text) {
-            return existing;
-        }
-
-        // 2. Insert under write lock
-        let mut cache = self.inner.write();
-
-        // Double-check after acquiring write lock
-        if let Some(existing) = self.hit(&cache, uri, &text) {
-            return existing;
-        }
-
-        self.evict_if_needed(&mut cache);
-
-        let state_arc = Arc::new(RwLock::new(state));
-
-        cache.docs.insert(
-            uri.to_string(),
-            (
-                text,
-                Arc::clone(&state_arc),
-                AtomicU64::new(self.next_tick()),
-            ),
-        );
-
-        state_arc
+        self.get_matching(uri, &text)
+            .unwrap_or_else(|| self.insert_or_get_when(uri, text, state, || true).unwrap())
     }
 
     /// Inserts a prepared state only while `is_current` still holds under the
@@ -1555,55 +1544,95 @@ impl DocumentCache {
             return Some(existing);
         }
 
-        self.evict_if_needed(&mut cache);
-        let state_arc = Arc::new(RwLock::new(state));
-        cache.docs.insert(
-            uri.to_string(),
-            (
-                text,
-                Arc::clone(&state_arc),
-                AtomicU64::new(self.next_tick()),
-            ),
-        );
-        Some(state_arc)
+        Some(self.insert(&mut cache, uri, text, state))
     }
 
-    /// Evicts the least-recently-used entries when the cache is at capacity.
-    fn evict_if_needed(&self, cache: &mut CacheInner) {
-        if cache.docs.len() >= self.max_size {
-            let to_remove = cache.docs.len() - self.max_size + 1;
-            let mut entries: Vec<_> = cache
+    /// Commits analyzed state and dependency edges in a single cache transaction.
+    pub(crate) fn insert_analyzed_when(
+        &self,
+        uri: &str,
+        state: DocumentState,
+        dependencies: Vec<String>,
+        document_is_open: bool,
+        is_current: impl FnOnce() -> bool,
+    ) -> Option<Arc<RwLock<DocumentState>>> {
+        debug_assert!(state.compiler.is_some());
+        let mut cache = self.inner.write();
+        if !is_current() {
+            return None;
+        }
+        let text = Arc::clone(&state.text);
+        let state = self.insert(&mut cache, uri, text, state);
+        Self::add_imports(
+            &mut cache,
+            uri,
+            Imports {
+                uris: dependencies.into_iter().collect(),
+                document_is_open,
+            },
+        );
+        Some(state)
+    }
+
+    fn insert(
+        &self,
+        cache: &mut CacheInner,
+        uri: &str,
+        text: Arc<String>,
+        state: DocumentState,
+    ) -> Arc<RwLock<DocumentState>> {
+        Self::remove_imports(cache, uri);
+        if !cache.docs.contains_key(uri)
+            && cache.docs.len() >= self.max_size
+            && let Some(oldest) = cache
                 .docs
                 .iter()
-                .map(|(k, (_, _, tick))| (k.clone(), tick.load(Ordering::Relaxed)))
-                .collect();
-            entries.sort_unstable_by_key(|(_, t)| *t);
-            let keys_to_remove: Vec<String> = entries
-                .into_iter()
-                .take(to_remove)
-                .map(|(k, _)| k)
-                .collect();
-            for key in &keys_to_remove {
-                cache.docs.remove(key);
-                if let Some(imports) = cache.imports.remove(key) {
-                    let mut empty_dependents = Vec::new();
-                    for imp in imports {
-                        if let Some(dep_set) = cache.dependents.get_mut(&imp) {
-                            dep_set.remove(key);
-                            if dep_set.is_empty() {
-                                empty_dependents.push(imp);
-                            }
-                        }
+                .min_by_key(|(_, (_, _, tick))| tick.load(Ordering::Relaxed))
+                .map(|(uri, _)| uri.clone())
+        {
+            cache.docs.remove(&oldest);
+            if !cache
+                .imports
+                .get(&oldest)
+                .is_some_and(|imports| imports.document_is_open)
+            {
+                Self::remove_imports(cache, &oldest);
+            }
+        }
+
+        let state = Arc::new(RwLock::new(state));
+        cache.docs.insert(
+            uri.to_string(),
+            (text, Arc::clone(&state), AtomicU64::new(self.next_tick())),
+        );
+        state
+    }
+
+    fn remove_imports(cache: &mut CacheInner, uri: &str) {
+        if let Some(imports) = cache.imports.remove(uri) {
+            for imported in imports.uris {
+                if let std::collections::hash_map::Entry::Occupied(mut entry) =
+                    cache.dependents.entry(imported)
+                {
+                    let dependents = entry.get_mut();
+                    dependents.remove(uri);
+                    if dependents.is_empty() {
+                        entry.remove();
                     }
-                    for imp in empty_dependents {
-                        cache.dependents.remove(&imp);
-                    }
-                }
-                if cache.dependents.get(key).is_some_and(HashSet::is_empty) {
-                    cache.dependents.remove(key);
                 }
             }
         }
+    }
+
+    fn add_imports(cache: &mut CacheInner, uri: &str, imports: Imports) {
+        for dependency in &imports.uris {
+            cache
+                .dependents
+                .entry(dependency.clone())
+                .or_default()
+                .insert(uri.to_string());
+        }
+        cache.imports.insert(uri.to_string(), imports);
     }
 
     /// Register the set of module URIs that `uri` imports.
@@ -1624,25 +1653,7 @@ impl DocumentCache {
         state: &Arc<RwLock<DocumentState>>,
         imported_uris: &[String],
     ) -> bool {
-        self.register_dependencies_for_state_when(uri, state, imported_uris, || true)
-    }
-
-    pub fn register_dependencies_for_state_when<F>(
-        &self,
-        uri: &str,
-        state: &Arc<RwLock<DocumentState>>,
-        imported_uris: &[String],
-        is_current: F,
-    ) -> bool
-    where
-        F: FnOnce() -> bool,
-    {
         let mut cache = self.inner.write();
-
-        if !is_current() {
-            return false;
-        }
-
         let Some((_, cached_state, _)) = cache.docs.get(uri) else {
             return false;
         };
@@ -1650,32 +1661,19 @@ impl DocumentCache {
             return false;
         }
 
-        // Remove old reverse entries for previous imports of this URI
-        if let Some(old_imports) = cache.imports.remove(uri) {
-            let mut empty_dependents = Vec::new();
-            for old_dep in &old_imports {
-                if let Some(dep_set) = cache.dependents.get_mut(old_dep.as_str()) {
-                    dep_set.remove(uri);
-                    if dep_set.is_empty() {
-                        empty_dependents.push(old_dep.clone());
-                    }
-                }
-            }
-            for old_dep in empty_dependents {
-                cache.dependents.remove(&old_dep);
-            }
-        }
-
-        // Insert new imports and update reverse index
-        let new_imports: HashSet<String> = imported_uris.iter().map(|s| s.to_string()).collect();
-        for dep_uri in &new_imports {
-            cache
-                .dependents
-                .entry(dep_uri.to_string())
-                .or_default()
-                .insert(uri.to_string());
-        }
-        cache.imports.insert(uri.to_string(), new_imports);
+        let document_is_open = cache
+            .imports
+            .get(uri)
+            .is_some_and(|imports| imports.document_is_open);
+        Self::remove_imports(&mut cache, uri);
+        Self::add_imports(
+            &mut cache,
+            uri,
+            Imports {
+                uris: imported_uris.iter().cloned().collect(),
+                document_is_open,
+            },
+        );
         true
     }
 
@@ -1711,29 +1709,10 @@ impl DocumentCache {
             affected.push(current.clone());
             cache.docs.remove(&current);
 
-            if let Some(deps) = cache.dependents.get(&current) {
-                for dep in deps {
-                    if cache.docs.contains_key(dep.as_str()) {
-                        worklist.push_back(dep.to_string());
-                    }
-                }
+            if let Some(dependents) = cache.dependents.remove(&current) {
+                worklist.extend(dependents);
             }
-
-            cache.dependents.remove(&current);
-            if let Some(imports) = cache.imports.remove(&current) {
-                let mut empty_dependents = Vec::new();
-                for imp in imports {
-                    if let Some(dep_set) = cache.dependents.get_mut(&imp) {
-                        dep_set.remove(&current);
-                        if dep_set.is_empty() {
-                            empty_dependents.push(imp);
-                        }
-                    }
-                }
-                for imp in empty_dependents {
-                    cache.dependents.remove(&imp);
-                }
-            }
+            Self::remove_imports(cache, &current);
         }
         affected
     }
@@ -1975,13 +1954,11 @@ impl<'a> RefCollector<'a> {
         name: SpannedContainer<InternedIdUTF8>,
         member_kind: &compilation::parser::ast::ast_concepts::AstConfigMemberMetadataKind,
     ) -> Option<PathCursor> {
-        let from_parent = parent.and_then(|cursor| match cursor {
-            PathCursor::Module(mod_id) => {
-                Some(self.segment_in_module(name.span, name.inner, mod_id))
-            }
-            PathCursor::Scope(scope) => Some(self.segment_in_scope(name.span, name.inner, scope)),
-            PathCursor::Type(type_id) => Some(self.segment_in_type(name.span, name.inner, type_id)),
-            PathCursor::Opaque => Some(PathCursor::Opaque),
+        let from_parent = parent.map(|cursor| match cursor {
+            PathCursor::Module(mod_id) => self.segment_in_module(name.span, name.inner, mod_id),
+            PathCursor::Scope(scope) => self.segment_in_scope(name.span, name.inner, scope),
+            PathCursor::Type(type_id) => self.segment_in_type(name.span, name.inner, type_id),
+            PathCursor::Opaque => PathCursor::Opaque,
         });
 
         if !matches!(from_parent, None | Some(PathCursor::Opaque)) {
@@ -2077,17 +2054,33 @@ impl RefCollector<'_> {
             }
             AstExpr::Call { caller, args } => {
                 self.expr_refs(caller);
-                for arg in args {
-                    self.expr_refs(arg);
-                }
+                self.exprs_refs(args);
             }
             AstExpr::Unary(u) => self.expr_refs(&u.sp_expr),
-            AstExpr::BinaryExpr { lhs, rhs, .. } => {
+            AstExpr::BinaryExpr { lhs, rhs, .. }
+            | AstExpr::Index {
+                base: lhs,
+                idx_expr: rhs,
+                ..
+            } => {
                 self.expr_refs(lhs);
                 self.expr_refs(rhs);
             }
+            AstExpr::Array(array) => self.exprs_refs(&array.elements),
+            AstExpr::Tuple(elements) => self.exprs_refs(elements),
             AstExpr::StaticAccess(segments) => self.static_access_refs(segments),
-            _ => {}
+            AstExpr::Var(_)
+            | AstExpr::Bool(_)
+            | AstExpr::Integer(..)
+            | AstExpr::Float(..)
+            | AstExpr::Str(_)
+            | AstExpr::Char(_) => {}
+        }
+    }
+
+    fn exprs_refs(&mut self, exprs: &[SpannedContainer<AstExpr>]) {
+        for expr in exprs {
+            self.expr_refs(expr);
         }
     }
 

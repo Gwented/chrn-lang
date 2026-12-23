@@ -3,15 +3,13 @@ use crate::tests::helpers::resolve_memory_sources;
 use crate::tests::session::{Session, TempWorkspace, position_of};
 use chrn_utils::arena::Arena;
 use chrn_utils::core_error::ConfigLoadError;
-use chrn_utils::id_types::ModuleId;
-use chrn_utils::id_types::SourceRegionId;
+use chrn_utils::id_types::{ModuleId, SourceId, SourceRegionId};
 use chrn_utils::source_utils::source_diagnostic::DiagnosticLevel;
 use chrn_utils::source_utils::source_diagnostic::SourceDiagnostic;
 use chrn_utils::source_utils::source_diagnostic::SourceDiagnosticSink;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
 use chrn_utils::source_utils::source_region::SourceRegion;
 use chrn_utils::source_utils::source_span::SourceSpan;
-use chrn_utils::{id_types::SourceId, source_utils::source_manager::PathTag};
 use compilation::module::module_concepts::{ImportKind, ModuleState};
 use tower_lsp::lsp_types::{DiagnosticSeverity, Position, Range};
 
@@ -301,7 +299,7 @@ async fn test_session_publishes_parse_diagnostics_in_absolute_positions() {
     let uri = workspace.uri("embedded.chrn");
 
     let mut session = Session::new().await;
-    let diagnostics = session.open(&uri, &text).await;
+    let diagnostics = session.open(&uri, text).await;
 
     let parse_error = diagnostics
         .iter()
@@ -408,12 +406,13 @@ async fn test_session_suppresses_a_republish_when_diagnostics_are_unchanged() {
     let uri = workspace.uri("main.chrn");
 
     let mut session = Session::new().await;
-    session.open(&uri, &text).await;
+    session.open(&uri, text).await;
 
     let digest_before = session
         .backend()
         .diags_cache
-        .read()
+        .lock()
+        .await
         .get(uri.as_ref())
         .copied()
         .expect("the first publish caches a digest");
@@ -423,7 +422,8 @@ async fn test_session_suppresses_a_republish_when_diagnostics_are_unchanged() {
     let digest_after = session
         .backend()
         .diags_cache
-        .read()
+        .lock()
+        .await
         .get(uri.as_ref())
         .copied()
         .expect("the digest entry survives the edit");
@@ -458,7 +458,7 @@ async fn test_session_broken_region_is_not_reparsed() {
     let uri = workspace.uri("broken.chrn");
 
     let mut session = Session::new().await;
-    let diagnostics = session.open(&uri, &text).await;
+    let diagnostics = session.open(&uri, text).await;
 
     assert!(
         diagnostics
@@ -915,4 +915,47 @@ fn test_virtual_import_recovery_attributes_reserved_names_and_broken_regions() {
             "entry {entry_name} retains semantic navigation"
         );
     }
+}
+
+#[test]
+fn test_module_limit_keeps_dense_ids_and_marks_pending_imports() {
+    let max_modules = usize::from(chrn_utils::MAX_MODULES);
+    let names: Vec<_> = (0..=max_modules).map(|index| format!("m{index}")).collect();
+    let main: String = names[..max_modules]
+        .iter()
+        .map(|name| format!("import virtual \"{name}\"\n"))
+        .collect();
+    let pending_import = format!("import virtual \"{}\"\n", names[max_modules]);
+    let mut sources: Vec<_> = names.iter().map(|name| (name.as_str(), "")).collect();
+    sources[0].1 = &pending_import;
+    sources.push(("entry", &main));
+
+    let resolution = resolve_memory_sources("entry", &sources).resolution;
+    assert_eq!(resolution.sub_mods.len(), max_modules - 1);
+    assert_eq!(resolution.sub_regions.len(), max_modules - 1);
+    let mut imports = resolution.main_mod.imports.iter();
+    for (index, module) in resolution.sub_mods.iter().enumerate() {
+        let id = ModuleId::new((index + 1) as u32);
+        assert_eq!(module.self_id, id);
+        assert!(
+            matches!(imports.next().unwrap().kind, ImportKind::Source(_, target) if target == id)
+        );
+    }
+    assert!(matches!(
+        imports.next().unwrap().kind,
+        ImportKind::ErrorSource(_)
+    ));
+    assert!(imports.next().is_none());
+    assert!(matches!(
+        resolution.sub_mods[0].imports[0].kind,
+        ImportKind::ErrorSource(_)
+    ));
+
+    let diagnostics = &resolution.config_errors.diags;
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].src_id, resolution.main_region.src_id);
+    assert_eq!(
+        diagnostics[0].core_msg,
+        format!("exceeded max module count of {max_modules}")
+    );
 }

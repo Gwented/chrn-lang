@@ -17,6 +17,7 @@ use std::sync::Arc;
 use tower_lsp::lsp_types::{
     DocumentHighlight, DocumentHighlightKind, GotoDefinitionResponse, Location, OneOf, Position,
     Range, ReferenceContext, ReferenceParams, TextDocumentIdentifier, TextDocumentPositionParams,
+    TextEdit,
 };
 
 use tower_lsp::LanguageServer;
@@ -272,7 +273,7 @@ async fn test_document_highlight_keeps_imported_symbol_ranges_in_current_file() 
 async fn test_import_resolution_uses_unsaved_open_dependency_text_during_debounce() {
     let workspace = TempWorkspace::new("open_dependency_overlay");
     let old_dependency = "export let ITEM = \"old\"\n";
-    let new_dependency = "export let ITEM = 3\n";
+    let new_dependency = "// unsaved header\nexport let ITEM = 3\n";
     let dependency_uri = workspace.write("dep.chrn", old_dependency);
     let main_text = format!(
         "import \"{}\" as dep\nlet value = dep::ITEM\n",
@@ -295,6 +296,30 @@ async fn test_import_resolution_uses_unsaved_open_dependency_text_during_debounc
         hover_text(&hover).contains("ArbitraryInt"),
         "import analysis must use the unsaved open text, got `{}`",
         hover_text(&hover)
+    );
+
+    let use_position = position_of(&main_text, "ITEM", 0);
+    let start = position_of(new_dependency, "ITEM", 0);
+    let declaration = Range::new(start, Position::new(start.line, start.character + 4));
+    let Some(GotoDefinitionResponse::Link(links)) =
+        session.definition(&main_uri, use_position).await
+    else {
+        panic!("the imported symbol has a definition link");
+    };
+    assert_eq!(links[0].target_uri, dependency_uri);
+    assert_eq!(links[0].target_selection_range, declaration);
+
+    assert!(
+        session.backend().doc_cache.get(dependency_uri.as_str()).is_none(),
+        "the dependency should still need explicit analysis before its debounce runs"
+    );
+    let references = session
+        .references(&main_uri, use_position)
+        .await
+        .expect("the imported symbol has references");
+    assert!(
+        references.contains(&Location::new(dependency_uri, declaration)),
+        "expected the live declaration among the references, got {references:?}"
     );
 }
 
@@ -338,6 +363,27 @@ fn test_get_entity_at_offset_picks_smallest_containing_span() {
         None,
         "spans are end-exclusive"
     );
+}
+
+#[test]
+fn test_get_entity_at_offset_rejects_offsets_before_script_start() {
+    let cache = DocumentCache::new(10);
+    let header = "// header\n@def\n";
+    let script_start = header.len();
+    let state_arc = cache.get_or_create(
+        "file:///embedding.chrn",
+        Arc::new(format!("{header}value := 1")),
+        script_start,
+        None,
+        1,
+    );
+    let mut state = state_arc.write();
+    let symbol = SemanticEntity::Symbol(SymbolId::new(0));
+    let span = SourceSpan::new(SourceRegionId::new(0), 0, 5);
+    state.set_symbol_map(vec![(span, symbol)]);
+
+    assert_eq!(state.get_entity_at_offset(script_start), Some(&symbol));
+    assert_eq!(state.get_entity_at_offset(script_start - 1), None);
 }
 
 #[test]
@@ -415,6 +461,16 @@ fn test_get_token_at_offset_with_script_start() {
     let state = cache.get_or_create(uri, text, 5, None, 1);
     let read_state = state.read();
 
+    let first_token = read_state
+        .get_token_at_offset(5)
+        .expect("the first token starts at the script boundary");
+    assert_eq!(first_token.span.start, 0);
+    assert_eq!(first_token.span.end, 3);
+    assert!(
+        read_state.get_token_at_offset(4).is_none(),
+        "a position before the script must not resolve to its first token"
+    );
+
     let token = read_state
         .get_token_at_offset(10)
         .expect("Should find 'foo' via absolute offset");
@@ -476,17 +532,16 @@ fn test_find_matching_entities_propagates_script_start() {
     assert_eq!(state_a.read().script_start, 5);
     assert_eq!(state_b.read().script_start, 0);
 
-    let results: Vec<(String, Arc<String>, u32, u32, usize)> =
-        DocumentState::find_matching_entities(
-            &cache,
-            std::path::Path::new("<no-match>"),
-            chrn_utils::source_utils::source_span::SourceSpan::new(
-                chrn_utils::id_types::SourceRegionId::new(0),
-                0,
-                1,
-            ),
-            None,
-        );
+    let results = DocumentState::find_matching_entities(
+        &cache,
+        std::path::Path::new("<no-match>"),
+        chrn_utils::source_utils::source_span::SourceSpan::new(
+            chrn_utils::id_types::SourceRegionId::new(0),
+            0,
+            1,
+        ),
+        None,
+    );
     assert!(
         results.is_empty(),
         "no compiler -> no matches; empty result is the expected outcome"
@@ -863,6 +918,80 @@ async fn test_cross_module_lookups_reach_an_unopened_exporting_file() {
         "a cross-module rename edits both files, got {:?}",
         changes.keys().collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn test_rename_requires_a_single_identifier() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("rename_identifier");
+            let uri = workspace.uri("main.chrn");
+            let text = "let item = 1\nlet value = item\n";
+            let mut session = Session::new().await;
+            session.open(&uri, text).await;
+            let declaration = position_of(text, "item", 0);
+            let usage = position_of(text, "item", 1);
+
+            for name in ["", "new name", "let", "true", "name /* comment */"] {
+                assert!(
+                    session.rename(&uri, usage, name).await.is_none(),
+                    "rename should reject {name:?}"
+                );
+            }
+
+            for name in ["renamed", "café", "e#let"] {
+                let changes = session
+                    .rename(&uri, usage, name)
+                    .await
+                    .unwrap_or_else(|| panic!("rename should accept {name:?}"))
+                    .changes
+                    .expect("rename produces per-file edits");
+                let expected: Vec<_> = [declaration, usage]
+                    .into_iter()
+                    .map(|start| {
+                        let end = Position::new(start.line, start.character + 4);
+                        TextEdit::new(Range::new(start, end), name.to_string())
+                    })
+                    .collect();
+                assert_eq!(changes.len(), 1, "{name:?}");
+                assert_eq!(changes.get(&uri), Some(&expected), "{name:?}");
+            }
+        });
+}
+
+#[test]
+fn test_module_definition_uses_the_imported_embedding_start() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("embedded_module_definition");
+            let dependency = "// dependency header\n@def\nexport let ITEM = 1\n@end\n";
+            let dep_uri = workspace.write("dep.chrn", dependency);
+            let main_text = format!(
+                "import \"{}\" as dep\nlet value = dep::ITEM\n",
+                dep_uri.to_file_path().unwrap().display()
+            );
+            let main_uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            session.open(&main_uri, &main_text).await;
+
+            let use_position = position_of(&main_text, "dep::", 0);
+            let Some(GotoDefinitionResponse::Link(links)) =
+                session.definition(&main_uri, use_position).await
+            else {
+                panic!("the module qualifier has a definition link");
+            };
+            let target = position_of(dependency, "@def", 0);
+            assert_eq!(links[0].target_uri, dep_uri);
+            assert_eq!(links[0].target_selection_range, Range::new(target, target));
+        });
 }
 
 #[tokio::test(start_paused = true)]
@@ -1345,5 +1474,104 @@ fn imported_variant_references_include_the_unopened_declaration() {
                 .collect();
             expected.sort_by_key(|location| location.uri.to_string());
             assert_eq!(refs, expected, "variant identity survives independent compiler graphs");
+        });
+}
+
+#[test]
+fn test_qualified_module_references_in_nested_expressions() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("nested_module_refs");
+            let dependency = workspace.write(
+                "dep.chrn",
+                "export let VALUES = [1, 2]\nexport let IDX = 0\n",
+            );
+            let path = dependency.to_file_path().unwrap();
+            let text = format!(
+                "import \"{}\" as dep\nlet indexed = dep::VALUES[dep::IDX]\nlet array = [dep::IDX]\nlet tuple = (dep::IDX, 1)\n",
+                path.display()
+            );
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            let diagnostics = session.open(&uri, &text).await;
+            assert!(diagnostics.is_empty(), "{diagnostics:?}");
+
+            for (line, before) in [
+                ("let indexed = ", "dep::VALUES"),
+                ("let indexed = dep::VALUES[", "dep::IDX"),
+                ("let array = [", "dep::IDX"),
+                ("let tuple = (", "dep::IDX"),
+            ] {
+                let needle = format!("{line}{before}");
+                let mut use_site = position_of(&text, &needle, 0);
+                use_site.character += line.encode_utf16().count() as u32;
+                let target = session
+                    .definition(&uri, use_site)
+                    .await
+                    .unwrap_or_else(|| panic!("missing module definition for {needle}"));
+                let GotoDefinitionResponse::Link(links) = target else {
+                    panic!("expected a location link for {needle}");
+                };
+                assert_eq!(links.len(), 1, "{needle}");
+                assert_eq!(links[0].target_uri, dependency, "{needle}");
+                assert_eq!(links[0].target_range, Range::default(), "{needle}");
+            }
+        });
+}
+
+#[test]
+fn definition_uses_a_location_for_clients_without_link_support() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("definition_without_link_support");
+            let text = "let value = 1\nlet result = value\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::with_capabilities(false, false).await;
+            session.open(&uri, text).await;
+            let start = position_of(text, "value", 0);
+            let end = Position::new(start.line, start.character + 5);
+            assert_eq!(
+                session
+                    .definition(&uri, position_of(text, "value", 1))
+                    .await,
+                Some(GotoDefinitionResponse::Scalar(Location::new(
+                    uri,
+                    Range::new(start, end)
+                )))
+            );
+        });
+}
+
+#[test]
+fn hover_distinguishes_an_unparameterized_directive_from_a_binding() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("unparameterized_directive_hover");
+            let text = "let warn = 1\nfront->\nname: str #warn\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            session.open(&uri, text).await;
+            let hover = session
+                .hover(&uri, position_of(text, "warn", 1))
+                .await
+                .unwrap();
+            assert!(hover_text(&hover).contains("Selects a warning instead of an error"));
+            let hover = session
+                .hover(&uri, position_of(text, "warn", 0))
+                .await
+                .unwrap();
+            assert!(hover_text(&hover).contains("ArbitraryInt"));
         });
 }

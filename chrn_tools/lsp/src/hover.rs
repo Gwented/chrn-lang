@@ -89,115 +89,73 @@ pub fn compute_hover(
     let token = state.get_token_at_offset(offset)?;
     let span_start = crate::text::rel_to_abs_offset(token.span.start, state.script_start) as usize;
     let span_end = crate::text::rel_to_abs_offset(token.span.end, state.script_start) as usize;
-    let (hover_text, hover_range): (String, Option<(usize, usize)>) = match token.tok {
-        ScriptToken::Def => {
-            let msg = format!(
-                "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nfront->\n    value: str [!IsEmpty]\n@end\n{{ \"value\": \"configured\" }}\n```",
-                document::HOVER_DASHES
-            );
-
-            (msg, Some((span_start, span_end)))
-        }
-        ScriptToken::End => {
-            let msg = format!(
-                "**@end** — Ends a chrn config inside a data file\n\n{}\n\nEverything after `@end` is data. You may leave out `@def` when the config starts at the beginning of the file.\n\n**With `@def`:**\n```chrn\n@def\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```\n\n**Config at the start of the file:**\n```chrn\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```",
-                document::HOVER_DASHES
-            );
-
-            (msg, Some((span_start, span_end)))
-        }
-        ScriptToken::Keyword(kw) => {
-            let doc = Document::keyword_docs(kw);
-            (doc.compose(), Some((span_start, span_end)))
-        }
+    let hover_text = match token.tok {
+        ScriptToken::Def => format!(
+            "**@def** — Starts a chrn config inside a data file\n\n{}\n\nThe config ends at `@end`. Everything after it is data. Use only comments above `@def`; other text can confuse the scan that finds the config block.\n\n**Example:**\n```chrn\n@def\nfront->\n    value: str [!IsEmpty]\n@end\n{{ \"value\": \"configured\" }}\n```",
+            document::HOVER_DASHES
+        ),
+        ScriptToken::End => format!(
+            "**@end** — Ends a chrn config inside a data file\n\n{}\n\nEverything after `@end` is data. You may leave out `@def` when the config starts at the beginning of the file.\n\n**With `@def`:**\n```chrn\n@def\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```\n\n**Config at the start of the file:**\n```chrn\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```",
+            document::HOVER_DASHES
+        ),
+        ScriptToken::Keyword(kw) => Document::keyword_docs(kw).compose(),
         ScriptToken::Id(ident) => {
             let id = ident.name_id;
-            // Recognize the directive by its schema and token context, without
-            // treating an ordinary identifier of the same spelling as a directive.
-            let relative_start =
-                crate::text::abs_to_rel_offset(span_start as u32, state.script_start);
-            let previous = state
+            let index = state
                 .tokens
-                .iter()
-                .take_while(|token| token.span.start < relative_start)
-                .last();
-            let hover_text = if previous.is_some_and(|token| token.tok == ScriptToken::HashSymbol)
-                && let Some(schema) = DirectivePreprocessSchema::try_from_interned_id(id)
-                && let Some(doc) = Document::directive_docs(id)
-            {
-                let name = state.interner.extract_utf8_str(id);
-                let signature = signature_label(&format!("#{name}"), &directive_params(schema));
-                doc.compose_with_signature(&signature)
+                .partition_point(|candidate| candidate.span.start < token.span.start);
+            let follows_hash = state.tokens[..index]
+                .last()
+                .is_some_and(|previous| previous.tok == ScriptToken::HashSymbol);
+            if follows_hash && let Some(doc) = Document::directive_docs(id) {
+                if let Some(schema) = DirectivePreprocessSchema::try_from_interned_id(id) {
+                    let name = state.interner.extract_utf8_str(id);
+                    let signature = signature_label(&format!("#{name}"), &directive_params(schema));
+                    doc.compose_with_signature(&signature)
+                } else {
+                    doc.compose()
+                }
             } else {
-                let compiler = state.compiler.as_ref()?;
-                identifier_hover(state, compiler, id, offset)
-            };
-            (hover_text, Some((span_start, span_end)))
+                identifier_hover(state, state.compiler.as_ref()?, id, offset)
+            }
         }
-        ScriptToken::Str(token_string) => {
-            let s = state.interner.extract_utf8_str(token_string.interned_id);
-            (
-                format!("string literal: \"{}\"", s),
-                Some((span_start, span_end)),
-            )
+        ScriptToken::Str(value) => {
+            let value = state.interner.extract_utf8_str(value.interned_id);
+            format!("string literal: \"{value}\"")
         }
         ScriptToken::Integer(value) => {
-            let s = state.interner.extract_utf8_str(value.interned_id);
-            (
-                format!("Integer literal: {}", s),
-                Some((span_start, span_end)),
-            )
+            let value = state.interner.extract_utf8_str(value.interned_id);
+            format!("Integer literal: {value}")
         }
         ScriptToken::Float(value) => {
-            let s = state.interner.extract_utf8_str(value.interned_id);
-            (
-                format!("Float literal: {}", s),
-                Some((span_start, span_end)),
-            )
+            let value = state.interner.extract_utf8_str(value.interned_id);
+            format!("Float literal: {value}")
         }
-        ScriptToken::BoolLiteral(b) => {
-            (format!("bool literal: {}", b), Some((span_start, span_end)))
+        ScriptToken::BoolLiteral(value) => format!("bool literal: {value}"),
+        ScriptToken::Char(value) => format!("char literal: '{value}'"),
+        ScriptToken::At => "**@** — Directive marker (e.g., @def/@end)".into(),
+        ScriptToken::HashSymbol => "**#** — Directive prefix".into(),
+        ScriptToken::SlimArrow => {
+            "**->** — Starts a `front`, `nest`, or `complex` section (for example, `nest->`)".into()
         }
-        ScriptToken::Char(c) => (
-            format!("char literal: '{}'", c),
-            Some((span_start, span_end)),
-        ),
-        ScriptToken::At => (
-            "**@** — Directive marker (e.g., @def/@end)".into(),
-            Some((span_start, span_end)),
-        ),
-        ScriptToken::HashSymbol => (
-            "**#** — Directive prefix".into(),
-            Some((span_start, span_end)),
-        ),
-        ScriptToken::SlimArrow => (
-            "**->** — Starts a `front`, `nest`, or `complex` section (for example, `nest->`)"
-                .into(),
-            Some((span_start, span_end)),
-        ),
-        _ => (String::new(), Some((span_start, span_end))),
+        _ => return None,
     };
 
     if hover_text.is_empty() {
         return None;
     }
 
-    let contents = lsp_types::HoverContents::Markup(lsp_types::MarkupContent {
-        value: hover_text,
-        kind: lsp_types::MarkupKind::Markdown,
-    });
-    let hover = lsp_types::Hover {
-        contents,
-        range: hover_range.map(|(s, e)| {
-            let start_pos = crate::text::offset_to_position(text, s);
-            let end_pos = crate::text::offset_to_position(text, e);
-            lsp_types::Range {
-                start: start_pos,
-                end: end_pos,
-            }
+    let mut cursor = crate::text::PositionCursor::new(text);
+    Some(lsp_types::Hover {
+        contents: lsp_types::HoverContents::Markup(lsp_types::MarkupContent {
+            value: hover_text,
+            kind: lsp_types::MarkupKind::Markdown,
         }),
-    };
-    Some(hover)
+        range: Some(lsp_types::Range::new(
+            cursor.position_at(span_start),
+            cursor.position_at(span_end),
+        )),
+    })
 }
 
 /// Hover text for an identifier token.

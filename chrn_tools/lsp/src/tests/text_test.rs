@@ -144,6 +144,7 @@ fn test_deduplicate_range_indices_matches_pairwise_rule() {
     let cases: Vec<Vec<Range>> = vec![
         vec![],
         vec![r(0, 0, 0, 5)],
+        vec![r(0, 0, u32::MAX, u32::MAX)],
         vec![r(0, 0, 0, 10), r(0, 2, 0, 5), r(0, 2, 0, 5)],
         vec![r(0, 0, 0, 5), r(0, 0, 0, 3), r(0, 0, 0, 8)],
         vec![r(1, 0, 3, 4), r(2, 0, 2, 9), r(3, 0, 3, 4), r(0, 0, 9, 9)],
@@ -236,53 +237,74 @@ fn test_apply_text_change_out_of_bounds_returns_err() {
         range_length: None,
         text: "x".to_string(),
     };
-    _ = apply_text_change(existing, &change);
+    assert!(apply_text_change(existing, &change).is_err());
 }
 
-/// `PositionCursor` is an incremental restatement of `offset_to_position`; the two
-/// must agree at every byte boundary, including across multi-byte characters where
-/// UTF-8 length and UTF-16 length diverge.
+/// Incremental position conversion must agree with the independent line index
+/// across line endings and both single- and double-unit UTF-16 characters.
 #[test]
-fn test_position_cursor_matches_offset_to_position() {
-    let text = "let a = 1\nlet é = \"日本\"\n\nlet c = 3";
-
+fn test_position_cursor_matches_line_index() {
+    let text = "let a = 1\r\nlet é = \"日本😀\"\r\n\nlet c = 3";
+    let index = crate::text::LineIndex::new(text);
     let mut cursor = crate::text::PositionCursor::new(text);
     for offset in 0..=text.len() {
-        if !text.is_char_boundary(offset) {
-            continue;
-        }
         assert_eq!(
             cursor.position_at(offset),
-            crate::text::offset_to_position(text, offset),
+            index.position(offset),
             "cursor diverged at byte offset {offset}"
         );
     }
 }
 
 /// Offsets that go backwards, land mid-character, or run past the end must still
-/// produce the same answer as a full scan rather than panicking.
+/// produce the expected UTF-16 positions.
 #[test]
 fn test_position_cursor_handles_out_of_order_offsets() {
     let text = "aé\nb";
     let mut cursor = crate::text::PositionCursor::new(text);
 
-    assert_eq!(
-        cursor.position_at(4),
-        crate::text::offset_to_position(text, 4)
-    );
+    assert_eq!(cursor.position_at(4), Position::new(1, 0));
     assert_eq!(
         cursor.position_at(1),
-        crate::text::offset_to_position(text, 1),
+        Position::new(0, 1),
         "a backwards offset must fall back to a full scan"
     );
     assert_eq!(
         cursor.position_at(2),
-        crate::text::offset_to_position(text, 2),
+        Position::new(0, 2),
         "offset 2 is inside the two-byte 'é'"
     );
     assert_eq!(
         cursor.position_at(999),
-        crate::text::offset_to_position(text, 999),
+        Position::new(1, 1),
         "past-the-end offsets clamp"
+    );
+}
+
+#[test]
+fn incremental_edits_respect_line_and_utf16_boundaries() {
+    let original = "🍂hello\r\n";
+    let change = |start, end| TextDocumentContentChangeEvent {
+        range: Some(Range::new(start, end)),
+        range_length: None,
+        text: "x".into(),
+    };
+    assert!(
+        apply_text_change(original, &change(Position::new(0, 1), Position::new(0, 2))).is_err()
+    );
+    assert!(
+        apply_text_change(
+            original,
+            &change(Position::new(0, 99), Position::new(0, 98))
+        )
+        .is_err()
+    );
+    assert_eq!(
+        apply_text_change(original, &change(Position::new(0, 2), Position::new(0, 99))).unwrap(),
+        "🍂x\r\n"
+    );
+    assert_eq!(
+        apply_text_change(original, &change(Position::new(1, 0), Position::new(1, 0))).unwrap(),
+        "🍂hello\r\nx"
     );
 }

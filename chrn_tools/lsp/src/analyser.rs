@@ -1,40 +1,8 @@
-//! # analyser
+//! Document and import analysis, diagnostic conversion, and publication.
 //!
-//! Provides the async document-analysis pipeline and helper utilities for
-//! converting core compiler diagnostics into LSP [`Diagnostic`] objects.
-//!
-//! ## Responsibilities
-//!
-//! * [`analyze_and_publish_task`] — the primary entry point called from
-//!   [`crate::backend::Backend`] every time a document changes.  It orchestrates:
-//!   1. Config loading (locating `@def`/`@end` boundaries via `ChrnConfigLoader`)
-//!   2. [`DocumentCache`](crate::state::DocumentCache) lookup / creation
-//!   3. Full semantic analysis via [`DocumentState::ensure_analyzed`](crate::state::DocumentState::ensure_analyzed)
-//!   4. Diagnostic publication (deduplicated, version-gated)
-//!
-//! * [`config_load_error_to_diagnostics`] — converts a [`ConfigLoadError`] into LSP
-//!   diagnostics so editors can underline the problematic region in the config header.
-//!
-//! * [`push_diagnostic`] — converts a slice of core [`SourceDiagnostic`] values into
-//!   LSP diagnostics and appends them to an existing list.
-//!
-//! * [`resolve_modules_lsp`] — recursively resolves imported modules, using the
-//!   open-document cache first and falling back to disk.  Accumulates any import
-//!   errors into the caller-supplied diagnostics vector.
-//!
-//! ## Version / debounce invariant
-//!
-//! Each document carries a monotonically increasing `version` counter (stored in
-//! `pending_versions`).  [`analyze_and_publish_task`] will silently discard its
-//! results if a newer version has been enqueued by the time it finishes, preventing
-//! stale diagnostics from overwriting fresh ones.
-//!
-//! ## Diagnostic cache
-//!
-//! `diags_cache` stores a hash of the last-published diagnostic list per document.
-//! A new publish is skipped when the serialised form hashes to the cached value,
-//! avoiding unnecessary LSP notifications for no-op edits while keeping the
-//! per-entry memory cost to 8 bytes instead of the full JSON payload.
+//! Background diagnostics and interactive requests share the blocking analysis
+//! path. Only current, fully analyzed states and their dependency edges enter the
+//! cache. Background tasks publish only while their generation is current.
 
 use chrn_utils::source_utils::source_diagnostic::DiagnosticLevel;
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
@@ -44,7 +12,7 @@ use compilation::lexer::Lexer;
 use compilation::module::{
     ensure_not_reserved,
     module_concepts::{
-        Bind, ImportKind, Module, ModuleFlagMetadata, ModuleKind, ModuleState, UserModuleMetadata,
+        ImportKind, Module, ModuleFlagMetadata, ModuleKind, ModuleState, UserModuleMetadata,
     },
     module_finder::ModuleFinder,
 };
@@ -53,6 +21,7 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::Arc;
+use tokio::sync::Mutex;
 use tower_lsp::Client;
 use tower_lsp::lsp_types;
 
@@ -98,140 +67,30 @@ fn evict_cache_if_needed(cache: &mut HashMap<String, u64>) {
     }
 }
 
-/// Converts a [`ConfigLoadError`](chrn_utils::core_error::ConfigLoadError) into a list of LSP
-/// [`Diagnostic`](tower_lsp::lsp_types::Diagnostic) values that the editor can display.
-///
-/// # Parameters
-/// * `err`  — The error returned by [`ChrnConfigLoader::load_config`].
-/// * `text` — The raw source text of the document, used to convert byte offsets to
-///   LSP line/character positions.
-///
-/// # Behaviour
-/// * A `ConfigLoadError::Diagnostic` diagnostic is expanded into one primary diagnostic
-///   (using the `primary` annotation span if present) plus one additional diagnostic
-///   per secondary annotation, note, and help message.
-/// * A `ConfigLoadError::IO` error is reported at position `(0, 0)` because no span
-///   information is available.
-///
-/// # Spanning
-///
-/// The diagnostic spans are produced by `ConfigLoader` and are **relative** to
-/// the region's `src_bytes`; `script_start` is added to each one to convert
-/// them to absolute file positions before being passed to
-/// [`crate::text::offset_to_position`].
+/// Converts a config loader failure for the entry source.
 pub(crate) fn config_load_error_to_diagnostics(
-    err: chrn_utils::core_error::ConfigLoadError,
+    err: ConfigLoadError,
     text: &str,
     script_start: usize,
-) -> Vec<tower_lsp::lsp_types::Diagnostic> {
+) -> Vec<lsp_types::Diagnostic> {
     let source = "chrn-config";
-    let start = lsp_types::Position {
-        line: 0,
-        character: 0,
-    };
-
     match err {
-        chrn_utils::core_error::ConfigLoadError::Diagnostic(diag) => {
-            let severity = match diag.level {
-                DiagnosticLevel::Error => lsp_types::DiagnosticSeverity::ERROR,
-                DiagnosticLevel::Warn => lsp_types::DiagnosticSeverity::WARNING,
-                DiagnosticLevel::Note => lsp_types::DiagnosticSeverity::INFORMATION,
-                DiagnosticLevel::Help => lsp_types::DiagnosticSeverity::HINT,
-            };
-
-            let (start_pos, end_pos) = if let Some(annotation) = diag
-                .annotations
-                .iter()
-                .find(|a| matches!(a.kind, AnnotationKind::Primary))
-                .or_else(|| diag.annotations.first())
-            {
-                let abs_s =
-                    crate::text::rel_to_abs_offset(annotation.span.start, script_start) as usize;
-                let abs_e =
-                    crate::text::rel_to_abs_offset(annotation.span.end, script_start) as usize;
-                let s_pos = crate::text::offset_to_position(text, abs_s);
-                let e_pos = crate::text::offset_to_position(text, abs_e);
-                (s_pos, e_pos)
-            } else {
-                (start, start)
-            };
-
-            let mut result = vec![tower_lsp::lsp_types::Diagnostic {
-                range: lsp_types::Range {
-                    start: start_pos,
-                    end: end_pos,
-                },
-                severity: Some(severity),
-                source: Some(source.to_string()),
-                message: diag.core_msg,
-                ..Default::default()
-            }];
-
-            for annotation in &diag.annotations {
-                let msg = match &annotation.label {
-                    Some(label) => label.clone(),
-                    None => match annotation.kind {
-                        AnnotationKind::Primary => continue,
-                        AnnotationKind::Secondary => "related to this".to_string(),
-                        AnnotationKind::Note => "note: ".to_string(),
-                        AnnotationKind::Help => "help: ".to_string(),
-                    },
-                };
-
-                let abs_ann_start =
-                    crate::text::rel_to_abs_offset(annotation.span.start, script_start) as usize;
-                let abs_ann_end =
-                    crate::text::rel_to_abs_offset(annotation.span.end, script_start) as usize;
-                let ann_start = crate::text::offset_to_position(text, abs_ann_start);
-                let ann_end = crate::text::offset_to_position(text, abs_ann_end);
-                let ann_sev = match annotation.kind {
-                    AnnotationKind::Primary => severity,
-                    AnnotationKind::Secondary => lsp_types::DiagnosticSeverity::WARNING,
-                    AnnotationKind::Note => lsp_types::DiagnosticSeverity::INFORMATION,
-                    AnnotationKind::Help => lsp_types::DiagnosticSeverity::HINT,
-                };
-                result.push(tower_lsp::lsp_types::Diagnostic {
-                    range: lsp_types::Range {
-                        start: ann_start,
-                        end: ann_end,
-                    },
-                    severity: Some(ann_sev),
-                    source: Some(source.to_string()),
-                    message: msg,
-                    ..Default::default()
-                });
-            }
-
-            for note in &diag.notes {
-                result.push(tower_lsp::lsp_types::Diagnostic {
-                    range: lsp_types::Range {
-                        start: start_pos,
-                        end: end_pos,
-                    },
-                    severity: Some(lsp_types::DiagnosticSeverity::INFORMATION),
-                    source: Some(source.to_string()),
-                    message: note.clone(),
-                    ..Default::default()
-                });
-            }
-
-            for help_msg in &diag.help {
-                result.push(tower_lsp::lsp_types::Diagnostic {
-                    range: lsp_types::Range {
-                        start: start_pos,
-                        end: end_pos,
-                    },
-                    severity: Some(lsp_types::DiagnosticSeverity::HINT),
-                    source: Some(source.to_string()),
-                    message: help_msg.clone(),
-                    ..Default::default()
-                });
-            }
-
-            result
+        ConfigLoadError::Diagnostic(diag) => {
+            let script_starts = HashMap::from([(diag.src_id, script_start)]);
+            let lines = crate::text::LineIndex::new(text);
+            let mut diagnostics = Vec::new();
+            push_diagnostic_inner(
+                &mut diagnostics,
+                &[diag],
+                &script_starts,
+                &lines,
+                text.len(),
+                source,
+                None,
+            );
+            diagnostics
         }
-        chrn_utils::core_error::ConfigLoadError::IO(io) => vec![tower_lsp::lsp_types::Diagnostic {
-            range: lsp_types::Range { start, end: start },
+        ConfigLoadError::IO(io) => vec![lsp_types::Diagnostic {
             severity: Some(lsp_types::DiagnosticSeverity::ERROR),
             source: Some(source.to_string()),
             message: io.to_string(),
@@ -246,8 +105,6 @@ pub(crate) fn config_load_error_to_diagnostics(
 /// caused deadlocks: `ensure_analyzed` used to hold the per-document write lock while
 /// calling back into `DocumentCache::get_text`.
 pub(crate) struct ModuleResolution {
-    /// `bind` declaration from the config header, if any.
-    pub bind: Option<Bind>,
     /// Main module region (id 0).
     pub main_region: SourceRegion,
     /// Main module descriptor.
@@ -285,7 +142,11 @@ pub(crate) struct PreparedDocument {
     pub dependency_snapshots: Vec<(String, Option<Arc<String>>)>,
 }
 
-pub(crate) fn dependency_snapshots_are_current(
+fn same_text(left: &Arc<String>, right: &Arc<String>) -> bool {
+    Arc::ptr_eq(left, right) || left == right
+}
+
+fn dependency_snapshots_are_current(
     snapshots: &[(String, Option<Arc<String>>)],
     open_docs: &RwLock<HashMap<String, Arc<String>>>,
 ) -> bool {
@@ -293,9 +154,7 @@ pub(crate) fn dependency_snapshots_are_current(
     snapshots.iter().all(|(uri, observed)| {
         let current = docs.get(uri);
         match (observed, current) {
-            (Some(observed), Some(current)) => {
-                Arc::ptr_eq(observed, current) || **observed == **current
-            }
+            (Some(observed), Some(current)) => same_text(observed, current),
             (None, None) => true,
             _ => false,
         }
@@ -320,7 +179,6 @@ pub(crate) fn dependency_snapshots_are_current(
 /// not duplicated by parser cascades over the malformed region bytes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_document_modules(
-    _uri: &Url,
     text: Arc<String>,
     main_region: SourceRegion,
     main_state: ModuleState,
@@ -363,8 +221,6 @@ pub(crate) fn resolve_document_modules(
         SourceKind::InMemory(source) => source.name_id,
     };
 
-    let mut reserved_mod_ids: Vec<(SourceId, ModuleId)> = vec![(main_src_id, ModuleId::new(0))];
-
     let (bind, main_imports, mut finder_summary) =
         ModuleFinder::new(&main_region.src_bytes, chrn_cfg, &main_region)
             .collect_imports(&mut interner, &mut src_manager);
@@ -377,28 +233,21 @@ pub(crate) fn resolve_document_modules(
         config_errors.append_summary(&mut finder_summary);
     }
 
-    let mut main_mod = Module::new(
+    let main_mod = Module::new(
         name_id,
         main_state,
         ModuleFlagMetadata::none(),
         ModuleId::new(0),
-        bind.clone(),
+        bind,
         main_imports,
         ModuleKind::User(UserModuleMetadata::new(SourceRegionId::new(0))),
     );
 
-    let mut seen: Vec<SourceId> = vec![main_src_id];
-    let mut sub_mods = Vec::with_capacity(main_mod.imports.len());
-    let mut sub_regions: Vec<SourceRegion> = Vec::new();
     let mut sub_diags = Vec::new();
     let mut dependency_snapshots = Vec::new();
-
-    resolve_modules_lsp(
-        &mut reserved_mod_ids,
-        &mut seen,
-        &mut sub_mods,
-        &mut sub_regions,
-        &mut main_mod,
+    let (main_mod, sub_mods, sub_regions) = resolve_modules_lsp(
+        main_mod,
+        main_src_id,
         chrn_cfg,
         &mut interner,
         &mut src_manager,
@@ -406,7 +255,6 @@ pub(crate) fn resolve_document_modules(
         open_docs,
         &mut dependency_snapshots,
         &mut sub_diags,
-        main_src_id,
     );
 
     if !sub_diags.is_empty() {
@@ -435,7 +283,6 @@ pub(crate) fn resolve_document_modules(
         state,
         dependency_snapshots,
         resolution: ModuleResolution {
-            bind,
             main_region,
             main_mod,
             sub_mods,
@@ -446,42 +293,13 @@ pub(crate) fn resolve_document_modules(
     }
 }
 
-/// Async task that analyses a document and publishes diagnostics to the LSP client.
-///
-/// This is the primary entry point for the analysis pipeline.  It is spawned as a
-/// Tokio task by [`crate::backend::Backend`] on `did_open`, `did_save`, and (after a
-/// debounce period) on `did_change`.
-///
-/// # Parameters
-/// * `client`          — The tower-lsp client handle used to call `publish_diagnostics`.
-/// * `uri`             — The document URI being analysed.
-/// * `text`            — The current source text.
-/// * `diags_cache`     — Shared JSON cache of last-published diagnostics per URI;
-///   prevents redundant notifications.
-/// * `doc_cache`       — Shared analysis cache; provides tokenisation and semantic
-///   analysis results.
-/// * `pending_versions`— Current globally unique generation used to discard stale results.
-/// * `analysis_slots`  — Bounds blocking compiler work, including detached aborted jobs.
-/// * `version`         — The version token assigned to this particular analysis run.
-///
-/// # Analysis steps
-/// 1. Acquires a bounded analysis slot and moves filesystem/compiler work to
-///    Tokio's blocking pool.
-/// 2. Runs `ChrnConfigLoader` to identify script boundaries. If this fails, the
-///    config errors are returned for generation-checked publication.
-/// 3. Resolves imported modules and tokenises the document **outside** any
-///    `DocumentState` lock, using `DocumentCache` and disk as needed.
-/// 4. Inserts the prepared document into `DocumentCache` if its generation is current.
-/// 5. Calls `DocumentState::ensure_analyzed` to run parsing, name resolution,
-///    type-checking, and symbol-map construction.
-/// 6. Registers cross-module dependency edges only if the state is still current.
-/// 7. Publishes diagnostics via `publish_if_current`, which checks that the version
-///    still matches before sending.
+/// Runs background analysis on the bounded blocking pool and publishes diagnostics.
+#[allow(clippy::too_many_arguments)]
 pub async fn analyze_and_publish_task(
     client: Client,
     uri: Url,
     text: Arc<String>,
-    diags_cache: Arc<RwLock<HashMap<String, u64>>>,
+    diags_cache: Arc<Mutex<HashMap<String, u64>>>,
     doc_cache: Arc<DocumentCache>,
     pending_versions: Arc<RwLock<HashMap<String, u64>>>,
     open_docs: Arc<RwLock<HashMap<String, Arc<String>>>>,
@@ -498,7 +316,21 @@ pub async fn analyze_and_publish_task(
         // running blocking task, so dropping it in the outer future would allow
         // later jobs to exceed the concurrency bound.
         let _permit = permit;
-        analyze_document(uri, text, doc_cache, pending_versions, open_docs, version)
+        match analyze_document(
+            &uri,
+            text,
+            &doc_cache,
+            &pending_versions,
+            &open_docs,
+            Some(version),
+        )? {
+            Ok(state) => Some(
+                state
+                    .try_read_for(STATE_LOCK_TIMEOUT)?
+                    .get_lsp_diagnostics(),
+            ),
+            Err(diagnostics) => Some(diagnostics),
+        }
     })
     .await;
 
@@ -524,233 +356,135 @@ pub(crate) fn version_is_current(
     matches!(pending_versions.read().get(uri.as_ref()), Some(&current) if current == version)
 }
 
-/// Performs all blocking filesystem and compiler work away from Tokio workers.
-fn analyze_document(
-    uri: Url,
+/// Analyze a coherent text and import snapshot before making it visible to readers.
+pub(crate) fn analyze_document(
+    uri: &Url,
     text: Arc<String>,
-    doc_cache: Arc<DocumentCache>,
-    pending_versions: Arc<RwLock<HashMap<String, u64>>>,
-    open_docs: Arc<RwLock<HashMap<String, Arc<String>>>>,
-    version: u64,
-) -> Option<Vec<tower_lsp::lsp_types::Diagnostic>> {
+    doc_cache: &DocumentCache,
+    pending_versions: &RwLock<HashMap<String, u64>>,
+    open_docs: &RwLock<HashMap<String, Arc<String>>>,
+    generation: Option<u64>,
+) -> Option<Result<Arc<RwLock<DocumentState>>, Vec<lsp_types::Diagnostic>>> {
+    let is_current = || {
+        let docs = open_docs.read();
+        let current_generation = pending_versions.read().get(uri.as_ref()).copied();
+        current_generation == generation
+            && match docs.get(uri.as_ref()) {
+                Some(current) => generation.is_some() && same_text(current, &text),
+                None => generation.is_none(),
+            }
+    };
     loop {
-        if !version_is_current(&pending_versions, &uri, version) {
+        if !is_current() {
             return None;
         }
+        if let Some(state) = doc_cache.get_analyzed(uri.as_ref(), &text) {
+            return Some(Ok(state));
+        }
+
         let mut chrn_cfg = ChrnConfig::default();
-
-        let path_buf = uri_to_path(&uri);
-
-        // 1. Initial config load to find boundaries.
-        //
-        // Keep the source manager from config loading through module resolution and
-        // document analysis so every path ID belongs to the same manager.
         let interner = Intern::init();
         let mut src_manager = SourceManager::new();
-        let path_id = src_manager.register_path(&path_buf);
-
-        // Config-load diagnostics produced on the recoverable `Broken` path.  They
-        // are folded into the final publish at the end of the task rather than
-        // being published immediately: `publish_diagnostics` *replaces* the whole
-        // diagnostic set for a URI, so the previous early publish was wiped out by
-        // the pipeline publish that followed, making config-load errors vanish
-        // from the editor.
-        let mut pre_diags: Vec<tower_lsp::lsp_types::Diagnostic> = Vec::new();
-        let mut cfg_loader_warns = SourceDiagnosticSummary::default();
-        // The main module's state mirrors `extract_main`: `Loaded` on a clean config
-        // load, `BrokenRegion` when the region was recovered but malformed.  A broken
-        // region is not re-parsed later, so config diagnostics are not duplicated.
-        let mut main_state = ModuleState::Loaded;
-        let region = match ConfigLoader::new(
+        let src_id = src_manager.register_path(&uri_to_path(uri)).inner();
+        let (region, main_state, mut config_errors) = match ConfigLoader::new(
             SourceRegionId::new(0),
             Cursor::new(text.as_bytes()),
-            path_id.inner(),
+            src_id,
             &chrn_cfg,
         )
         .load_config()
         {
-            ConfigLoaderOutput::Success(region, summary) => {
-                cfg_loader_warns = summary;
-                region
+            ConfigLoaderOutput::Success(region, summary) => (region, ModuleState::Loaded, summary),
+            ConfigLoaderOutput::Broken(region, err) => {
+                let mut summary = SourceDiagnosticSummary::default();
+                match err {
+                    ConfigLoadError::Diagnostic(diag) => summary.push_diag(diag),
+                    ConfigLoadError::IO(err) => summary.push_diag(
+                        SourceDiagnostic::builder(
+                            None,
+                            DiagnosticLevel::Error,
+                            err.to_string(),
+                            src_id,
+                        )
+                        .build(),
+                    ),
+                }
+                (region, ModuleState::BrokenRegion, summary)
             }
-            ConfigLoaderOutput::Broken(broken_region, cfg_err) => {
-                // The broken region still carries the `script_start` discovered so
-                // far (may be 0 if no `@def` was found), which is the offset the
-                // diagnostic spans need to be shifted by to land in absolute file
-                // coordinates.
-                pre_diags =
-                    config_load_error_to_diagnostics(cfg_err, &text, broken_region.script_start);
-                main_state = ModuleState::BrokenRegion;
-                broken_region
-            }
-            ConfigLoaderOutput::UnrecoverableErr(cfg_err) => {
-                // The loader was unable to recover any region data, so the script
-                // start defaults to 0.  Diagnostic spans produced up to that point
-                // (e.g., unclosed multi-line comments) are still relative to the
-                // start of the file, so this noop shift is the right default.
-                return version_is_current(&pending_versions, &uri, version)
-                    .then(|| config_load_error_to_diagnostics(cfg_err, &text, 0));
+            ConfigLoaderOutput::UnrecoverableErr(err) => {
+                return is_current().then(|| Err(config_load_error_to_diagnostics(err, &text, 0)));
             }
         };
 
-        // 2. Resolve imported modules and build a pre-analysis state **without**
-        //    holding any DocumentState lock.  This breaks the previous deadlock cycle
-        //    where ensure_analyzed held the per-document write lock while calling
-        //    DocumentCache::get_text. The interner and source manager are moved in here.
         let mut prepared = resolve_document_modules(
-            &uri,
             Arc::clone(&text),
             region,
             main_state,
             &mut chrn_cfg,
-            &doc_cache,
-            &open_docs,
-            version,
+            doc_cache,
+            open_docs,
+            generation.unwrap_or_default(),
             interner,
             src_manager,
         );
+        config_errors.append_summary(&mut prepared.resolution.config_errors);
+        prepared.resolution.config_errors = config_errors;
+        let dependencies = prepared
+            .state
+            .ensure_analyzed(prepared.resolution)
+            .unwrap_or_default();
 
-        // Merge config-loader warnings from the Success path into the
-        // resolution's config_errors so they are published through the
-        // normal diagnostic pipeline.
-        if !cfg_loader_warns.diags.is_empty() {
-            prepared
-                .resolution
-                .config_errors
-                .append_summary(&mut cfg_loader_warns);
+        // Commit the state and its dependency edges together. If a dependency
+        // changed before the commit, retry: the edit may have had no edge to
+        // invalidate yet.
+        if let Some(state) = doc_cache.insert_analyzed_when(
+            uri.as_ref(),
+            prepared.state,
+            dependencies,
+            generation.is_some(),
+            || {
+                is_current()
+                    && dependency_snapshots_are_current(&prepared.dependency_snapshots, open_docs)
+            },
+        ) {
+            return Some(Ok(state));
         }
-
-        if !version_is_current(&pending_versions, &uri, version) {
-            return None;
-        }
-        if !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs) {
-            continue;
-        }
-
-        // 3. Insert the prepared state into the cache.  If the same text is already
-        //    cached, the existing state is reused.
-        let state_arc =
-            doc_cache.insert_or_get_when(uri.as_ref(), Arc::clone(&text), prepared.state, || {
-                version_is_current(&pending_versions, &uri, version)
-                    && dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-            });
-        let Some(state_arc) = state_arc else {
-            if version_is_current(&pending_versions, &uri, version)
-                && !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-            {
-                continue;
-            }
-            return None;
-        };
-
-        // 4. Run the compiler pipeline while holding only the per-document lock.
-        //    `ensure_analyzed` returns the imported module URIs (moved out of the
-        //    resolution), or `None` when the state was already analyzed.
-        let imported_uris = {
-            let mut state = state_arc.try_write_for(STATE_LOCK_TIMEOUT)?;
-            state.ensure_analyzed(prepared.resolution)
-        };
-
-        if !version_is_current(&pending_versions, &uri, version) {
-            doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
-            return None;
-        }
-        if !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs) {
-            doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
-            continue;
-        }
-
-        if let Some(imported_uris) = imported_uris
-            && !doc_cache.register_dependencies_for_state_when(
-                uri.as_ref(),
-                &state_arc,
-                &imported_uris,
-                || {
-                    version_is_current(&pending_versions, &uri, version)
-                        && dependency_snapshots_are_current(
-                            &prepared.dependency_snapshots,
-                            &open_docs,
-                        )
-                },
-            )
-        {
-            if version_is_current(&pending_versions, &uri, version)
-                && !dependency_snapshots_are_current(&prepared.dependency_snapshots, &open_docs)
-            {
-                doc_cache.invalidate_if_state(uri.as_ref(), &state_arc);
-                continue;
-            }
-            return None;
-        }
-
-        // 5. Get diagnostics and publish if still current.  Config-load diagnostics
-        //    from the `Broken` path are prepended so they survive this (replacing)
-        //    publish.
-        let mut lsp_diags = pre_diags;
-        lsp_diags.extend(
-            state_arc
-                .try_read_for(STATE_LOCK_TIMEOUT)?
-                .get_lsp_diagnostics(),
-        );
-        return version_is_current(&pending_versions, &uri, version).then_some(lsp_diags);
     }
 }
 
-/// Publishes `lsp_diags` to the client only when `version` is still the latest version
-/// for `uri` and the diagnostic list has actually changed.
-///
-/// # Version check
-/// Reads `pending_versions` under a short-lived lock.  If the stored version differs
-/// from `version`, this means a newer analysis task was spawned and these results are
-/// stale — they are silently discarded.
-///
-/// # Deduplication
-/// Serialises `lsp_diags` to JSON and stores only a 64-bit hash of the payload in
-/// `diags_cache`.  If the hashes are equal the publish is skipped.  Keeping the
-/// hash rather than the full JSON string means the cache holds 8 bytes per
-/// document instead of a (potentially large) diagnostic payload per document.
-/// On serialisation failure the diagnostics are always sent (fail-open).
+/// Publish only current results. Serialize sending and recording the digest
+/// so the cache always describes the last notification, even if an edit lands
+/// during the send.
 async fn publish_if_current(
     client: &Client,
     uri: &Url,
-    lsp_diags: Vec<tower_lsp::lsp_types::Diagnostic>,
-    diags_cache: &RwLock<HashMap<String, u64>>,
+    lsp_diags: Vec<lsp_types::Diagnostic>,
+    diags_cache: &Mutex<HashMap<String, u64>>,
     pending_versions: &RwLock<HashMap<String, u64>>,
     version: u64,
 ) {
-    // Check version
-    {
-        let vers = pending_versions.read();
-        if !matches!(vers.get(uri.as_ref()), Some(&v) if v == version) {
-            return; // Newer version exists, discard these results
-        }
-    }
-
-    // Cache check
-    if let Ok(serialized) = serde_json::to_string(&lsp_diags) {
+    let digest = serde_json::to_string(&lsp_diags).ok().map(|serialized| {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         serialized.hash(&mut hasher);
-        let digest = hasher.finish();
-        // The JSON string is dropped here; only the digest persists in the cache.
-        let key = uri.to_string();
-        let should_send = !matches!(diags_cache.read().get(&key), Some(prev) if *prev == digest);
+        hasher.finish()
+    });
 
-        if should_send && version_is_current(pending_versions, uri, version) {
-            client
-                .publish_diagnostics(uri.clone(), lsp_diags, None)
-                .await;
-            // Do not resurrect a digest after close or let a stale publish suppress
-            // the next current notification.
-            if version_is_current(pending_versions, uri, version) {
-                let mut cache = diags_cache.write();
-                evict_cache_if_needed(&mut cache);
-                cache.insert(key, digest);
-            }
-        }
-    } else {
-        client
-            .publish_diagnostics(uri.clone(), lsp_diags, None)
-            .await;
+    let mut cache = diags_cache.lock().await;
+    if !version_is_current(pending_versions, uri, version)
+        || digest.is_some_and(|digest| cache.get(uri.as_str()) == Some(&digest))
+    {
+        return;
+    }
+
+    // Cancellation can interrupt the send after the transport enqueues it.
+    // Until the send completes, the previous digest cannot deduplicate a publish.
+    cache.remove(uri.as_str());
+    client
+        .publish_diagnostics(uri.clone(), lsp_diags, None)
+        .await;
+    if let Some(digest) = digest {
+        evict_cache_if_needed(&mut cache);
+        cache.insert(uri.to_string(), digest);
     }
 }
 
@@ -1068,46 +802,12 @@ pub(crate) fn push_diagnostic_inner(
     }
 }
 
-/// Resolves all imported modules using a worklist (non-recursive) approach,
-/// mirroring the compiler's `extract_modules` in `chrn_core/compilation/src/module.rs`.
-///
-/// The worklist replaces the previous recursive strategy, avoiding potential stack
-/// overflow on deeply nested import trees and matching the compiler's traversal order.
-///
-/// Virtual imports use registered source bytes. File imports first check the
-/// open-document cache, then fall back to disk. Imported modules are stored in
-/// `modules` (indexed by `ModuleId - 1`), and their source regions are appended to
-/// `sub_regions`.
-///
-/// # Parameters
-/// * `reserved_mod_ids` — Global registry mapping source IDs to pre-assigned module
-///   IDs.  Updated as new imports are discovered during traversal.
-/// * `seen`             — Guard set of already-visited source IDs to break import cycles.
-/// * `modules`          — Output array indexed by `ModuleId - 1`. A module id is
-///   reserved only once the module exists, so this stays dense.
-/// * `sub_regions`      — Output vector of imported module source regions.  Region
-///   ids are `1 + index` because id `0` is reserved for the main document region.
-/// * `main_mod`         — The main module whose imports start the traversal.
-/// * `settings`         — Global compiler settings forwarded to `ChrnConfigLoader` and
-///   `ModuleFinder`.
-/// * `interner`         — Shared string/path interner for all modules being resolved.
-/// * `doc_cache`        — Cache queried for in-memory document text before falling
-///   back to disk I/O.
-/// * `diags`            — Accumulator for any import-related diagnostics (path errors,
-///   IO errors, parse errors in imported files).
-/// * `main_src_id`      — The [`SourceId`] of the main document, used as the initial
-///   context for error attribution.
-///
-/// # Errors
-/// All errors are appended to `diags` rather than returned.  The function always
-/// attempts to continue resolving remaining siblings after an error.
+/// Resolve imports breadth-first. The queue owns modules until all of their
+/// import kinds have been resolved, then moves them to their dense arena slots.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn resolve_modules_lsp(
-    reserved_mod_ids: &mut Vec<(SourceId, ModuleId)>,
-    seen: &mut Vec<SourceId>,
-    modules: &mut Vec<Module>,
-    sub_regions: &mut Vec<SourceRegion>,
-    main_mod: &mut Module,
+fn resolve_modules_lsp(
+    main_mod: Module,
+    main_src_id: SourceId,
     settings: &ChrnConfig,
     interner: &mut Intern,
     src_manager: &mut SourceManager,
@@ -1115,36 +815,31 @@ pub(crate) fn resolve_modules_lsp(
     open_docs: &RwLock<HashMap<String, Arc<String>>>,
     dependency_snapshots: &mut Vec<(String, Option<Arc<String>>)>,
     diags: &mut Vec<SourceDiagnostic>,
-    main_src_id: SourceId,
-) {
-    //-- WORKLIST APPROACH (mirrors compiler's extract_modules) --
-    //
-    // Each entry is (importer_module, importer_src_id) where:
-    //   - importer_module  — The module whose imports we need to resolve.
-    //   - importer_src_id — The src_id of the source containing the imports,
-    //                        used for error attribution on failed imports.
-    let mut worklist: VecDeque<(Module, SourceId)> = VecDeque::new();
-    worklist.push_back((main_mod.clone(), main_src_id));
-
-    // Set when the MAX_MODULES safety limit is hit; aborts the whole traversal so
-    // module registration cannot grow without bound (the compiler breaks its outer
-    // loop the same way).
+) -> (Module, Vec<Module>, Vec<SourceRegion>) {
+    let mut worklist = VecDeque::from([(main_mod, main_src_id)]);
+    let mut modules = Vec::new();
+    let mut sub_regions = Vec::new();
+    // A discovered source without a module ID failed to load. Later imports of
+    // that source become ErrorSource without retrying.
+    let mut discovered = HashMap::from([(main_src_id, Some(ModuleId::new(0)))]);
     let mut limit_exceeded = false;
 
-    'worklist: while let Some((mut importer_mod, current_src_id)) = worklist.pop_front() {
+    while let Some((mut importer_mod, current_src_id)) = worklist.pop_front() {
+        if limit_exceeded {
+            modules.push(importer_mod);
+            continue;
+        }
         // Per-importer duplicate tracking, mirroring the compiler's
         // `DuplicateTracker<ModuleIdent>`: a module binds its own name (no span),
         // and every import binds exactly one identifier — its alias when present,
         // otherwise the source name.  Only the identifier is compared; the first
         // occurrence is kept as the original for reporting.
-        let mut bound_idents: HashMap<u32, (bool, Option<SourceSpan>)> =
-            HashMap::with_capacity(importer_mod.imports.len() + 1);
-        bound_idents.insert(importer_mod.name_id.inner().id, (false, None));
+        let mut bound_idents = HashMap::with_capacity(importer_mod.imports.len() + 1);
+        bound_idents.insert(importer_mod.name_id, None);
         let mut dup_records: Vec<(InternedIdUTF8, bool, SourceSpan, Option<SourceSpan>)> =
             Vec::new();
 
-        for i in 0..importer_mod.imports.len() {
-            let import = importer_mod.imports[i].clone();
+        for import in &mut importer_mod.imports {
             let ImportKind::UnresolvedSource(sp_src_id) = &import.kind else {
                 continue;
             };
@@ -1157,19 +852,19 @@ pub(crate) fn resolve_modules_lsp(
                         .add_annotation(path_span, AnnotationKind::Primary, None)
                         .build(),
                 );
-                importer_mod.imports[i].kind = ImportKind::ErrorSource(sp_src_id.clone());
+                import.kind = ImportKind::ErrorSource(sp_src_id.clone());
                 continue;
             }
-            if let Some(alias) = &import.sp_alias_id {
-                if let Err(builder) = ensure_not_reserved(alias.inner, current_src_id) {
-                    diags.push(
-                        builder
-                            .add_annotation(alias.span, AnnotationKind::Primary, None)
-                            .build(),
-                    );
-                    importer_mod.imports[i].kind = ImportKind::ErrorSource(sp_src_id.clone());
-                    continue;
-                }
+            if let Some(alias) = &import.sp_alias_id
+                && let Err(builder) = ensure_not_reserved(alias.inner, current_src_id)
+            {
+                diags.push(
+                    builder
+                        .add_annotation(alias.span, AnnotationKind::Primary, None)
+                        .build(),
+                );
+                import.kind = ImportKind::ErrorSource(sp_src_id.clone());
+                continue;
             }
 
             // A no-alias import of the file itself is a self-import: it resolves to
@@ -1186,17 +881,17 @@ pub(crate) fn resolve_modules_lsp(
             };
 
             if !is_importer {
-                match bound_idents.entry(official_ident.inner().id) {
+                match bound_idents.entry(official_ident) {
                     std::collections::hash_map::Entry::Occupied(original) => {
                         dup_records.push((
                             official_ident,
                             import.sp_alias_id.is_some(),
                             official_span,
-                            original.get().1,
+                            *original.get(),
                         ));
                     }
                     std::collections::hash_map::Entry::Vacant(slot) => {
-                        slot.insert((import.sp_alias_id.is_some(), Some(official_span)));
+                        slot.insert(Some(official_span));
                     }
                 }
             } else {
@@ -1216,49 +911,38 @@ pub(crate) fn resolve_modules_lsp(
                 diags.push(builder.build());
             }
 
-            // If this source was already seen (by any module), resolve from
-            // registered IDs and move on (mirrors the compiler's behaviour).
-            if seen.contains(&src_id) {
-                match reserved_mod_ids.iter().find(|(p, _)| *p == src_id) {
-                    Some(&(_, m_id)) => {
-                        importer_mod.imports[i].kind = ImportKind::Source(sp_src_id.clone(), m_id);
-                    }
-                    None => {
-                        importer_mod.imports[i].kind = ImportKind::ErrorSource(sp_src_id.clone());
-                    }
-                }
+            if let Some(module) = discovered.get(&src_id) {
+                import.kind = match module {
+                    Some(id) => ImportKind::Source(sp_src_id.clone(), *id),
+                    None => ImportKind::ErrorSource(sp_src_id.clone()),
+                };
                 continue;
             }
 
-            // SAFETY: mirroring the compiler's extract_modules, the total number of
-            // reserved modules must never exceed MAX_MODULES.  The check happens
-            // before another id is reserved, accounting for modules still pending
-            // in the worklist because every queued entry already has an id here.
-            if reserved_mod_ids.len() > chrn_utils::MAX_MODULES as usize {
+            // The entry module occupies slot zero, and every loaded import
+            // already has a region even when its module is still in the queue.
+            let next_id = sub_regions.len() + 1;
+            if next_id >= chrn_utils::MAX_MODULES as usize {
                 let core_msg = format!("exceeded max module count of {}", chrn_utils::MAX_MODULES);
-                let src_diag = SourceDiagnostic::builder(
-                    ErrorCode::CompilerInternals.into(),
-                    DiagnosticLevel::Error,
-                    core_msg,
-                    src_id,
-                )
-                .build();
-                diags.push(src_diag);
-                importer_mod.imports[i].kind = ImportKind::ErrorSource(sp_src_id.clone());
+                diags.push(
+                    SourceDiagnostic::builder(
+                        ErrorCode::CompilerInternals.into(),
+                        DiagnosticLevel::Error,
+                        core_msg,
+                        current_src_id,
+                    )
+                    .add_annotation(path_span, AnnotationKind::Primary, None)
+                    .build(),
+                );
                 limit_exceeded = true;
-                break 'worklist;
+                break;
             }
 
-            // A source is marked seen before it is loaded so a failed import is not
-            // retried by a later importer; it is registered in `reserved_mod_ids`
-            // only once its module exists (see below), so the two intentionally
-            // disagree for failed imports — the `seen` branch above turns those
-            // into `ErrorSource`. This mirrors `extract_modules`/`resolve_module`.
-            seen.push(src_id);
+            discovered.insert(src_id, None);
 
             // File sources use the latest editor overlay before falling back to disk.
             // Virtual sources retain their registered bytes and never acquire a path tag.
-            let sub_region_id = SourceRegionId::new((sub_regions.len() + 1) as u32);
+            let sub_region_id = SourceRegionId::new(next_id as u32);
             let source = src_manager.extract_source(src_id);
             let loader_output = match source {
                 SourceKind::Path(path_source) => {
@@ -1293,75 +977,29 @@ pub(crate) fn resolve_modules_lsp(
                     diags.extend(summary.diags);
                     (region, ModuleState::Loaded)
                 }
-                ConfigLoaderOutput::Broken(broken_region, cfg_err) => {
-                    match cfg_err {
-                        ConfigLoadError::Diagnostic(diag) => {
-                            diags.push(diag);
-                        }
-                        ConfigLoadError::IO(e) => {
-                            let SourceKind::Path(source) = src_manager.extract_source(src_id)
-                            else {
-                                unreachable!("in-memory source readers cannot produce I/O errors");
-                            };
-                            let path = &source.path;
-                            let core_msg = core_error::form_string_from_io_err(&e, path)
-                                .unwrap_or_else(|| format!("could not read source: {e}"));
-                            let src_diag = SourceDiagnostic::builder(
-                                None,
-                                DiagnosticLevel::Error,
-                                core_msg,
-                                current_src_id,
-                            )
-                            .add_annotation(path_span, AnnotationKind::Primary, None)
-                            .build();
-                            diags.push(src_diag);
-                        }
-                    }
-                    // The broken region is kept so its diagnostics stay
-                    // resolvable, but the module must not be re-parsed by the
-                    // later stages — same contract as the compiler's
-                    // `ModuleState::BrokenRegion`.
-                    (broken_region, ModuleState::BrokenRegion)
+                ConfigLoaderOutput::Broken(region, err) => {
+                    diags.push(import_load_diagnostic(
+                        err,
+                        source,
+                        current_src_id,
+                        path_span,
+                    ));
+                    (region, ModuleState::BrokenRegion)
                 }
-                ConfigLoaderOutput::UnrecoverableErr(cfg_err) => {
-                    importer_mod.imports[i].kind = ImportKind::ErrorSource(sp_src_id.clone());
-                    match cfg_err {
-                        ConfigLoadError::Diagnostic(diag) => {
-                            diags.push(diag);
-                        }
-                        ConfigLoadError::IO(e) => {
-                            let SourceKind::Path(source) = src_manager.extract_source(src_id)
-                            else {
-                                unreachable!("in-memory source readers cannot produce I/O errors");
-                            };
-                            let path = &source.path;
-                            let core_msg = core_error::form_string_from_io_err(&e, path)
-                                .unwrap_or_else(|| format!("could not read source: {e}"));
-                            let src_diag = SourceDiagnostic::builder(
-                                None,
-                                DiagnosticLevel::Error,
-                                core_msg,
-                                current_src_id,
-                            )
-                            .add_annotation(path_span, AnnotationKind::Primary, None)
-                            .build();
-                            diags.push(src_diag);
-                        }
-                    }
+                ConfigLoaderOutput::UnrecoverableErr(err) => {
+                    diags.push(import_load_diagnostic(
+                        err,
+                        source,
+                        current_src_id,
+                        path_span,
+                    ));
+                    import.kind = ImportKind::ErrorSource(sp_src_id.clone());
                     continue;
                 }
             };
 
-            // The module is now certain to exist, so it takes the next id. Reserving
-            // earlier — before the source loaded successfully — let a failed import
-            // consume an id it never used,
-            // which left a hole in `modules` and pushed every later module's id past
-            // its arena slot. `ScriptCompiler::init` derives the synthesized core
-            // module's id from `mods.len()`, so a shifted id collides with core and
-            // the import resolves into core's namespace instead of the file's.
-            // `resolve_module` registers at this same point for the same reason.
-            let current_mod_id = ModuleId::new(reserved_mod_ids.len() as u32);
-            reserved_mod_ids.push((src_id, current_mod_id));
+            let current_mod_id = ModuleId::new(next_id as u32);
+            discovered.insert(src_id, Some(current_mod_id));
 
             let (bind, sub_imports, mut finder_summary) =
                 ModuleFinder::new(&sub_region.src_bytes, settings, &sub_region)
@@ -1372,36 +1010,19 @@ pub(crate) fn resolve_modules_lsp(
             // Resolve the import in the importer module (mirrors the compiler's
             // extract_modules behaviour exactly: imports are only set to Source
             // when the target module is successfully created).
-            importer_mod.imports[i].kind = ImportKind::Source(sp_src_id.clone(), current_mod_id);
+            import.kind = ImportKind::Source(sp_src_id.clone(), current_mod_id);
 
             sub_regions.push(sub_region);
-            debug_assert_eq!(
-                SourceRegionId::new(sub_regions.len() as u32),
-                sub_region_id,
-                "Sub-region id must match the pre-computed id"
-            );
-
             let sub_mod = Module::new(
                 import.name_id,
                 sub_state,
                 ModuleFlagMetadata::none(),
                 current_mod_id,
-                bind.clone(),
+                bind,
                 sub_imports,
                 ModuleKind::User(UserModuleMetadata::new(sub_region_id)),
             );
-
-            // Push the new module onto the worklist so its own imports will be
-            // processed in a future iteration (breadth-first / queue order).
-            worklist.push_back((sub_mod.clone(), src_id));
-
-            // Ids are dense, so appending puts the module at `mod_id - 1`.
-            debug_assert_eq!(
-                modules.len() + 1,
-                current_mod_id.id as usize,
-                "Module ids are dense: a module's slot index is its id minus one"
-            );
-            modules.push(sub_mod);
+            worklist.push_back((sub_mod, src_id));
         }
 
         // Duplicate-identifier diagnostics are emitted only after every import of
@@ -1446,39 +1067,46 @@ pub(crate) fn resolve_modules_lsp(
             diags.push(builder.build());
         }
 
-        // The worklist owns a *clone* of each module, so every import kind resolved
-        // above landed on that clone and would be dropped here.  Write them back to
-        // the module the caller actually keeps: leaving them as `UnresolvedSource`
-        // makes `ScriptCompiler::create_module_symbols` hit its `unreachable!()`.
-        //
-        // Re-deriving the kinds from `reserved_mod_ids` instead would not do: it
-        // records nothing about the imports that failed to load, which must stay
-        // `ErrorSource`.
-        let resolved_imports = importer_mod.imports;
-        if importer_mod.self_id.id == 0 {
-            main_mod.imports = resolved_imports;
-        } else if let Some(stored) = modules.get_mut((importer_mod.self_id.id - 1) as usize) {
-            stored.imports = resolved_imports;
+        debug_assert_eq!(importer_mod.self_id.id as usize, modules.len());
+        modules.push(importer_mod);
+    }
+
+    // The limit may leave imports in the current or queued modules unresolved.
+    // The compiler requires every import to be resolved or marked as an error.
+    if limit_exceeded {
+        for module in &mut modules {
+            for import in &mut module.imports {
+                if let ImportKind::UnresolvedSource(source) = &import.kind {
+                    import.kind = ImportKind::ErrorSource(source.clone());
+                }
+            }
         }
     }
 
-    // The limit aborts mid-import-loop, so imports that were never processed are
-    // still `UnresolvedSource` — both on the module being processed (whose clone is
-    // discarded above) and on modules queued behind it.  Every remaining
-    // unresolved kind must become an error source or
-    // `ScriptCompiler::create_module_symbols` hits its `unreachable!()`.
-    if limit_exceeded {
-        for imp in main_mod.imports.iter_mut() {
-            if let ImportKind::UnresolvedSource(sp_src_id) = &imp.kind {
-                imp.kind = ImportKind::ErrorSource(sp_src_id.clone());
-            }
-        }
-        for stored in modules.iter_mut() {
-            for imp in stored.imports.iter_mut() {
-                if let ImportKind::UnresolvedSource(sp_src_id) = &imp.kind {
-                    imp.kind = ImportKind::ErrorSource(sp_src_id.clone());
-                }
-            }
+    let mut modules = modules.into_iter();
+    let main_mod = modules
+        .next()
+        .expect("the worklist starts with the main module");
+    (main_mod, modules.collect(), sub_regions)
+}
+
+fn import_load_diagnostic(
+    err: ConfigLoadError,
+    source: &SourceKind,
+    importer: SourceId,
+    path_span: SourceSpan,
+) -> SourceDiagnostic {
+    match err {
+        ConfigLoadError::Diagnostic(diag) => diag,
+        ConfigLoadError::IO(err) => {
+            let SourceKind::Path(source) = source else {
+                unreachable!("in-memory source readers cannot produce I/O errors");
+            };
+            let message = core_error::form_string_from_io_err(&err, &source.path)
+                .unwrap_or_else(|| format!("could not read source: {err}"));
+            SourceDiagnostic::builder(None, DiagnosticLevel::Error, message, importer)
+                .add_annotation(path_span, AnnotationKind::Primary, None)
+                .build()
         }
     }
 }

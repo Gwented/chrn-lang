@@ -1,12 +1,9 @@
 use crate::backend::{ConfigCompletionCandidate, config_completion_items};
-use crate::document::Document;
 use crate::state::{DocumentState, SemanticEntity};
 use crate::tests::session::{Session, TempWorkspace, position_of};
 use chrn_utils::id_types::SourceRegionId;
-use chrn_utils::intern::INTERNED_MAX_NUMERIC_BITS;
-use chrn_utils::intern::Intern;
+use chrn_utils::intern::{Intern, UTF8Tag};
 use chrn_utils::source_utils::source_span::SourceSpan;
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
 use compilation::script_compiler::ScriptCompiler;
 use std::sync::Arc;
 use tokio::runtime::Builder;
@@ -30,7 +27,6 @@ fn nested_config_without_a_member_type_still_offers_member_options() {
     let compiler = ScriptCompiler::init(chrn_utils::arena::Arena::new());
     let candidate = ConfigCompletionCandidate {
         open: 0,
-        close: 1,
         name_start: 0,
         type_id: None,
         scope_id: None,
@@ -139,6 +135,50 @@ async fn completion_at_line_comment_end_is_suppressed() {
 }
 
 #[test]
+fn completion_is_suppressed_inside_quoted_literals() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("literal_completion");
+            let uri = workspace.uri("main.chrn");
+            let text = "let phrase = \"tr\"\nlet letter = 't'\n";
+            let mut session = Session::new().await;
+            session.open(&uri, text).await;
+
+            for literal in ["\"tr\"", "'t'"] {
+                let start = position_of(text, literal, 0);
+                let mut before_closing_quote = start;
+                before_closing_quote.character += literal.len() as u32 - 1;
+                let mut after_closing_quote = before_closing_quote;
+                after_closing_quote.character += 1;
+
+                for (position, inside) in [
+                    (start, false),
+                    (before_closing_quote, true),
+                    (after_closing_quote, false),
+                ] {
+                    let Some(CompletionResponse::Array(items)) =
+                        session.completion(&uri, position, None).await
+                    else {
+                        panic!("expected a completion array for {literal} at {position:?}");
+                    };
+                    if inside {
+                        assert!(items.is_empty(), "{literal} at {position:?}: {items:?}");
+                    } else {
+                        assert!(
+                            items.iter().any(|item| item.label == "true"),
+                            "expected keyword completion outside {literal} at {position:?}"
+                        );
+                    }
+                }
+            }
+        });
+}
+
+#[test]
 fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_support() {
     let runtime = Builder::new_current_thread()
         .enable_all()
@@ -149,11 +189,6 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
     let workspace = TempWorkspace::new("numeric_bits_directive_completion");
     let text = "// header 😀\n@def\n#\n#max_\n#max_numeric_bits\n#max_no\n// #max_\n/* #max_ */\nlet text = \"#max_\"\n@end\nserialized: #max_\n";
     let uri = workspace.uri("main.chrn");
-    let expected_documentation =
-        Document::directive_docs(INTERNED_MAX_NUMERIC_BITS.into_tagged::<UTF8Tag>())
-            .expect("the numeric bit limit has directive documentation")
-            .compose_with_signature("#max_numeric_bits(bits: u32)");
-
     for (supports_snippets, expected_text) in [
         (false, "max_numeric_bits(256)"),
         (true, "max_numeric_bits(${1:256})$0"),
@@ -192,7 +227,14 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
             let [item] = matching.as_slice() else {
                 panic!("{typed}: expected one numeric bit limit completion, got {items:?}");
             };
-            if typed != "#" {
+            if typed == "#" {
+                let mut labels: Vec<_> = items.iter().map(|item| item.label.as_str()).collect();
+                labels.sort_unstable();
+                assert_eq!(
+                    labels,
+                    ["ignore", "ignore_ident", "max_numeric_bits(..)", "warn"]
+                );
+            } else {
                 assert_eq!(items.len(), 1, "{typed}: filter by the directive name");
             }
             assert_eq!(item.kind, Some(CompletionItemKind::FUNCTION));
@@ -223,7 +265,11 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
                 panic!("{typed}: include Markdown directive documentation");
             };
             assert_eq!(documentation.kind, MarkupKind::Markdown);
-            assert_eq!(documentation.value, expected_documentation);
+            assert_eq!(
+                documentation.value.lines().next(),
+                Some("Sets the compiler's numeric bit limit")
+            );
+            assert!(!documentation.value.contains("#max_numeric_bits(bits: u32)"));
         }
 
         for (needle, nth) in [
@@ -247,6 +293,49 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
         }
     }
     });
+}
+
+#[test]
+fn unparameterized_directive_completion_replaces_only_the_name() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("unparameterized_directive_completion");
+            let text = "front->\n    numbers: List<u8>#wa\n    title: str #igno\n    count: u8 # /* note */ wa\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new_with_snippet_support(true).await;
+            session.open(&uri, text).await;
+
+            for (typed, name_prefix, expected_names) in [
+                ("#wa", "wa", &["warn"][..]),
+                ("#igno", "igno", &["ignore", "ignore_ident"][..]),
+                ("# /* note */ wa", "wa", &["warn"][..]),
+            ] {
+                let mut end = position_of(text, typed, 0);
+                end.character += typed.len() as u32;
+                let mut start = end;
+                start.character -= name_prefix.len() as u32;
+                let Some(CompletionResponse::Array(mut items)) =
+                    session.completion(&uri, end, None).await
+                else {
+                    panic!("{typed}: directive completion returns an item array");
+                };
+                items.sort_unstable_by(|left, right| left.label.cmp(&right.label));
+                let labels: Vec<_> = items.iter().map(|item| item.label.as_str()).collect();
+                assert_eq!(labels, expected_names, "{typed}");
+                for item in items {
+                    assert_eq!(item.insert_text_format, None, "{}", item.label);
+                    let Some(CompletionTextEdit::Edit(edit)) = item.text_edit else {
+                        panic!("{}: expected an edit for the directive name", item.label);
+                    };
+                    assert_eq!(edit.range, Range::new(start, end), "{}", item.label);
+                    assert_eq!(edit.new_text, item.label);
+                }
+            }
+        });
 }
 
 #[test]
@@ -611,7 +700,6 @@ fn config_option_completion_inserts_assignment_syntax() {
     let compiler = ScriptCompiler::init(chrn_utils::arena::Arena::new());
     let candidate = ConfigCompletionCandidate {
         open: 0,
-        close: 1,
         name_start: 0,
         type_id: None,
         scope_id: None,
@@ -656,6 +744,48 @@ async fn condition_function_completion_respects_client_snippet_support() {
         assert_eq!(item.insert_text.as_deref(), Some(expected_text));
         assert_eq!(item.insert_text_format, expected_format);
     }
+}
+
+#[test]
+fn predicate_completion_preserves_existing_arguments_after_trivia() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("condition_completion_existing_arguments");
+            let mut session = Session::new_with_snippet_support(true).await;
+
+            for (name, call, replaced) in [
+                ("space", "Ran (1, 5)", "Ran"),
+                ("comment", "Rang /* bounds */ (1, 5)", "Rang"),
+            ] {
+                let text = format!("nest->\nstruct Record {{ value: i32 [core::funcs::{call}] }}\n");
+                let uri = workspace.uri(&format!("{name}.chrn"));
+                session.open(&uri, &text).await;
+                let start = position_of(&text, replaced, 0);
+                let mut position = start;
+                position.character += "Ran".len() as u32;
+                let Some(CompletionResponse::Array(items)) =
+                    session.completion(&uri, position, None).await
+                else {
+                    panic!("{call}: completion returns an item array");
+                };
+                let item = items
+                    .iter()
+                    .find(|item| item.label == "Range(..)")
+                    .unwrap_or_else(|| panic!("{call}: Range is offered: {items:?}"));
+                assert_eq!(item.insert_text_format, None, "{call}");
+                let Some(CompletionTextEdit::Edit(edit)) = &item.text_edit else {
+                    panic!("{call}: expected an edit for the predicate name");
+                };
+                let mut end = start;
+                end.character += replaced.len() as u32;
+                assert_eq!(edit.range, Range::new(start, end), "{call}");
+                assert_eq!(edit.new_text, "Range", "{call}");
+            }
+        });
 }
 
 #[test]
@@ -1031,18 +1161,26 @@ fn callable_completion_reports_parameter_names_and_types() {
             let mut session = Session::new_with_snippet_support(true).await;
             session.open(&uri, text).await;
 
-            for (typed, label, detail, insertion) in [
-                ("::ab", "abs(..)", "abs(x: Numeric)", Some("abs")),
+            for (typed, label, detail, description, insertion) in [
+                (
+                    "::ab",
+                    "abs(..)",
+                    "abs(x: Numeric)",
+                    "Returns the absolute value of a number",
+                    Some("abs"),
+                ),
                 (
                     "::il",
                     "ilog(..)",
                     "ilog(base: Integer, x: Integer)",
+                    "Planned intrinsic for integer logarithms",
                     Some("ilog"),
                 ),
                 (
                     "::Ran",
                     "Range(..)",
                     "Range(start: Numeric + type of self, end: Numeric + type of self)",
+                    "Planned predicate for checking a value or length against a range; not implemented",
                     Some("Range"),
                 ),
             ] {
@@ -1062,10 +1200,8 @@ fn callable_completion_reports_parameter_names_and_types() {
                 let Some(Documentation::MarkupContent(doc)) = &item.documentation else {
                     panic!("{label}: expected Markdown documentation");
                 };
-                assert!(
-                    doc.value.starts_with(&format!("```chrn\n{detail}\n```")),
-                    "{label}"
-                );
+                assert_eq!(doc.value.lines().next(), Some(description), "{label}");
+                assert!(!doc.value.contains(detail), "{label}: duplicate signature");
                 assert_eq!(item.insert_text.as_deref(), insertion, "{label}");
                 assert_eq!(item.insert_text_format, None, "{label}");
             }
@@ -1730,5 +1866,54 @@ fn declaration_snippets_stop_at_a_carriage_return() {
                 Range::new(tower_lsp::lsp_types::Position::new(0, 0), position)
             );
             assert_eq!(edit.new_text, "let $1 = $0");
+        });
+}
+
+#[test]
+fn completion_uses_the_open_config_at_eof() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("config_completion_at_eof");
+            let mut session = Session::new().await;
+            let text = "nest->\nstruct Record { field: i32 }\ncomplex->\nfor Record { fie";
+            let uri = workspace.uri("main.chrn");
+            session.open(&uri, text).await;
+            let cursor = crate::text::offset_to_position(text, text.len());
+            let Some(CompletionResponse::Array(items)) =
+                session.completion(&uri, cursor, None).await
+            else {
+                panic!("expected completion items at the open config block");
+            };
+            assert_eq!(items.len(), 1, "{items:?}");
+            assert_eq!(items[0].label, "field");
+            assert_eq!(items[0].kind, Some(CompletionItemKind::FIELD));
+        });
+}
+
+#[test]
+fn static_access_completion_uses_the_qualifier_across_trivia() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("static_completion_trivia");
+            let mut session = Session::new().await;
+            let text = "let value = i32:: /* qualifier */ MA";
+            let uri = workspace.uri("main.chrn");
+            session.open(&uri, text).await;
+            let cursor = crate::text::offset_to_position(text, text.len());
+            let Some(CompletionResponse::Array(items)) =
+                session.completion(&uri, cursor, None).await
+            else {
+                panic!("expected qualified completion items");
+            };
+            assert_eq!(items.len(), 1, "{items:?}");
+            assert_eq!(items[0].label, "MAX");
         });
 }

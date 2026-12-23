@@ -2,7 +2,8 @@ use compilation::lexer::token::Token;
 use compilation::script_compiler::ScriptCompiler;
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::{
-    DirectivePreprocessSchema, directive_preprocess_args::DirectivePreprocessArgConstraint,
+    DirectivePreprocessSchema, DirectivePreprocessSchemaKind,
+    directive_preprocess_args::DirectivePreprocessArgConstraint,
 };
 use compilation::semantic::hir::hir_symbols::{
     BuiltinFuncKind, FuncDef, Symbol, SymbolKind, VariableState, hir_funcs::FuncArgTypeConstraint,
@@ -77,18 +78,33 @@ pub(crate) fn builtin_params(func: &FuncDef) -> Vec<String> {
 }
 
 pub(crate) fn directive_params(schema: &DirectivePreprocessSchema) -> Vec<String> {
-    let arg = &schema.arg_layout.args()[0];
-    let types: Vec<_> = arg
-        .constraints
+    schema
+        .arg_layout
+        .args()
         .iter()
-        .map(|constraint| match constraint {
-            DirectivePreprocessArgConstraint::Integer(constraint) => constraint
-                .range
-                .as_ref()
-                .map_or_else(|| "Integer".to_string(), ToString::to_string),
+        .enumerate()
+        .map(|(index, arg)| {
+            let name = match (schema.kind, index) {
+                (DirectivePreprocessSchemaKind::MaxNumericBits, 0) => "bits".to_string(),
+                _ => format!("arg{}", index + 1),
+            };
+            let types: Vec<_> = arg
+                .constraints
+                .iter()
+                .map(|constraint| match constraint {
+                    DirectivePreprocessArgConstraint::Integer(constraint) => constraint
+                        .range
+                        .as_ref()
+                        .map_or_else(|| "Integer".to_string(), ToString::to_string),
+                })
+                .collect();
+            if types.is_empty() {
+                name
+            } else {
+                format!("{name}: {}", types.join(" + "))
+            }
         })
-        .collect();
-    vec![format!("bits: {}", types.join(" + "))]
+        .collect()
 }
 
 pub(crate) fn signature_label(name: &str, params: &[String]) -> String {

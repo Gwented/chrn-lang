@@ -28,8 +28,8 @@
 //!     └─ analyser::analyze_and_publish_task (async, debounced on change)
 //!         ├─ ConfigLoader::load_config       — lex config header, find @def/@end
 //!         ├─ analyser::resolve_document_modules — tokenise and resolve imports outside locks
-//!         ├─ DocumentCache::insert_or_get    — cache the prepared lexical state
 //!         ├─ DocumentState::ensure_analyzed  — parse, name-resolve, type-check
+//!         ├─ DocumentCache::insert_analyzed_when — cache the full state and dependencies
 //!         └─ publish_if_current              — send diagnostics only when not superseded
 //! ```
 //!

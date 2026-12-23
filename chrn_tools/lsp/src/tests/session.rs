@@ -73,6 +73,13 @@ impl Session {
 
     /// Starts a client that advertises whether it can expand completion snippets.
     pub async fn new_with_snippet_support(snippet_support: bool) -> Session {
+        Self::with_capabilities(snippet_support, true).await
+    }
+
+    pub async fn with_capabilities(
+        snippet_support: bool,
+        definition_link_support: bool,
+    ) -> Session {
         let (service, socket) = LspService::new(Backend::new);
         let mut session = Session {
             service,
@@ -87,6 +94,8 @@ impl Session {
             serde_json::to_value(InitializeParams::default()).expect("InitializeParams serializes");
         params["capabilities"]["textDocument"]["completion"]["completionItem"] =
             json!({ "snippetSupport": snippet_support });
+        params["capabilities"]["textDocument"]["definition"]["linkSupport"] =
+            json!(definition_link_support);
         let result = session.request("initialize", params).await;
         session.initialize_result =
             Some(serde_json::from_value(result).expect("initialize returns an InitializeResult"));

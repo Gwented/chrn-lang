@@ -20,8 +20,6 @@
 //! tokenises identifiers and directives such as `@def`, `#warn`, and `front->`.
 
 use chrn_utils::source_utils::source_span::SourceSpan;
-use std::collections::HashMap;
-use std::sync::Arc;
 use tower_lsp::lsp_types::Position;
 use tower_lsp::lsp_types::Range;
 use tower_lsp::lsp_types::TextDocumentContentChangeEvent;
@@ -59,74 +57,69 @@ pub fn extract_word_at(line: &str, idx: usize) -> String {
     line[start..end].to_string()
 }
 
-/// Applies an incremental or full text change to an existing document string.
-///
-/// # Parameters
-/// * `existing` — The current document text.
-/// * `change`   — An LSP `TextDocumentContentChangeEvent`.
-///
-/// # Returns
-/// * `Ok(String)` containing the updated document text.
-/// * `Err(String)` when the change range extends beyond the document boundaries
-///   (the caller may fall back to a full replacement in this case).
-///
-/// # Full replacement
-/// When `change.range` is `None` the client replaces the entire document with
-/// `change.text` and the function returns `Ok(change.text.clone())`.
+/// Applies one incremental or full replacement to a document.
 pub fn apply_text_change(
     existing: &str,
     change: &TextDocumentContentChangeEvent,
 ) -> Result<String, String> {
-    // If no range is provided, the client replaced the entire document
     let Some(range) = change.range else {
         return Ok(change.text.clone());
     };
-
-    let start = position_to_offset(existing, range.start);
-    let end = position_to_offset(existing, range.end);
-    if start > existing.len() || end > existing.len() || start > end {
-        // Fallback: treat as full replacement
-        return Err(format!(
-            "invalid range start={} end={} len={}",
-            start,
-            end,
-            existing.len()
-        ));
-    }
-
-    let mut out = String::with_capacity(existing.len() - (end - start) + change.text.len());
-    out.push_str(&existing[..start]);
+    let range = edit_byte_range(existing, range)?;
+    let mut out = String::with_capacity(existing.len() - range.len() + change.text.len());
+    out.push_str(&existing[..range.start]);
     out.push_str(&change.text);
-    out.push_str(&existing[end..]);
+    out.push_str(&existing[range.end..]);
     Ok(out)
 }
 
-/// Converts an LSP [`Position`] (line, UTF-16 character) to a UTF-8 byte offset.
-///
-/// If `pos.line` is beyond the last line, `text.len()` is returned.
-/// If `pos.character` is beyond the end of the requested line, the byte offset
-/// of the end of that line (before the line terminator) is returned.
-pub fn position_to_offset(text: &str, pos: Position) -> usize {
-    let mut offset = 0;
-    for (line, ln) in split_lines(text).enumerate() {
-        if line as u32 == pos.line {
-            let content = ln.strip_suffix('\n').unwrap_or(ln);
-            let content = content.strip_suffix('\r').unwrap_or(content);
-            let mut current_utf16_idx = 0;
-            for (byte_idx, c) in content.char_indices() {
-                if current_utf16_idx >= pos.character as usize {
-                    return offset + byte_idx;
-                }
-                current_utf16_idx += c.len_utf16();
-            }
-            // If requested character past line end, return end of this line
-            return offset + content.len();
-        }
-        offset += ln.len();
+pub(crate) fn edit_byte_range(text: &str, range: Range) -> Result<std::ops::Range<usize>, String> {
+    let start = (range.start.line, range.start.character);
+    let end = (range.end.line, range.end.character);
+    if start <= end
+        && let Some(start) = resolve_position(text, range.start, false)
+        && let Some(end) = resolve_position(text, range.end, false)
+    {
+        return Ok(start..end);
     }
+    Err(format!("invalid edit range {range:?}"))
+}
 
-    // If line beyond text, return len
-    text.len()
+/// Converts an LSP position to a byte offset, rounding up within a UTF-16
+/// surrogate pair and mapping positions beyond the last line to EOF.
+pub fn position_to_offset(text: &str, pos: Position) -> usize {
+    resolve_position(text, pos, true).unwrap_or(text.len())
+}
+
+fn resolve_position(text: &str, pos: Position, round_surrogate: bool) -> Option<usize> {
+    let mut offset = 0;
+    for (line, raw) in split_lines(text).enumerate() {
+        if line == pos.line as usize {
+            let content = line_content(raw);
+            let mut column = 0;
+            for (byte, c) in content.char_indices() {
+                if column == pos.character {
+                    return Some(offset + byte);
+                }
+                column += c.len_utf16() as u32;
+                if column > pos.character {
+                    return round_surrogate.then_some(offset + byte + c.len_utf8());
+                }
+            }
+            // LSP treats overlong columns as the end of their line.
+            return Some(offset + content.len());
+        }
+        offset += raw.len();
+        if line + 1 == pos.line as usize && raw.ends_with(['\r', '\n']) && offset == text.len() {
+            return Some(offset);
+        }
+    }
+    (text.is_empty() && pos.line == 0).then_some(0)
+}
+
+pub(crate) fn line_content(line: &str) -> &str {
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    line.strip_suffix('\r').unwrap_or(line)
 }
 
 /// Find the byte bounds (start, end) of the word containing the given byte offset.
@@ -159,26 +152,7 @@ pub fn find_word_bounds(text: &str, offset: usize) -> (usize, usize) {
 ///
 /// Used whenever a byte span from the compiler needs to be sent to the editor.
 pub fn offset_to_position(text: &str, offset: usize) -> Position {
-    let target = offset.min(text.len());
-    let mut line = 0;
-    let mut character = 0;
-    for (current_offset, c) in text.char_indices() {
-        if current_offset >= target {
-            break;
-        }
-        if c == '\r' && text.as_bytes().get(current_offset + 1) == Some(&b'\n') {
-            // The interior of CRLF has the same position as the line end.
-            continue;
-        }
-        if c == '\n' || c == '\r' {
-            line += 1;
-            character = 0;
-        } else {
-            character += c.len_utf16() as u32;
-        }
-    }
-
-    Position { line, character }
+    PositionCursor::new(text).position_at(offset)
 }
 
 /// Converts a run of non-decreasing byte offsets to LSP [`Position`]s in a single
@@ -189,8 +163,8 @@ pub fn offset_to_position(text: &str, offset: usize) -> Position {
 /// document length. Callers that visit offsets in non-decreasing order keep a
 /// cursor instead and walk the document once.
 ///
-/// Out-of-order or non-char-boundary offsets are still handled correctly: the
-/// cursor falls back to a full scan rather than rejecting them.
+/// Offsets inside a character round up to the end of that character. A backwards
+/// query uses a fresh scan without rewinding the cursor.
 pub struct PositionCursor<'a> {
     text: &'a str,
     offset: usize,
@@ -210,9 +184,9 @@ impl<'a> PositionCursor<'a> {
 
     /// Advances the cursor to `offset` and returns the position there.
     pub fn position_at(&mut self, offset: usize) -> Position {
-        let target = offset.min(self.text.len());
-        if target < self.offset || !self.text.is_char_boundary(target) {
-            return offset_to_position(self.text, target);
+        let target = self.text.ceil_char_boundary(offset.min(self.text.len()));
+        if target < self.offset {
+            return Self::new(self.text).position_at(target);
         }
 
         for (relative_offset, c) in self.text[self.offset..target].char_indices() {
@@ -252,46 +226,27 @@ impl<'a> PositionCursor<'a> {
 /// the original order.
 ///
 /// # Complexity
-/// `O(n log n)`.  Sorting by `(start asc, end desc)` puts every range that can be
-/// contained in `ranges[i]` into the suffix after `i`, so a suffix minimum over the
-/// end positions answers "does a contained range exist" in constant time per entry.
-/// The pairwise scan this replaces was quadratic, and a rename touching a symbol used
-/// a few hundred times ran it on every affected file.
+/// `O(n log n)`. Visiting greater starts and smaller ends first lets the
+/// running minimum end detect strict containment. Equal ranges are adjacent.
 pub fn deduplicate_range_indices(ranges: &[Range]) -> Vec<usize> {
     let key = |p: Position| (p.line, p.character);
     let mut order: Vec<usize> = (0..ranges.len()).collect();
     order.sort_unstable_by_key(|&i| {
-        let r = ranges[i];
-        // End descending, so equal-start ranges that are contained sort later.
-        (key(r.start), std::cmp::Reverse(key(r.end)), i)
+        let range = ranges[i];
+        (std::cmp::Reverse(key(range.start)), key(range.end), i)
     });
 
-    // `suffix_min[p]` is the smallest end position among `order[p..]`.
-    let mut suffix_min: Vec<(u32, u32)> = vec![(u32::MAX, u32::MAX); order.len() + 1];
-    for p in (0..order.len()).rev() {
-        suffix_min[p] = suffix_min[p + 1].min(key(ranges[order[p]].end));
-    }
-
-    let mut result = Vec::new();
-    let mut p = 0;
-    while p < order.len() {
-        // Identical ranges sort adjacently; only the first of the group survives.
-        let group = ranges[order[p]];
-        let mut group_end = p + 1;
-        while group_end < order.len() && ranges[order[group_end]] == group {
-            group_end += 1;
+    let mut min_end = None;
+    order.retain(|&i| {
+        let end = key(ranges[i].end);
+        if min_end.is_some_and(|previous| previous <= end) {
+            return false;
         }
-
-        // Anything after the group starts at or after `group.start`, so a smaller
-        // or equal end position means a strictly contained range exists.
-        if suffix_min[group_end] > key(group.end) {
-            result.push(order[p]);
-        }
-        p = group_end;
-    }
-
-    result.sort_unstable();
-    result
+        min_end = Some(end);
+        true
+    });
+    order.sort_unstable();
+    order
 }
 
 /// Byte-offset → [`Position`] conversion backed by a precomputed line table.
@@ -325,10 +280,7 @@ impl<'a> LineIndex<'a> {
     /// offsets and rounding offsets inside a character up to its end — the same
     /// behaviour as [`offset_to_position`].
     pub fn position(&self, offset: usize) -> Position {
-        let mut target = offset.min(self.text.len());
-        while !self.text.is_char_boundary(target) {
-            target += 1;
-        }
+        let target = self.text.ceil_char_boundary(offset.min(self.text.len()));
 
         let line = self.line_starts.partition_point(|&start| start <= target) - 1;
         // A target between CR and LF still denotes the preceding line's end.
@@ -347,51 +299,19 @@ impl<'a> LineIndex<'a> {
     }
 }
 
-/// Groups the occurrence tuples produced by
-/// [`DocumentState::find_matching_entities`](crate::state::DocumentState::find_matching_entities)
-/// by URI and converts them into deduplicated LSP ranges.
-///
-/// Each tuple is `(uri, text, rel_start, rel_end, script_start)`, where the span
-/// endpoints are **relative** to the region's `src_bytes`, so `script_start` shifts
-/// them into the absolute file coordinates an LSP `Position` needs.
-///
-/// One [`LineIndex`] is built per file rather than rescanning the document for every
-/// occurrence. Shared by [`references`](crate::references) and [`rename`](crate::rename),
-/// which spelled the same grouping out separately.
-pub fn occurrences_to_ranges(
-    entities: Vec<crate::state::EntityOccurrence>,
-) -> Vec<(String, Vec<Range>)> {
-    /// A file's text and the absolute byte spans to convert against it.
-    type FileSpans = (Arc<String>, Vec<(usize, usize)>);
-
-    let mut by_uri: HashMap<String, FileSpans> = HashMap::new();
-    for (state_uri, text, start, end, script_start) in entities {
-        let abs_start = rel_to_abs_offset(start, script_start) as usize;
-        let abs_end = rel_to_abs_offset(end, script_start) as usize;
-        by_uri
-            .entry(state_uri)
-            .or_insert_with(|| (text, Vec::new()))
-            .1
-            .push((abs_start, abs_end));
-    }
-
-    by_uri
+/// Converts absolute byte offset pairs into non-redundant ranges in input order.
+pub(crate) fn ranges_from_offsets(
+    text: &str,
+    offsets: impl IntoIterator<Item = (usize, usize)>,
+) -> Vec<Range> {
+    let lines = LineIndex::new(text);
+    let ranges: Vec<_> = offsets
         .into_iter()
-        .map(|(state_uri, (text, offsets))| {
-            let lines = LineIndex::new(&text);
-            let ranges: Vec<Range> = offsets
-                .into_iter()
-                .map(|(start, end)| Range {
-                    start: lines.position(start),
-                    end: lines.position(end),
-                })
-                .collect();
-            let kept = deduplicate_range_indices(&ranges)
-                .into_iter()
-                .map(|i| ranges[i])
-                .collect();
-            (state_uri, kept)
-        })
+        .map(|(start, end)| Range::new(lines.position(start), lines.position(end)))
+        .collect();
+    deduplicate_range_indices(&ranges)
+        .into_iter()
+        .map(|i| ranges[i])
         .collect()
 }
 
