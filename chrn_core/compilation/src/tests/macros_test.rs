@@ -5,11 +5,11 @@ use chrn_utils::{
 
 use crate::{
     semantic::hir::hir_concepts::{Type, TypeInfo},
-    walk_type_id_deferred,
+    walk_ty_id_deferred,
 };
 
 #[test]
-fn walk_type_id_deferred_follows_deferred_types() {
+fn walk_ty_id_deferred_follows_deferred_types() {
     let mut types = Arena::<TypeInfo, TypeId>::new();
     let first = types.push(TypeInfo::new(
         Type::Deferred(TypeId::new(1)),
@@ -21,10 +21,10 @@ fn walk_type_id_deferred_follows_deferred_types() {
     ));
     let concrete = types.push(TypeInfo::new(Type::Unknown, ModuleId::new(0)));
 
-    let mut type_id = first;
-    let checked = walk_type_id_deferred!(&types, type_id);
+    let mut ty_id = first;
+    let checked = walk_ty_id_deferred!(&types, ty_id);
 
-    assert_eq!(type_id, concrete);
+    assert_eq!(ty_id, concrete);
     assert_eq!(checked.inner, concrete);
     assert!(matches!(types[second].ty, Type::Deferred(id) if id == concrete));
 }

@@ -37,13 +37,13 @@ impl UnaryOpResult {
     pub(crate) fn to_unary_op_mismatch(
         &self,
         sp_operand: SpannedContainer<ValueKind>,
-        operand_type_id: TypeId,
+        operand_ty_id: TypeId,
         op: UnaryOp,
     ) -> MathError {
         debug_assert!(matches!(self, Self::Invalid));
         MathError::UnaryOpMismatch {
             sp_operand,
-            operand_type_id,
+            operand_ty_id,
             op,
         }
     }
@@ -92,17 +92,17 @@ impl BinaryOpResult {
     pub(crate) fn to_binary_op_mismatch(
         &self,
         sp_lhs: SpannedContainer<ValueKind>,
-        lhs_type_id: TypeId,
+        lhs_ty_id: TypeId,
         sp_rhs: SpannedContainer<ValueKind>,
-        rhs_type_id: TypeId,
+        rhs_ty_id: TypeId,
         op: BinaryOp,
     ) -> MathError {
         debug_assert!(matches!(self, Self::Invalid));
         MathError::BinaryOpMismatch {
             sp_lhs,
-            lhs_type_id,
+            lhs_ty_id,
             sp_rhs,
-            rhs_type_id,
+            rhs_ty_id,
             op,
         }
     }

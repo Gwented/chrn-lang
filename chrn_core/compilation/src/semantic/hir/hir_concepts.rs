@@ -27,7 +27,7 @@ use crate::{
         hir::hir_symbols::{AliasDef, EnumDef, FuncDef, StructDef, TypeDef},
         values::Value,
     },
-    walk_type_id_deferred,
+    walk_ty_id_deferred,
 };
 
 use chrn_utils::id_types::{AstId, InternedIdUTF8, SymbolId, VariableId};
@@ -98,12 +98,12 @@ impl Type {
     pub fn canonical_repre(
         compiler: &ChrnCompiler,
         interner: &Intern,
-        type_id: TypeId,
+        ty_id: TypeId,
     ) -> CanonicalTypeRepre {
         CanonicalTypeRepre::new(Self::canonical_repre_str(
             compiler,
             interner,
-            type_id,
+            ty_id,
             &CanonicalRepreOptions::default(),
         ))
     }
@@ -112,11 +112,11 @@ impl Type {
     pub fn canonical_repre_with_opts(
         compiler: &ChrnCompiler,
         interner: &Intern,
-        type_id: TypeId,
+        ty_id: TypeId,
         opts: CanonicalRepreOptions,
     ) -> CanonicalTypeRepre {
         CanonicalTypeRepre::new(Self::canonical_repre_str(
-            compiler, interner, type_id, &opts,
+            compiler, interner, ty_id, &opts,
         ))
     }
 
@@ -148,11 +148,11 @@ impl Type {
     fn canonical_repre_str(
         compiler: &ChrnCompiler,
         interner: &Intern,
-        mut type_id: TypeId,
+        mut ty_id: TypeId,
         //TODO: Maybe an option also for if general identifiers should be used orr not?
         opts: &CanonicalRepreOptions,
     ) -> String {
-        let checked = walk_type_id_deferred!(&compiler.types, type_id);
+        let checked = walk_ty_id_deferred!(&compiler.types, ty_id);
         let sym_id = match &compiler.types[checked.inner].ty {
             Type::Struct(struct_def) => struct_def.self_id.inner(),
             Type::Enum(enum_def) => enum_def.self_id.inner(),
@@ -161,7 +161,7 @@ impl Type {
             Type::TypeDef(type_def) => match opts.ident_opt {
                 IdentOption::Outer => type_def.self_id.inner(),
                 IdentOption::Inner => {
-                    return Self::canonical_repre_str(compiler, interner, type_def.type_id, opts);
+                    return Self::canonical_repre_str(compiler, interner, type_def.ty_id, opts);
                 }
             },
             Type::BuiltinTypeInfo(info) => {
@@ -219,7 +219,7 @@ impl Type {
             | BuiltinType::Nil
             | BuiltinType::Char
             | BuiltinType::Str => s.push_str(builtin.kind().name_str()),
-            BuiltinType::List(type_id) | BuiltinType::Set(type_id) => {
+            BuiltinType::List(ty_id) | BuiltinType::Set(ty_id) => {
                 let prefix = if let BuiltinType::List(_) = builtin {
                     "List<"
                 } else {
@@ -227,7 +227,7 @@ impl Type {
                 };
                 s.push_str(prefix);
                 s.push_str(&Self::canonical_repre_str(
-                    compiler, interner, *type_id, opts,
+                    compiler, interner, *ty_id, opts,
                 ));
             }
             BuiltinType::Map(k, v) => {
@@ -236,13 +236,13 @@ impl Type {
                 s.push_str(", ");
                 s.push_str(&Self::canonical_repre_str(compiler, interner, *v, opts));
             }
-            BuiltinType::Tuple(type_ids) => {
+            BuiltinType::Tuple(ty_ids) => {
                 s.push_str("Tuple<");
-                for (i, type_id) in type_ids.iter().enumerate() {
+                for (i, ty_id) in ty_ids.iter().enumerate() {
                     s.push_str(&Self::canonical_repre_str(
-                        compiler, interner, *type_id, opts,
+                        compiler, interner, *ty_id, opts,
                     ));
-                    if i + 1 < type_ids.len() {
+                    if i + 1 < ty_ids.len() {
                         s.push_str(", ");
                     }
                 }
@@ -262,8 +262,8 @@ impl Type {
     //This is to remove that issue and possibly others that spawn.
     /// Goes into semantically expected intermediate types as far as needed.
     /// Impossible types: `TypeDef`, `Deferred`
-    pub fn grind_type(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> TypeId {
-        let checked = walk_type_id_deferred!(types, type_id);
+    pub fn grind_type(types: &Arena<TypeInfo, TypeId>, mut ty_id: TypeId) -> TypeId {
+        let checked = walk_ty_id_deferred!(types, ty_id);
         match &types[checked.inner].ty {
             Type::BuiltinTypeInfo(_)
             | Type::Struct(_)
@@ -272,14 +272,14 @@ impl Type {
             | Type::Alias(_)
             | Type::Boundaries(_)
             | Type::Unknown => checked.inner,
-            Type::TypeDef(typedef) => typedef.type_id,
+            Type::TypeDef(typedef) => typedef.ty_id,
             Type::Deferred(_) => unreachable!(),
         }
     }
 
     /// Uses compiler env to form the `TypeKind` of `Self`
-    pub fn to_kind(compiler: &ChrnCompiler, mut type_id: TypeId) -> TypeKind {
-        let checked = walk_type_id_deferred!(compiler.types, type_id);
+    pub fn to_kind(compiler: &ChrnCompiler, mut ty_id: TypeId) -> TypeKind {
+        let checked = walk_ty_id_deferred!(compiler.types, ty_id);
         match &compiler.types[checked.inner].ty {
             Type::BuiltinTypeInfo(builtin_ty) => TypeKind::BuiltinType(builtin_ty.ty.kind()),
             Type::Struct(_) => TypeKind::Struct,
@@ -297,11 +297,11 @@ impl Type {
     }
 
     /// Gets the `TypeBoundaryFlags` associated with the given `TypeId`
-    pub fn boundaries(compiler: &ChrnCompiler, mut type_id: TypeId) -> Option<TypeBoundaryFlags> {
+    pub fn boundaries(compiler: &ChrnCompiler, mut ty_id: TypeId) -> Option<TypeBoundaryFlags> {
         // Doesn't use walk deferred since typedef itself actually needs to go into it's inner type
         // for it's boundaries
         for _ in 0..chrn_utils::MAX_LOOPS {
-            match &compiler.types[type_id].ty {
+            match &compiler.types[ty_id].ty {
                 Type::BuiltinTypeInfo(builtin_ty) => {
                     return Some(builtin_ty.ty.kind().boundaries());
                 }
@@ -311,16 +311,16 @@ impl Type {
                 | Type::Alias(_)
                 | Type::Unknown => return None,
                 Type::Boundaries(boundaries) => return Some(*boundaries),
-                Type::TypeDef(type_def) => type_id = type_def.type_id,
-                Type::Deferred(inner) => type_id = *inner,
+                Type::TypeDef(type_def) => ty_id = type_def.ty_id,
+                Type::Deferred(inner) => ty_id = *inner,
             }
         }
         loop_abort!()
     }
 
     /// Converts `Self` into respective `ChrnClassified`
-    pub fn to_classified(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> ChrnClassified {
-        let checked = walk_type_id_deferred!(&types, type_id);
+    pub fn to_classified(types: &Arena<TypeInfo, TypeId>, mut ty_id: TypeId) -> ChrnClassified {
+        let checked = walk_ty_id_deferred!(&types, ty_id);
         match &types[checked.inner].ty {
             Type::BuiltinTypeInfo(builtin_type) => builtin_type.ty.kind().to_classified(),
             Type::Struct(struct_def) => struct_def.to_classified(),

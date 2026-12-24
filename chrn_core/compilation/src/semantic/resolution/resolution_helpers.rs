@@ -44,7 +44,7 @@ pub(crate) fn resolve_type_expr_ret_preset(
         lookup_pattern,
         env,
     ) {
-        TypeExprResult::Type(type_id) => Ok(type_id),
+        TypeExprResult::Type(ty_id) => Ok(ty_id),
         res => {
             let preset_err =
                 preset_reporter::type_expr_result_to_preset_err(compiler, interner, &res, env)
@@ -103,7 +103,7 @@ pub(crate) fn resolve_generic_ret_preset(
         scope_type,
         env,
     ) {
-        TypeExprResult::Type(type_id) => Ok(type_id),
+        TypeExprResult::Type(ty_id) => Ok(ty_id),
         res => {
             let preset_err =
                 preset_reporter::type_expr_result_to_preset_err(compiler, interner, &res, env)

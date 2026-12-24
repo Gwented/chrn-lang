@@ -252,33 +252,33 @@ impl<'a> ConstraintResolver<'a> {
                 );
             }
             ConfigRootKind::Complex => {
-                let mut initial_linked_type_id = self
+                let mut initial_linked_ty_id = self
                     .compiler
-                    .get_type_id_from_sym_id(linked_sym_id)
+                    .get_ty_id_from_sym_id(linked_sym_id)
                     .expect("Should have been processed by type resolver");
-                let initial_linked_ty = &self.compiler.types[initial_linked_type_id].ty;
+                let initial_linked_ty = &self.compiler.types[initial_linked_ty_id].ty;
 
                 let cfg_root_ty_span = self
                     .compiler
-                    .get_span_from_type_id(initial_linked_type_id)
+                    .get_span_from_ty_id(initial_linked_ty_id)
                     .expect(USER_DEFINED_TYPE_EXPECTED);
 
                 // If this isn't done it will for a front defined type "len: uptr" in error
                 // messages say `is type len` when the type is actually `uptr`"
                 //
                 // These variables are marked as "initial" and "usable" because front-defined
-                // types must extract their inner `TypeDef.type_id` if present. No front-defined
+                // types must extract their inner `TypeDef.ty_id` if present. No front-defined
                 // type means initial stays the same.
-                // The collected `usable_linked_type_id` may or may not be used.
-                let (ty_name_id_opt, usable_linked_type_id) =
+                // The collected `usable_linked_ty_id` may or may not be used.
+                let (ty_name_id_opt, usable_linked_ty_id) =
                     if let Type::TypeDef(typedef) = &initial_linked_ty {
-                        let name_id = self.compiler.get_name_id_from_type_id(typedef.type_id);
-                        (name_id, typedef.type_id)
+                        let name_id = self.compiler.get_name_id_from_ty_id(typedef.ty_id);
+                        (name_id, typedef.ty_id)
                     } else {
                         let name_id = self
                             .compiler
-                            .get_name_id_from_type_id(initial_linked_type_id);
-                        (name_id, initial_linked_type_id)
+                            .get_name_id_from_ty_id(initial_linked_ty_id);
+                        (name_id, initial_linked_ty_id)
                     };
 
                 // If the bar is ever moved to where the linking is possible even with an invalid config
@@ -293,21 +293,21 @@ impl<'a> ConstraintResolver<'a> {
                     );
 
                     // Our schema is technically right right?
-                    let schema = schema_lookup::get_schema_from_type_id(
+                    let schema = schema_lookup::get_schema_from_ty_id(
                         &self.compiler.types,
-                        initial_linked_type_id,
+                        initial_linked_ty_id,
                     )
                     .expect("`TypeResolver` should only give linked sym ids to valid configs");
 
                     let sp_opt_name_id =
                         SpannedContainer::new(opt_root.name_id, opt_root.name_span);
-                    let boundaries_opt = Type::boundaries(self.compiler, initial_linked_type_id);
+                    let boundaries_opt = Type::boundaries(self.compiler, initial_linked_ty_id);
 
                     let opt_ctx = OptionContext::new(
                         ty_name_id_opt,
                         cfg_root_ty_span,
                         //WARN: Maybe don't use usable because it removes outer structure and identifier
-                        Some(initial_linked_type_id),
+                        Some(initial_linked_ty_id),
                         sp_opt_name_id,
                     );
 
@@ -346,7 +346,7 @@ impl<'a> ConstraintResolver<'a> {
                                 );
                                 let schema =
                                     config_schemas::get_cfg_schema(ConfigSchemaKind::Member);
-                                // let schema = schema_lookup::get_schema_from_type_id(self.compiler, linked_type_id)
+                                // let schema = schema_lookup::get_schema_from_ty_id(self.compiler, linked_ty_id)
                                 //     .expect("`TypeResolver` should only give linked sym ids to valid configs");
                                 let sp_opt_name_id =
                                     SpannedContainer::new(opt_memb.name_id, opt_memb.name_span);
@@ -355,15 +355,15 @@ impl<'a> ConstraintResolver<'a> {
                                 // type id or not so this has to be option. Nice. Nice. Nice.
                                 // Nice.nicenicenice
                                 let member_ty_name_id_opt = meta
-                                    .linked_memb_type_id
-                                    .map(|id| self.compiler.get_name_id_from_type_id(id))
+                                    .linked_memb_ty_id
+                                    .map(|id| self.compiler.get_name_id_from_ty_id(id))
                                     .flatten();
 
                                 let opt_ctx = OptionContext::new(
                                     member_ty_name_id_opt,
                                     // WARN: Is this the right span?
                                     cfg_memb.common.name_span,
-                                    meta.linked_memb_type_id,
+                                    meta.linked_memb_ty_id,
                                     sp_opt_name_id,
                                 );
                                 if let Err(preset_err) =
@@ -429,7 +429,7 @@ impl<'a> ConstraintResolver<'a> {
             opt_ctx.sp_opt_name_id.inner,
             opt_expr.val_info_id,
             const_val_id,
-            opt_ctx.cfg_type_id,
+            opt_ctx.cfg_ty_id,
         ) {
             SchemaResult::Valid => Ok(()),
             res => {
@@ -468,11 +468,11 @@ impl<'a> ConstraintResolver<'a> {
                             "required by this option".to_string().into(),
                         )
                     }
-                    SchemaResult::SameTypeAsConfigMismatch { cfg_type_id } => {
+                    SchemaResult::SameTypeAsConfigMismatch { cfg_ty_id } => {
                         let cfg_ty_repre = Type::canonical_repre_with_opts(
                             self.compiler,
                             self.interner,
-                            cfg_type_id,
+                            cfg_ty_id,
                             CanonicalRepreOptions::only_general_ident_opt(
                                 GeneralIdentOption::Internal,
                             ),
@@ -507,10 +507,10 @@ impl<'a> ConstraintResolver<'a> {
                     SchemaResult::TypeMismatch {
                         // err_idx,
                         required_opt_ty,
-                        invalid_type_id,
+                        invalid_ty_id,
                     } => {
                         let err_repre =
-                            Type::canonical_repre(self.compiler, self.interner, invalid_type_id);
+                            Type::canonical_repre(self.compiler, self.interner, invalid_ty_id);
                         let required_opt_repre = required_opt_ty.canonical_repre();
                         // Preset should probably use canonicals
 
@@ -540,7 +540,7 @@ impl<'a> ConstraintResolver<'a> {
                     SchemaResult::BoundariesMismatch {
                         mismatch_target,
                         expected_boundaries,
-                        err_type_id,
+                        err_ty_id,
                     } => {
                         let (idx_mention, err_span) = match mismatch_target {
                             MismatchTarget::Config => ("".to_string(), opt_ctx.cfg_name_span),
@@ -559,7 +559,7 @@ impl<'a> ConstraintResolver<'a> {
                         let err_repre = Type::canonical_repre_with_opts(
                             self.compiler,
                             self.interner,
-                            err_type_id,
+                            err_ty_id,
                             err_repre_opts,
                         );
 
@@ -713,12 +713,12 @@ impl<'a> ConstraintResolver<'a> {
         let abs_typedef = env.ast_info.get_typedef(ast_id);
 
         let type_def = self.compiler.get_typedef(parent_sym_id);
-        let ty_info = &self.compiler.types[type_def.type_id];
+        let ty_info = &self.compiler.types[type_def.ty_id];
 
         // Checking if condition is valid for the given type
         // Using the Ast node's condition so that the span information is not lost
         let ty_span = abs_typedef.sp_ty_expr.span;
-        for (i, cond_expr) in type_def.conds.iter().enumerate() {
+        for (i, &cond_expr_id) in type_def.conds.iter().enumerate() {
             let ast_span = &abs_typedef.conds[i].span;
 
             match &ty_info.ty {
@@ -743,7 +743,7 @@ impl<'a> ConstraintResolver<'a> {
                 _ => (),
             }
 
-            if let Err(preset_errs) = self.check_cond(type_def.type_id, ty_span, *cond_expr) {
+            if let Err(preset_errs) = self.check_cond(type_def.ty_id, ty_span, cond_expr_id) {
                 for err in preset_errs {
                     preset_reporter::report_preset(
                         &self.compiler,
@@ -787,7 +787,7 @@ impl<'a> ConstraintResolver<'a> {
             }
 
             if let Err(preset_err) = self.check_directive(
-                type_def.type_id,
+                type_def.ty_id,
                 abs_typedef.name_span,
                 ty_span,
                 &SpannedContainerRef::new(directive, sp_directive.span),
@@ -828,9 +828,9 @@ impl<'a> ConstraintResolver<'a> {
 
         //TODO: Need to typecheck based off of the conditional expressions found
 
-        // let alias_type_id = self.compiler.get_type_id(sym_id);
+        // let alias_ty_id = self.compiler.get_ty_id(sym_id);
         let alias_def = self.compiler.get_alias(parent_sym_id);
-        let alias_type_id = self.compiler.extract_type_id(parent_sym_id.inner());
+        let alias_ty_id = self.compiler.extract_ty_id(parent_sym_id.inner());
 
         // TODO: This should now just check instead of infer
 
@@ -939,7 +939,7 @@ impl<'a> ConstraintResolver<'a> {
         // emitted. But then if we have something that USES the alias, it also gets that error.
         let sym_span = env.ast_info.get_name_span(ast_id);
         for cond_expr_id in &alias_def.conds {
-            if let Err(preset_errs) = self.check_cond(alias_type_id, sym_span, *cond_expr_id) {
+            if let Err(preset_errs) = self.check_cond(alias_ty_id, sym_span, *cond_expr_id) {
                 for err in preset_errs {
                     preset_reporter::report_preset(
                         &self.compiler,
@@ -975,7 +975,7 @@ impl<'a> ConstraintResolver<'a> {
     //             let symbol = &self.compiler.symbols[sym_id ];
     //
     //             match &self.compiler.symbols[sym_id ].kind {
-    //                 SymbolKind::Type(type_id) => match &self.compiler.types[type_id ].ty
+    //                 SymbolKind::Type(ty_id) => match &self.compiler.types[ty_id ].ty
     //                 {
     //                     Type::BuiltinType(builtin_ty) => {
     //                         // If we go from symbol -> Type, that means the previous symbol can be
@@ -1015,10 +1015,10 @@ impl<'a> ConstraintResolver<'a> {
     //                     // Need a function to get this
     //                     let symbol = &self.compiler.symbols[sym_id ];
     //                     if param_name_id == symbol.name_id {
-    //                         let type_id = self.compiler.exprs[expr_id ].type_id;
+    //                         let ty_id = self.compiler.exprs[expr_id ].ty_id;
     //                         return constraints::get_type_constraints(
     //                             self.compiler,
-    //                             type_id,
+    //                             ty_id,
     //                             param_span,
     //                             false,
     //                         );
@@ -1062,7 +1062,7 @@ impl<'a> ConstraintResolver<'a> {
     //             self.infer_type_constraint_from_expr(*operand, param_name_id, param_span)
     //         }
     //         ExprHir::BinaryExpr { lhs, op, rhs } => {
-    //             let ty = &self.compiler.types[expr.type_id ].ty;
+    //             let ty = &self.compiler.types[expr.ty_id ].ty;
     //             match ty {
     //                 Type::BuiltinType(builtin_ty) => Some(builtin_ty.kind().type_constraints()),
     //                 Type::Struct(struct_def) => todo!(),
@@ -1109,7 +1109,7 @@ impl<'a> ConstraintResolver<'a> {
             let ty_span = abs_struct.fields[i].sp_ty_expr.span;
 
             for cond_expr in &struct_def.glob_conds {
-                if let Err(preset_errs) = self.check_cond(field.type_id, ty_span, *cond_expr) {
+                if let Err(preset_errs) = self.check_cond(field.ty_id, ty_span, *cond_expr) {
                     for err in preset_errs {
                         preset_reporter::report_preset(
                             &self.compiler,
@@ -1130,7 +1130,7 @@ impl<'a> ConstraintResolver<'a> {
             let ty_span = abs_struct.fields[i].sp_ty_expr.span;
 
             for cond_expr in &field.conds {
-                if let Err(preset_errs) = self.check_cond(field.type_id, ty_span, *cond_expr) {
+                if let Err(preset_errs) = self.check_cond(field.ty_id, ty_span, *cond_expr) {
                     for err in preset_errs {
                         preset_reporter::report_preset(
                             &self.compiler,
@@ -1158,7 +1158,7 @@ impl<'a> ConstraintResolver<'a> {
                     unreachable!()
                 };
                 if let Err(preset_err) = self.check_directive(
-                    field.type_id,
+                    field.ty_id,
                     abs_struct.name_span,
                     ty_span,
                     &SpannedContainerRef::new(&direct, sp_direct.span),
@@ -1186,7 +1186,7 @@ impl<'a> ConstraintResolver<'a> {
             for sp_directive in &field.directives {
                 let directive = &self.compiler.directives[sp_directive.inner];
                 if let Err(preset_err) = self.check_directive(
-                    field.type_id,
+                    field.ty_id,
                     abs_struct.name_span,
                     *field_ty_span,
                     todo!(),
@@ -1217,7 +1217,7 @@ impl<'a> ConstraintResolver<'a> {
         // Glob conds
         for (i, memb_id) in enum_def.variants.iter().enumerate() {
             let variant = self.compiler.get_variant(*memb_id);
-            if let Some(inner_id) = variant.type_id {
+            if let Some(inner_id) = variant.ty_id {
                 let ty_span = abs_enum.variants[i]
                     .sp_ty_expr
                     .as_ref()
@@ -1244,7 +1244,7 @@ impl<'a> ConstraintResolver<'a> {
         // Variant conds
         for (i, memb_id) in enum_def.variants.iter().enumerate() {
             let variant = self.compiler.get_variant(*memb_id);
-            if let Some(inner_id) = variant.type_id {
+            if let Some(inner_id) = variant.ty_id {
                 let ty_span = abs_enum.variants[i]
                     .sp_ty_expr
                     .as_ref()
@@ -1271,7 +1271,7 @@ impl<'a> ConstraintResolver<'a> {
         // Glob args
         for (i, memb_id) in enum_def.variants.iter().enumerate() {
             let variant = self.compiler.get_variant(*memb_id);
-            if let Some(inner_id) = variant.type_id {
+            if let Some(inner_id) = variant.ty_id {
                 let ty_span = abs_enum.variants[i]
                     .sp_ty_expr
                     .as_ref()
@@ -1305,7 +1305,7 @@ impl<'a> ConstraintResolver<'a> {
         // Variant args
         for (i, memb_id) in enum_def.variants.iter().enumerate() {
             let variant = self.compiler.get_variant(*memb_id);
-            if let Some(inner_id) = variant.type_id {
+            if let Some(inner_id) = variant.ty_id {
                 let abs_variant = &abs_enum.variants[i];
                 let variant_ty_span = abs_variant
                     .sp_ty_expr
@@ -1339,15 +1339,26 @@ impl<'a> ConstraintResolver<'a> {
     }
 
     // TODO: Type alignment with the used function
+    //NOTE: The goal is to check that all conditions align with the
+    // parent's type
+    //
+    // Invariants:
+    // - Every expr must evaluate to a boolean in the end
+    // - `self` must be tracked for valid usage (Would this be innate snice it alread takes the
+    // type?)
     fn check_cond(
         &self,
         parent_ty_id: TypeId,
         parent_span: SourceSpan,
         cond_expr_id: ExprId,
     ) -> Result<(), Vec<PresetErr>> {
-        // let cond_expr = &self.compiler.exprs[cond_expr_id ];
+        let cond_expr = &self.compiler.exprs[cond_expr_id];
+
+        // I think we do need to go inside the exp_hirs and check for self, unless we want to store
+        // that as flags (store it as flags)
+        todo!()
         //
-        // // if visited.contains(&field.type_id) {
+        // // if visited.contains(&field.ty_id) {
         // //     if spanned_directive.arg.has_restrictions() {
         // //         let name = self.interner.extract_utf8_str(symbol.name_id );
         // //
@@ -1364,7 +1375,7 @@ impl<'a> ConstraintResolver<'a> {
         // match &cond_expr.expr_hir {
         //     ExprHir::Call { caller: callee_expr_id, args: arg_expr_ids } => {
         //         let callee = &self.compiler.exprs[callee_expr_id ];
-        //         let ty = &self.compiler.types[callee.type_id ].ty;
+        //         let ty = &self.compiler.types[callee.ty_id ].ty;
         //
         //         match ty {
         //             Type::Func(func_def) => {
@@ -1439,7 +1450,7 @@ impl<'a> ConstraintResolver<'a> {
         //                 // corresponding argument
         //                 for (i, param) in alias_def.params.iter().enumerate() {
         //                     let constraint_flags =
-        //                         match self.compiler.types[param.type_id ].ty {
+        //                         match self.compiler.types[param.ty_id ].ty {
         //                             Type::Constrained(constraint) => constraint,
         //                             // Type::BuiltinType(builtin_type) => todo!(),
         //                             // Type::Struct(struct_def) => todo!(),
@@ -1452,7 +1463,7 @@ impl<'a> ConstraintResolver<'a> {
         //                         };
         //
         //                     let arg_expr_id = arg_expr_ids[i];
-        //                     let arg_ty_id = &self.compiler.exprs[arg_expr_id ].type_id;
+        //                     let arg_ty_id = &self.compiler.exprs[arg_expr_id ].ty_id;
         //
         //                     dbg!(&self.compiler.types[arg_ty_id ]);
         //                     panic!();
@@ -1487,7 +1498,7 @@ impl<'a> ConstraintResolver<'a> {
         //     ExprHir::Var(sym_id) => {
         //         let sym = &self.compiler.symbols[sym_id ];
         //         match sym.kind {
-        //             SymbolKind::Type(type_id) => match &self.compiler.types[type_id ].ty
+        //             SymbolKind::Type(ty_id) => match &self.compiler.types[ty_id ].ty
         //             {
         //                 Type::Func(func_def) => {
         //                     // Anything used in a condition must return a boolean
@@ -1531,8 +1542,8 @@ impl<'a> ConstraintResolver<'a> {
         //                 Type::Constrained(type_constraint) => todo!(),
         //             },
         //             SymbolKind::Val(_) | SymbolKind::Unknown => {
-        //                 let type_id = &self.compiler.val_infos[cond_expr.val_info_id].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.val_infos[cond_expr.val_info_id].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(BuiltinType::Bool) = ty {
         //                     Ok(())
@@ -1548,8 +1559,8 @@ impl<'a> ConstraintResolver<'a> {
         //     }
         //     // Only `BinaryExpr` can actually evaluate to a boolean here, just re-using the logic
         //     ExprHir::BinaryExpr { .. } | ExprHir::Unary { .. } | ExprHir::Default(..) => {
-        //         let type_id = &self.compiler.val_infos[cond_expr.val_info_id].type_id;
-        //         let ty = &self.compiler.types[type_id ].ty;
+        //         let ty_id = &self.compiler.val_infos[cond_expr.val_info_id].ty_id;
+        //         let ty = &self.compiler.types[ty_id ].ty;
         //
         //         if let Type::BuiltinType(BuiltinType::Bool) = ty {
         //             Ok(())
@@ -1561,8 +1572,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //     }
         //     ExprHir::Val(_) => {
-        //         let type_id = &self.compiler.val_infos[cond_expr.val_info_id].type_id;
-        //         let ty = &self.compiler.types[type_id ].ty;
+        //         let ty_id = &self.compiler.val_infos[cond_expr.val_info_id].ty_id;
+        //         let ty = &self.compiler.types[ty_id ].ty;
         //
         //         if let Type::BuiltinType(BuiltinType::Bool) = ty {
         //             Ok(())
@@ -1573,7 +1584,6 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //     }
         // }
-        todo!()
     }
 
     // This should really send signals
@@ -1581,7 +1591,7 @@ impl<'a> ConstraintResolver<'a> {
     //TODO: Make this a loop
     fn check_directive(
         &self,
-        type_id: TypeId,
+        ty_id: TypeId,
         parent_span: SourceSpan,
         active_span: SourceSpan,
         spanned_directive: &SpannedContainerRef<DirectiveUnparameterized>,
@@ -1590,9 +1600,9 @@ impl<'a> ConstraintResolver<'a> {
         // Making this vec makes error messages painful depending on which message failed, so it
         // needs some signal to say to stop going.
     ) -> Result<(), PresetErrReturn> {
-        match &self.compiler.types[type_id].ty {
+        match &self.compiler.types[ty_id].ty {
             Type::Struct(struct_def) => {
-                visited.push(type_id);
+                visited.push(ty_id);
 
                 // No cross module reporting so all messages are shallow in spanning
                 for memb_id in &struct_def.fields {
@@ -1600,7 +1610,7 @@ impl<'a> ConstraintResolver<'a> {
                     // Checking if one of it's variants are self referencing, or if the type from
                     // the last call stack, possibly a tuple, is self referencing the current
                     // struct.
-                    if visited.contains(&field.type_id) {
+                    if visited.contains(&field.ty_id) {
                         if spanned_directive.inner.has_restrictions() {
                             return Err(PresetErrReturn::One(PresetErr::CircularDirective {
                                 sp_classified_parent: SpannedContainer::new(
@@ -1615,14 +1625,14 @@ impl<'a> ConstraintResolver<'a> {
                         continue;
                     }
 
-                    let ty = &self.compiler.types[field.type_id].ty;
+                    let ty = &self.compiler.types[field.ty_id].ty;
                     if !matches!(ty, Type::BuiltinTypeInfo(_)) {
-                        visited.push(field.type_id);
+                        visited.push(field.ty_id);
                     }
 
                     //TODO: Needs to separate path and errors depending on fjailfjialfn path
                     self.check_directive(
-                        field.type_id,
+                        field.ty_id,
                         struct_def.name_span,
                         field.name_span,
                         spanned_directive,
@@ -1634,11 +1644,11 @@ impl<'a> ConstraintResolver<'a> {
                 Ok(())
             }
             Type::Enum(enum_def) => {
-                visited.push(type_id);
+                visited.push(ty_id);
 
                 for memb_id in &enum_def.variants {
                     let variant = self.compiler.get_variant(*memb_id);
-                    if let Some(inner) = variant.type_id {
+                    if let Some(inner) = variant.ty_id {
                         // Checking if one of it's variants are self referencing, or if the type we
                         // just came from, possibly a tuple, is referring to itself from a
                         // different context.
@@ -1677,8 +1687,8 @@ impl<'a> ConstraintResolver<'a> {
             }
             Type::BuiltinTypeInfo(builtin_info) => {
                 match &builtin_info.ty {
-                    BuiltinType::List(type_id) | BuiltinType::Set(type_id) => self.check_directive(
-                        *type_id,
+                    BuiltinType::List(ty_id) | BuiltinType::Set(ty_id) => self.check_directive(
+                        *ty_id,
                         parent_span,
                         active_span,
                         spanned_directive,
@@ -1705,7 +1715,7 @@ impl<'a> ConstraintResolver<'a> {
                         )
                     }
                     BuiltinType::Tuple(elements) => {
-                        visited.push(type_id);
+                        visited.push(ty_id);
                         for element in elements {
                             if visited.contains(&*element) {
                                 if spanned_directive.inner.has_restrictions() {
@@ -1874,20 +1884,20 @@ impl<'a> ConstraintResolver<'a> {
         //                 None => continue,
         //             };
         //
-        //             let req_type_id = self.compiler.exprs[req_expr_id ].type_id;
+        //             let req_ty_id = self.compiler.exprs[req_expr_id ].ty_id;
         //
         //             for expr_id in expr_id_args.iter().skip(1) {
-        //                 let other_type_id = self.compiler.exprs[expr_id ].type_id;
+        //                 let other_ty_id = self.compiler.exprs[expr_id ].ty_id;
         //
         //                 if !crate::resolvers::typechecker::is_same_ty(
         //                     &self.compiler.types,
-        //                     req_type_id,
-        //                     other_type_id,
+        //                     req_ty_id,
+        //                     other_ty_id,
         //                 ) {
         //                     let req_span = self.compiler.exprs[req_expr_id ].span;
         //                     let other_span = self.compiler.exprs[expr_id ].span;
         //
-        //                     let ty = &self.compiler.types[req_type_id ].ty;
+        //                     let ty = &self.compiler.types[req_ty_id ].ty;
         //
         //                     preset_errs.push(SemanticError::FuncConstraintMismatch(
         //                         *constraint,
@@ -1899,8 +1909,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //         ArgConstraint::Numeric => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(builtin_ty) = ty {
         //                     if !builtin_ty.kind().is_numeric() {
@@ -1917,8 +1927,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //         ArgConstraint::Integer => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(builtin_ty) = ty {
         //                     if !builtin_ty.kind().is_integer() {
@@ -1935,8 +1945,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //         ArgConstraint::Float => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(builtin_ty) = ty {
         //                     if !builtin_ty.kind().is_float() {
@@ -1953,8 +1963,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //         ArgConstraint::Str => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(builtin_ty) = ty {
         //                     if builtin_ty.kind() != BuiltinTypeKind::Str {
@@ -1971,8 +1981,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //         ArgConstraint::CharacterMappable => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(builtin_ty) = ty {
         //                     if !builtin_ty.kind().is_character_mappable() {
@@ -1989,8 +1999,8 @@ impl<'a> ConstraintResolver<'a> {
         //         }
         //         ArgConstraint::Bool => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 if let Type::BuiltinType(builtin_ty) = ty {
         //                     if builtin_ty.kind() != BuiltinTypeKind::Bool {
@@ -2008,15 +2018,15 @@ impl<'a> ConstraintResolver<'a> {
         //         ArgConstraint::Variadic | ArgConstraint::DynType => (),
         //         ArgConstraint::Comparable => {
         //             for expr_id in expr_id_args {
-        //                 let type_id = &self.compiler.exprs[expr_id ].type_id;
-        //                 // let ty = &self.compiler.types[type_id ].ty;
+        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
+        //                 // let ty = &self.compiler.types[ty_id ].ty;
         //
         //                 let expr_span = self.compiler.exprs[expr_id ].span;
         //                 let cond_span = self.compiler.exprs[cond_expr_id ].span;
         //
         //                 if let Err(preset_err) = constraints::check_type_constraint(
         //                     self.compiler,
-        //                     *type_id,
+        //                     *ty_id,
         //                     expr_span,
         //                     cond_span,
         //                     &mut Vec::new(),
@@ -2053,7 +2063,7 @@ impl<'a> ConstraintResolver<'a> {
         //         ArgConstraint::SameTypeAsSelf => {
         //             let parent_ty = &self.compiler.types[parent_ty_id ];
         //             for expr_id in expr_id_args.iter().skip(1) {
-        //                 let other_ty_id = self.compiler.exprs[expr_id ].type_id;
+        //                 let other_ty_id = self.compiler.exprs[expr_id ].ty_id;
         //                 let types = &self.compiler.types;
         //                 let ty = &types[parent_ty_id ];
         //                 dbg!(ty);

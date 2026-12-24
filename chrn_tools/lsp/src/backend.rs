@@ -360,8 +360,8 @@ impl Backend {
 /// Used by the completion handler to assign icons to items shown in the editor UI.
 fn symbol_completion_kind(compiler: &ChrnCompiler, sym: &Symbol) -> CompletionItemKind {
     match sym.kind {
-        SymbolKind::Type(mut type_id) => {
-            let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
+        SymbolKind::Type(mut ty_id) => {
+            let checked = compilation::walk_ty_id_deferred!(&compiler.types, ty_id);
             match &compiler.types[checked.inner].ty {
                 Type::Struct(_) | Type::Enum(_) | Type::TypeDef(_) | Type::BuiltinTypeInfo(_) => {
                     CompletionItemKind::STRUCT
@@ -376,8 +376,8 @@ fn symbol_completion_kind(compiler: &ChrnCompiler, sym: &Symbol) -> CompletionIt
             let VariableState::ValueInfo(val_info_id) = var.state else {
                 return CompletionItemKind::VARIABLE;
             };
-            let mut type_id = compiler.val_infos[val_info_id].type_id;
-            let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
+            let mut ty_id = compiler.val_infos[val_info_id].ty_id;
+            let checked = compilation::walk_ty_id_deferred!(&compiler.types, ty_id);
             match &compiler.types[checked.inner].ty {
                 Type::BuiltinTypeInfo(_) | Type::Struct(_) | Type::TypeDef(_) | Type::Enum(_) => {
                     CompletionItemKind::VARIABLE
@@ -838,7 +838,7 @@ pub(crate) fn lookup_unfinished_callee(
 pub(crate) struct ConfigCompletionCandidate {
     pub(crate) open: u32,
     pub(crate) name_start: u32,
-    pub(crate) type_id: Option<TypeId>,
+    pub(crate) ty_id: Option<TypeId>,
     pub(crate) scope_id: Option<ScopeId>,
     pub(crate) is_root: bool,
     pub(crate) configured_options: Vec<InternedIdUTF8>,
@@ -923,10 +923,10 @@ fn config_block_open_at(
 
 fn config_type_info(
     compiler: &ChrnCompiler,
-    mut type_id: TypeId,
+    mut ty_id: TypeId,
 ) -> Option<(Vec<(InternedIdUTF8, CompletionItemKind)>, ConfigSchemaKind)> {
     for _ in 0..chrn_utils::MAX_LOOPS {
-        match &compiler.types[type_id].ty {
+        match &compiler.types[ty_id].ty {
             Type::Struct(struct_def) => {
                 let members = struct_def
                     .fields
@@ -953,8 +953,8 @@ fn config_type_info(
                     .collect();
                 return Some((members, ConfigSchemaKind::Enum));
             }
-            Type::TypeDef(type_def) => type_id = type_def.type_id,
-            Type::Deferred(inner) => type_id = *inner,
+            Type::TypeDef(type_def) => ty_id = type_def.ty_id,
+            Type::Deferred(inner) => ty_id = *inner,
             Type::BuiltinTypeInfo(_)
             | Type::Func(_)
             | Type::Alias(_)
@@ -984,19 +984,19 @@ fn configured_option_names(
         .collect()
 }
 
-fn config_member_type_id(
+fn config_member_ty_id(
     member: &compilation::semantic::hir::hir_impls::ConfigMember,
 ) -> Option<TypeId> {
     match &member.meta {
-        ConfigMemberMetadataKind::Complex(meta) => meta.linked_memb_type_id,
+        ConfigMemberMetadataKind::Complex(meta) => meta.linked_memb_ty_id,
         ConfigMemberMetadataKind::Override(_) => None,
     }
 }
 
-fn config_root_type_id(compiler: &ChrnCompiler, cfg_root: &ConfigRoot) -> Option<TypeId> {
+fn config_root_ty_id(compiler: &ChrnCompiler, cfg_root: &ConfigRoot) -> Option<TypeId> {
     cfg_root
         .linked_sym_id
-        .map(|sym_id| compiler.extract_type_id(sym_id))
+        .map(|sym_id| compiler.extract_ty_id(sym_id))
 }
 
 fn config_candidate_for_member(
@@ -1019,7 +1019,7 @@ fn config_candidate_for_member(
         candidates.push(ConfigCompletionCandidate {
             open,
             name_start: member.common.name_span.start,
-            type_id: config_member_type_id(member),
+            ty_id: config_member_ty_id(member),
             scope_id: config_namespace_scope_id(state, compiler, member.common.name_span),
             is_root: false,
             configured_options: configured_option_names(compiler, &member.stmts),
@@ -1148,8 +1148,8 @@ fn config_completion_candidate(
         candidates.push(ConfigCompletionCandidate {
             open,
             name_start: root_name_span.start,
-            type_id: matches!(root_meta, ConfigRootMetadataKind::Complex)
-                .then(|| config_root_type_id(compiler, cfg_root))
+            ty_id: matches!(root_meta, ConfigRootMetadataKind::Complex)
+                .then(|| config_root_ty_id(compiler, cfg_root))
                 .flatten(),
             scope_id: matches!(root_meta, ConfigRootMetadataKind::Override)
                 .then(|| {
@@ -1350,8 +1350,8 @@ pub(crate) fn config_completion_items(
             .collect();
     }
 
-    let (members, root_schema_kind) = match candidate.type_id {
-        Some(type_id) => match config_type_info(compiler, type_id) {
+    let (members, root_schema_kind) = match candidate.ty_id {
+        Some(ty_id) => match config_type_info(compiler, ty_id) {
             Some(info) => info,
             None if !candidate.is_root => (Vec::new(), ConfigSchemaKind::Member),
             None => return Vec::new(),

@@ -22,15 +22,15 @@ pub(crate) const CONST_VALUE_EXPECTED: &str = "Should have a const value";
 /// Metadata over `Value`
 #[derive(Debug, Clone)]
 pub struct ValueInfo {
-    pub type_id: TypeId,
+    pub ty_id: TypeId,
     pub expr_id: ExprId,
     pub const_val_id: Option<ValueId>,
 }
 
 impl ValueInfo {
-    pub fn new(type_id: TypeId, expr_id: ExprId, const_val_id: Option<ValueId>) -> ValueInfo {
+    pub fn new(ty_id: TypeId, expr_id: ExprId, const_val_id: Option<ValueId>) -> ValueInfo {
         ValueInfo {
-            type_id,
+            ty_id,
             expr_id,
             const_val_id,
         }

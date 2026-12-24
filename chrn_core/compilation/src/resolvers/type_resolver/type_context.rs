@@ -7,7 +7,7 @@ use chrn_utils::{
 };
 
 use crate::{
-    chrn_config::ChrnConfig, resolvers::resolver_env::ResolverEnv, chrn_compiler::ChrnCompiler,
+    chrn_compiler::ChrnCompiler, chrn_config::ChrnConfig, resolvers::resolver_env::ResolverEnv,
     semantic::compilation_unit::CompilationUnit,
 };
 
@@ -41,7 +41,7 @@ impl TypeContext {
         }
     }
 
-    // This explanation is confusing!
+    // This explanation is confusing! You're right it is kinda confusing.
     /// Takes the symbol that is pending and the expression that is pending.
     /// This method is intended to prevent boiler-plate of checking if the symbol exists inside
     /// `pending_exprs` each time

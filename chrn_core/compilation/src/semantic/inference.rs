@@ -25,14 +25,14 @@ pub(crate) fn infer_type_from_func_specific(ty: FuncSpecificType) -> TypeId {
 
 /// Infers a type using `ValueId`
 pub(crate) fn infer_type_from_val_id(compiler: &mut ChrnCompiler, val_id: ValueId) -> TypeId {
-    let (type_id, depth) = infer_val_type_and_list_depth(compiler, &compiler.vals[val_id]);
-    wrap_in_list_types(compiler, type_id, depth)
+    let (ty_id, depth) = infer_val_type_and_list_depth(compiler, &compiler.vals[val_id]);
+    wrap_in_list_types(compiler, ty_id, depth)
 }
 
 /// Infers a type using `Value`
 pub(crate) fn infer_type_from_val(compiler: &mut ChrnCompiler, val: &Value) -> TypeId {
-    let (type_id, depth) = infer_val_type_and_list_depth(compiler, val);
-    wrap_in_list_types(compiler, type_id, depth)
+    let (ty_id, depth) = infer_val_type_and_list_depth(compiler, val);
+    wrap_in_list_types(compiler, ty_id, depth)
 }
 
 /// Returns (`TypeId`, depth)
@@ -52,9 +52,9 @@ fn infer_val_type_and_list_depth(compiler: &ChrnCompiler, val: &Value) -> (TypeI
         depth += 1;
     }
 
-    let type_id = match val {
-        Value::ArbitraryInt(kind) => kind.type_id(),
-        Value::ArbitraryFloat(kind) => kind.type_id(),
+    let ty_id = match val {
+        Value::ArbitraryInt(kind) => kind.ty_id(),
+        Value::ArbitraryFloat(kind) => kind.ty_id(),
         Value::Bool(_) => compiler_consts::CORE_BOOL,
         Value::Char(_) => compiler_consts::CORE_CHAR,
         // May removeee
@@ -67,24 +67,24 @@ fn infer_val_type_and_list_depth(compiler: &ChrnCompiler, val: &Value) -> (TypeI
         // Previous loop makes this impossible
         Value::List(_) => unreachable!(),
     };
-    (type_id, depth)
+    (ty_id, depth)
 }
 
 /// Returns `TypeId`, wrapped with type `List` `depth` times, iff `depth` > 0
-fn wrap_in_list_types(compiler: &mut ChrnCompiler, mut type_id: TypeId, depth: usize) -> TypeId {
+fn wrap_in_list_types(compiler: &mut ChrnCompiler, mut ty_id: TypeId, depth: usize) -> TypeId {
     for _ in 0..depth {
-        type_id = compiler.push_ty(TypeInfo::new(
-            Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(type_id))),
+        ty_id = compiler.push_ty(TypeInfo::new(
+            Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(ty_id))),
             compiler.intrinsic_registry.core_mod_id,
         ));
     }
-    type_id
+    ty_id
 }
 
 /// Attempts to infer a type using known binary-op semantics
 pub(crate) fn infer_type_from_binary_op(
-    lhs_type_id: TypeId,
-    rhs_type_id: TypeId,
+    lhs_ty_id: TypeId,
+    rhs_ty_id: TypeId,
     lhs_is_unknown: bool,
     op: BinaryOp,
     rhs_is_unknown: bool,
@@ -95,9 +95,9 @@ pub(crate) fn infer_type_from_binary_op(
             if lhs_is_unknown && rhs_is_unknown {
                 None
             } else if rhs_is_unknown {
-                Some(lhs_type_id)
+                Some(lhs_ty_id)
             } else {
-                Some(rhs_type_id)
+                Some(rhs_ty_id)
             }
         }
         BinaryOp::Greater
@@ -113,9 +113,9 @@ pub(crate) fn infer_type_from_binary_op(
                 // If it's BIT* it's most likely some integer
                 Some(compiler_consts::CORE_I64)
             } else if rhs_is_unknown {
-                Some(lhs_type_id)
+                Some(lhs_ty_id)
             } else {
-                Some(rhs_type_id)
+                Some(rhs_ty_id)
             }
         }
         BinaryOp::BitRightShift | BinaryOp::BitLeftShift | BinaryOp::BitXor => {

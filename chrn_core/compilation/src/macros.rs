@@ -8,12 +8,12 @@
 ///
 /// A panic from this means that an internal developer error occurred while assigning deferred types.
 #[macro_export]
-macro_rules! walk_type_id_deferred {
-    ($type_arena:expr, $type_id:ident) => {{
+macro_rules! walk_ty_id_deferred {
+    ($type_arena:expr, $ty_id:ident) => {{
         let mut abort = true;
         for _ in 0..chrn_utils::MAX_LOOPS {
-            match &$type_arena[$type_id].ty {
-                $crate::semantic::hir::hir_concepts::Type::Deferred(inner) => $type_id = *inner,
+            match &$type_arena[$ty_id].ty {
+                $crate::semantic::hir::hir_concepts::Type::Deferred(inner) => $ty_id = *inner,
                 _ => {
                     abort = false;
                     break;
@@ -25,6 +25,6 @@ macro_rules! walk_type_id_deferred {
             chrn_utils::loop_abort!()
         }
 
-        chrn_utils::utils::containers::CheckedContainer::new($type_id)
+        chrn_utils::utils::containers::CheckedContainer::new($ty_id)
     }};
 }

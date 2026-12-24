@@ -55,7 +55,7 @@ impl<'a> FloatOperand<'a> {
 
 impl ArbitraryFloatKind {
     /// Returns compile-time `TypeId` for `Self`.
-    pub const fn type_id(&self) -> TypeId {
+    pub const fn ty_id(&self) -> TypeId {
         match self {
             Self::F64(_) => compiler_consts::CORE_F64,
             Self::BigFloat(_) => compiler_consts::CORE_BIGFLOAT,

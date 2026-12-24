@@ -1931,9 +1931,9 @@ impl<'a> RefCollector<'a> {
 
         match sym.kind {
             SymbolKind::Namespace => self.push_namespace(span, sym_id, sym),
-            SymbolKind::Type(type_id) => {
+            SymbolKind::Type(ty_id) => {
                 self.map.push((span, SemanticEntity::Symbol(sym_id)));
-                PathCursor::Type(type_id)
+                PathCursor::Type(ty_id)
             }
             SymbolKind::Variable(var_id) => {
                 self.map.push((span, SemanticEntity::Symbol(sym_id)));
@@ -1960,7 +1960,7 @@ impl<'a> RefCollector<'a> {
         let from_parent = parent.map(|cursor| match cursor {
             PathCursor::Module(mod_id) => self.segment_in_module(name.span, name.inner, mod_id),
             PathCursor::Scope(scope) => self.segment_in_scope(name.span, name.inner, scope),
-            PathCursor::Type(type_id) => self.segment_in_type(name.span, name.inner, type_id),
+            PathCursor::Type(ty_id) => self.segment_in_type(name.span, name.inner, ty_id),
             PathCursor::Opaque => PathCursor::Opaque,
         });
 
@@ -2108,7 +2108,7 @@ impl RefCollector<'_> {
             cursor = match cursor {
                 PathCursor::Module(mod_id) => self.segment_in_module(seg.span, name_id, mod_id),
                 PathCursor::Scope(scope) => self.segment_in_scope(seg.span, name_id, scope),
-                PathCursor::Type(type_id) => self.segment_in_type(seg.span, name_id, type_id),
+                PathCursor::Type(ty_id) => self.segment_in_type(seg.span, name_id, ty_id),
                 PathCursor::Opaque => PathCursor::Opaque,
             };
         }
@@ -2167,12 +2167,12 @@ impl RefCollector<'_> {
         &mut self,
         span: SourceSpan,
         name_id: InternedIdUTF8,
-        type_id: TypeId,
+        ty_id: TypeId,
     ) -> PathCursor {
         let compiler = self.compiler;
-        let (entity, member_type_id) = match member_lookup::lookup_member(
+        let (entity, member_ty_id) = match member_lookup::lookup_member(
             compiler,
-            type_id,
+            ty_id,
             name_id,
             MemberLookupPattern::NoRestrictions,
         ) {
@@ -2203,11 +2203,11 @@ impl RefCollector<'_> {
                         }
                     }
                 };
-                (entity, compiler.get_type_id_from_memb_id(memb_id))
+                (entity, compiler.get_ty_id_from_memb_id(memb_id))
             }
-            MemberLookupResult::ImpossibleTypeMemberAccess(resolved_type_id)
+            MemberLookupResult::ImpossibleTypeMemberAccess(resolved_ty_id)
                 if matches!(
-                    compiler.types[resolved_type_id].ty,
+                    compiler.types[resolved_ty_id].ty,
                     Type::BuiltinTypeInfo(_)
                 ) =>
             {
@@ -2215,7 +2215,7 @@ impl RefCollector<'_> {
                 // built-in type's associated namespace scope, not in member
                 // arenas like struct fields do.
                 let member_sym_id = compiler
-                    .get_sym_id_from_type_id(resolved_type_id)
+                    .get_sym_id_from_ty_id(resolved_ty_id)
                     .and_then(|sym_id| match compiler.syms[sym_id].associated_scope {
                         Some(AssociatedScopeKind::Scope(scope_id)) => Some(scope_id),
                         _ => None,
@@ -2241,8 +2241,8 @@ impl RefCollector<'_> {
         };
 
         self.map.push((span, entity));
-        match member_type_id {
-            Some(type_id) => PathCursor::Type(type_id),
+        match member_ty_id {
+            Some(ty_id) => PathCursor::Type(ty_id),
             None => PathCursor::Opaque,
         }
     }
@@ -2274,7 +2274,7 @@ impl RefCollector<'_> {
         let VariableState::ValueInfo(val_info_id) = self.compiler.vars[var_id].state else {
             return None;
         };
-        Some(self.compiler.val_infos[val_info_id].type_id)
+        Some(self.compiler.val_infos[val_info_id].ty_id)
     }
 
     /// Walks a `complex->` config block and its nested members.

@@ -304,14 +304,14 @@ fn namespaced_builtins() -> Vec<(String, TypeId)> {
 }
 
 /// The scope a built-in's symbol owns, which is where its intrinsic constants live.
-fn ns_scope_of(compiler: &ChrnCompiler, type_id: TypeId) -> ScopeId {
+fn ns_scope_of(compiler: &ChrnCompiler, ty_id: TypeId) -> ScopeId {
     let sym_id = compiler
-        .get_sym_id_from_type_id(type_id)
+        .get_sym_id_from_ty_id(ty_id)
         .expect("expected a builtin symbol id");
 
     match compiler.syms[sym_id].associated_scope {
         Some(AssociatedScopeKind::Scope(scope_id)) => scope_id,
-        other => panic!("builtin at {type_id:?} owns no namespace scope, got {other:?}"),
+        other => panic!("builtin at {ty_id:?} owns no namespace scope, got {other:?}"),
     }
 }
 
@@ -327,8 +327,8 @@ fn scope_core_type_namespace_test() {
     let bytes_id = intern::INTERNED_BYTES_UPPER.into_tagged::<UTF8Tag>();
     let tab_id = intern::INTERNED_TAB_UPPER.into_tagged::<UTF8Tag>();
 
-    for (name, type_id) in namespaced_builtins() {
-        let scope_id = ns_scope_of(&compiler, type_id);
+    for (name, ty_id) in namespaced_builtins() {
+        let scope_id = ns_scope_of(&compiler, ty_id);
         // `f128`, `bool`, and pointer types carry width metadata without MAX bounds;
         // `uptr` also carries MIN, and `str` carries shared constants rather than bounds.
         let bounds_to_check = if name == "f128" || name == "bool" || name == "iptr" {

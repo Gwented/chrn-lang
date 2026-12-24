@@ -36,15 +36,15 @@ pub enum MemberLookupResult {
 /// Collects all members if possible from a given type id
 ///
 /// Return type is empty if the given type cannot carry members
-pub fn collect_members(compiler: &ChrnCompiler, mut current_type_id: TypeId) -> Vec<MemberId> {
+pub fn collect_members(compiler: &ChrnCompiler, mut current_ty_id: TypeId) -> Vec<MemberId> {
     for _ in 0..chrn_utils::MAX_LOOPS {
-        match &compiler.types[current_type_id].ty {
+        match &compiler.types[current_ty_id].ty {
             Type::Struct(struct_def) => return id_tags::clone_vec_untagged(&struct_def.fields),
             Type::Enum(enum_def) => return id_tags::clone_vec_untagged(&enum_def.variants),
             // Count members as params or maybe attach a variant?
             // Should this?
-            Type::TypeDef(type_def) => current_type_id = type_def.type_id,
-            Type::Deferred(inner) => current_type_id = *inner,
+            Type::TypeDef(type_def) => current_ty_id = type_def.ty_id,
+            Type::Deferred(inner) => current_ty_id = *inner,
             Type::Func(_)
             | Type::Alias(_)
             | Type::BuiltinTypeInfo(_)
@@ -66,16 +66,16 @@ pub fn collect_members(compiler: &ChrnCompiler, mut current_type_id: TypeId) -> 
 /// Look for the identifier given as a member for the given `TypeId`
 pub fn lookup_member(
     compiler: &ChrnCompiler,
-    mut current_type_id: TypeId,
+    mut current_ty_id: TypeId,
     target_name_id: InternedIdUTF8,
     lookup_pat: MemberLookupPattern,
 ) -> MemberLookupResult {
     // Should probably have own `IncompatibleMemberLookup` result
     for _ in 0..chrn_utils::MAX_LOOPS {
-        match &compiler.types[current_type_id].ty {
+        match &compiler.types[current_ty_id].ty {
             Type::BuiltinTypeInfo(_) | Type::Boundaries(_) | Type::Alias(_) | Type::Func(_) => {
                 // Members/Methods do not exist for types yet
-                return MemberLookupResult::ImpossibleTypeMemberAccess(current_type_id);
+                return MemberLookupResult::ImpossibleTypeMemberAccess(current_ty_id);
             }
             Type::Struct(struct_def) => {
                 for memb_id in &struct_def.fields {
@@ -85,7 +85,7 @@ pub fn lookup_member(
                     }
                 }
 
-                return MemberLookupResult::MemberNotFoundInType(current_type_id);
+                return MemberLookupResult::MemberNotFoundInType(current_ty_id);
             }
             Type::Enum(enum_def) => {
                 for memb_id in &enum_def.variants {
@@ -95,16 +95,16 @@ pub fn lookup_member(
                     }
                 }
 
-                return MemberLookupResult::MemberNotFoundInType(current_type_id);
+                return MemberLookupResult::MemberNotFoundInType(current_ty_id);
             }
             // Since typedefs themselves are just fields, we need to treat this as an entry-point to
             // get to the inner type. Given x: State, when the `x` is seen seen it ignores it and
-            // skips to the internal type_id field, just like defer does but this is guaranteed to
+            // skips to the internal ty_id field, just like defer does but this is guaranteed to
             // be one layer.
-            Type::TypeDef(type_def) => current_type_id = type_def.type_id,
+            Type::TypeDef(type_def) => current_ty_id = type_def.ty_id,
             // WARN: DANGEROUS
-            Type::Deferred(inner_type_id) => current_type_id = *inner_type_id,
-            Type::Unknown => return MemberLookupResult::Unknown(current_type_id),
+            Type::Deferred(inner_ty_id) => current_ty_id = *inner_ty_id,
+            Type::Unknown => return MemberLookupResult::Unknown(current_ty_id),
         }
     }
     loop_abort!()

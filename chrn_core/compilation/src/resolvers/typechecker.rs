@@ -25,7 +25,7 @@ use crate::{
         },
         values::Value,
     },
-    walk_type_id_deferred,
+    walk_ty_id_deferred,
 };
 
 //TODO: Need to figure out if these functions shoudl default to ids or just get a ref to the actual
@@ -107,12 +107,12 @@ pub fn is_same_val(
 /// Returns `true` if the given `ValueId` satisfies the constraints of the given `TypeId`
 pub fn check_val_aligns_with_ty(
     compiler: &ChrnCompiler,
-    mut required_type_id: TypeId,
+    mut required_ty_id: TypeId,
     constrained_val_id: ValueId,
 ) -> bool {
     loop {
-        let ground_required_type_id = Type::grind_type(&compiler.types, required_type_id);
-        let ty = &compiler.types[ground_required_type_id].ty;
+        let ground_required_ty_id = Type::grind_type(&compiler.types, required_ty_id);
+        let ty = &compiler.types[ground_required_ty_id].ty;
         let val = &compiler.vals[constrained_val_id];
         match (ty, val) {
             (Type::BuiltinTypeInfo(info), _) => {
@@ -133,7 +133,7 @@ pub fn check_val_aligns_with_ty(
             (Type::Alias(alias_def), Value::Bool(_)) => todo!(),
             (Type::TypeDef(type_def), _) => {
                 // Grind type being used initially makes this impossible to match
-                required_type_id = type_def.type_id;
+                required_ty_id = type_def.ty_id;
             }
             // Should probably be its own function like builtin
             (Type::Boundaries(type_boundary_flags), Value::ArbitraryInt(arbitrary_int_kind)) => {
@@ -204,7 +204,7 @@ pub fn check_val_aligns_with_ty_builtin(
         }
         // We probably do want nil to be a value eventually
         // BuiltinType::Nil => todo!(),
-        (BuiltinType::List(new_required_type_id), Value::List(val_info_ids)) => {
+        (BuiltinType::List(new_required_ty_id), Value::List(val_info_ids)) => {
             for val_info_id in val_info_ids.iter().copied() {
                 let Some(new_constrained_val_id) = compiler.val_infos[val_info_id].const_val_id
                 else {
@@ -213,7 +213,7 @@ pub fn check_val_aligns_with_ty_builtin(
                 // Need to at least return the val info failed at
                 if !check_val_aligns_with_ty(
                     compiler,
-                    *new_required_type_id,
+                    *new_required_ty_id,
                     new_constrained_val_id,
                 ) {
                     return false;
@@ -224,21 +224,21 @@ pub fn check_val_aligns_with_ty_builtin(
         // NOTE: Map may be counted as a type `Tuple<k, v>` where all it expects is a len 2 tuple, instead
         // of getting it's own syntax. It would be more so, a 2 len tuple CAN be a map, but it is
         // still just a tuple, it's only a map when it needs to be.
-        (BuiltinType::Map(type_id, type_id1), _) => todo!(),
+        (BuiltinType::Map(ty_id, ty_id1), _) => todo!(),
         // Maybe not sets as values we'll see
-        (BuiltinType::Set(type_id), _) => todo!(),
-        (BuiltinType::Tuple(type_ids), Value::Tuple(val_info_ids)) => {
-            if type_ids.len() != val_info_ids.len() {
+        (BuiltinType::Set(ty_id), _) => todo!(),
+        (BuiltinType::Tuple(ty_ids), Value::Tuple(val_info_ids)) => {
+            if ty_ids.len() != val_info_ids.len() {
                 return false;
             }
-            for (new_required_type_id, &val_info_id) in type_ids.iter().zip(val_info_ids) {
+            for (new_required_ty_id, &val_info_id) in ty_ids.iter().zip(val_info_ids) {
                 let Some(new_constrained_val_id) = compiler.val_infos[val_info_id].const_val_id
                 else {
                     return false;
                 };
                 if !check_val_aligns_with_ty(
                     compiler,
-                    *new_required_type_id,
+                    *new_required_ty_id,
                     new_constrained_val_id,
                 ) {
                     return false;
@@ -267,8 +267,8 @@ pub fn check_val_aligns_with_ty_builtin(
 /// Returns `true` if both types are the same
 pub fn is_same_ty(types: &Arena<TypeInfo, TypeId>, mut a_id: TypeId, mut b_id: TypeId) -> bool {
     loop {
-        let checked_a = walk_type_id_deferred!(types, a_id);
-        let checked_b = walk_type_id_deferred!(types, b_id);
+        let checked_a = walk_ty_id_deferred!(types, a_id);
+        let checked_b = walk_ty_id_deferred!(types, b_id);
 
         let a_ty = &types[checked_a.inner].ty;
         let b_ty = &types[checked_b.inner].ty;
@@ -362,33 +362,33 @@ where
             sym.kind.to_flat() == expected_sym
         }
         ExpectedKind::Type(expected) => {
-            let Some(type_id) = compiler.get_type_id_from_sym_id(sym_id) else {
+            let Some(ty_id) = compiler.get_ty_id_from_sym_id(sym_id) else {
                 return false;
             };
-            is_expected_ty(compiler, expected, type_id)
+            is_expected_ty(compiler, expected, ty_id)
         }
     }
 }
 
 /// Returns `true` if the expected `ExpectedKindType` aligns with the given `TypeId`.
 /// Type version of `is_expected`
-pub fn is_expected_ty<E>(compiler: &ChrnCompiler, expected: E, type_id: TypeId) -> bool
+pub fn is_expected_ty<E>(compiler: &ChrnCompiler, expected: E, ty_id: TypeId) -> bool
 where
     E: Into<ExpectedKindType>,
 {
     match expected.into() {
-        ExpectedKindType::AnyBuiltin => compiler.check_builtin(type_id),
+        ExpectedKindType::AnyBuiltin => compiler.check_builtin(ty_id),
         ExpectedKindType::Kind(TypeKind::Boundaries(expected_boundaries)) => {
-            let Some(boundaries) = Type::boundaries(compiler, type_id) else {
+            let Some(boundaries) = Type::boundaries(compiler, ty_id) else {
                 return false;
             };
             boundaries.overlaps(expected_boundaries)
         }
         ExpectedKindType::Callable => {
-            let given_kind = Type::to_kind(compiler, type_id);
+            let given_kind = Type::to_kind(compiler, ty_id);
             given_kind == TypeKind::Func || given_kind == TypeKind::Alias
         }
-        ExpectedKindType::Kind(expected_ty) => Type::to_kind(compiler, type_id) == expected_ty,
+        ExpectedKindType::Kind(expected_ty) => Type::to_kind(compiler, ty_id) == expected_ty,
     }
 }
 
@@ -396,8 +396,8 @@ where
 /// Fields and variants encode the same type semantics so this is shared.
 ///
 /// Returns `true` if the type is a valid field or variant candidate, `false` if invalid
-pub fn check_field_or_variant(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> bool {
-    let checked = walk_type_id_deferred!(types, type_id);
+pub fn check_field_or_variant(types: &Arena<TypeInfo, TypeId>, mut ty_id: TypeId) -> bool {
+    let checked = walk_ty_id_deferred!(types, ty_id);
     match &types[checked.inner].ty {
         Type::Struct(_) | Type::Enum(_) | Type::BuiltinTypeInfo(_) => true,
         Type::Unknown | Type::Boundaries(_) | Type::Alias(_) | Type::TypeDef(_) | Type::Func(_) => {
@@ -411,8 +411,8 @@ pub fn check_field_or_variant(types: &Arena<TypeInfo, TypeId>, mut type_id: Type
 pub fn check_cfg_root(compiler: &ChrnCompiler, sym_id: SymbolId) -> bool {
     let sym = &compiler.syms[sym_id];
     match sym.kind {
-        SymbolKind::Type(mut type_id) => {
-            let checked = walk_type_id_deferred!(&compiler.types, type_id);
+        SymbolKind::Type(mut ty_id) => {
+            let checked = walk_ty_id_deferred!(&compiler.types, ty_id);
             match &compiler.types[checked.inner].ty {
                 Type::TypeDef(_) | Type::Struct(_) | Type::Enum(_) => return true,
                 Type::BuiltinTypeInfo(_)
@@ -450,8 +450,8 @@ pub fn check_cfg_memb_override(compiler: &ChrnCompiler, sym_id: SymbolId) -> boo
 pub fn check_cfg_memb_complex(compiler: &ChrnCompiler, sym_id: SymbolId) -> bool {
     let sym = &compiler.syms[sym_id];
     match sym.kind {
-        SymbolKind::Type(mut type_id) => {
-            let checked = walk_type_id_deferred!(&compiler.types, type_id);
+        SymbolKind::Type(mut ty_id) => {
+            let checked = walk_ty_id_deferred!(&compiler.types, ty_id);
             match &compiler.types[checked.inner].ty {
                 Type::TypeDef(_) | Type::Struct(_) | Type::Enum(_) => return true,
                 // Brain failing here
@@ -477,20 +477,20 @@ pub fn has_any_unknown(compiler: &ChrnCompiler, expr_id: ExprId) -> bool {
 fn has_unknown_expr(compiler: &ChrnCompiler, expr_id: ExprId, check_call_res: bool) -> bool {
     let expr = &compiler.exprs[expr_id];
     let has_unknown_input = |expr_id| has_unknown_expr(compiler, expr_id, true);
-    let type_is_unknown = || compiler.check_unknown(expr.type_id);
+    let type_is_unknown = || compiler.check_unknown(expr.ty_id);
 
     match &expr.expr_hir {
         ExprHir::LiteralVal(val_info_id) => {
-            compiler.check_unknown(compiler.val_infos[*val_info_id].type_id)
+            compiler.check_unknown(compiler.val_infos[*val_info_id].ty_id)
         }
         ExprHir::Var(sym_id) => match compiler.syms[*sym_id].kind {
-            SymbolKind::Type(type_id) => compiler.check_unknown(type_id),
+            SymbolKind::Type(ty_id) => compiler.check_unknown(ty_id),
             SymbolKind::Variable(var_id) => match compiler.vars[var_id].state {
                 VariableState::ReservedTypeSlot(_) => true,
                 VariableState::ValueInfo(val_info_id) => {
                     // A forward reference can still be pending after its declaration is resolved.
                     type_is_unknown()
-                        || compiler.check_unknown(compiler.val_infos[val_info_id].type_id)
+                        || compiler.check_unknown(compiler.val_infos[val_info_id].ty_id)
                 }
             },
             SymbolKind::Namespace | SymbolKind::ExternType(_) => false,
@@ -501,7 +501,7 @@ fn has_unknown_expr(compiler: &ChrnCompiler, expr_id: ExprId, check_call_res: bo
             // For example, add(unknown_fn(4), 5) needs to account for the nested function since if
             // it's input is unknown then the overall call is unknown.
             (check_call_res && type_is_unknown())
-                || compiler.check_unknown(compiler.exprs[*caller].type_id)
+                || compiler.check_unknown(compiler.exprs[*caller].ty_id)
                 || has_unknown_input(*caller)
                 || args.iter().copied().any(has_unknown_input)
         }

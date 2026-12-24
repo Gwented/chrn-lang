@@ -50,16 +50,16 @@ pub struct Param {
     pub sym_id: SymbolId,
     //FIX: More like "FieldId"
     //
-    pub type_id: TypeId,
+    pub ty_id: TypeId,
     // Should become SpanId maybe.
     pub ast_id: AstId,
 }
 
 impl Param {
-    pub fn new(sym_id: SymbolId, type_id: TypeId, ast_id: AstId) -> Param {
+    pub fn new(sym_id: SymbolId, ty_id: TypeId, ast_id: AstId) -> Param {
         Param {
             sym_id,
-            type_id,
+            ty_id,
             ast_id,
         }
     }
@@ -70,7 +70,7 @@ impl Param {
 #[derive(Debug)]
 pub struct ResolvedExpr {
     /// Type of expr
-    pub type_id: TypeId,
+    pub ty_id: TypeId,
     /// `ExprHir` of `self`
     pub expr_hir: ExprHir,
     /// What other exprs this expr is dependent on
@@ -87,14 +87,14 @@ pub struct ResolvedExpr {
 
 impl ResolvedExpr {
     pub fn new(
-        type_id: TypeId,
+        ty_id: TypeId,
         expr_hir: ExprHir,
         val_info_id: ValueInfoId,
         meta: ResolvedExprMetadata,
         inputs: Vec<ExprId>,
     ) -> ResolvedExpr {
         ResolvedExpr {
-            type_id,
+            ty_id,
             expr_hir,
             inputs,
             meta,

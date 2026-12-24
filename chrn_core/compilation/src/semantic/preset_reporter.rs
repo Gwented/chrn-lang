@@ -308,7 +308,7 @@ pub(crate) fn create_diag_builder_preset(
                     .add_annotation(sp_classified_ty.span, AnnotationKind::Primary, None)
             }
             LookupError::MemberNotFound {
-                searched_type_id,
+                searched_ty_id,
                 sp_searched_type_name_id,
                 not_found_name_id,
             } => {
@@ -329,7 +329,7 @@ pub(crate) fn create_diag_builder_preset(
                 );
 
                 let list_opt = EngineOptionBase::builder(EngineOption::ListAvailable(
-                    ListAvailable::new(searched_type_id, AvailableKind::Member),
+                    ListAvailable::new(searched_ty_id, AvailableKind::Member),
                 ))
                 .build();
 
@@ -433,7 +433,7 @@ pub(crate) fn create_diag_builder_preset(
                 builder
             }
             LookupError::PrivateTypeAccess {
-                sp_found_type_id,
+                sp_found_ty_id,
                 found_sym_id,
                 current_mod_id,
             } => {
@@ -459,7 +459,7 @@ pub(crate) fn create_diag_builder_preset(
                     core_msg,
                     region.src_id,
                 )
-                .add_annotation(sp_found_type_id.span, AnnotationKind::Primary, None)
+                .add_annotation(sp_found_ty_id.span, AnnotationKind::Primary, None)
                 // Redundant?
                 // If it can be exported isn't checked because private type access means it's not
                 // intrinsic, not intrinsic means it's user, user means it can be exported.
@@ -473,13 +473,13 @@ pub(crate) fn create_diag_builder_preset(
         PresetErr::Math(math_err) => match math_err {
             MathError::BinaryOpMismatch {
                 sp_lhs,
-                lhs_type_id,
+                lhs_ty_id,
                 sp_rhs,
-                rhs_type_id,
+                rhs_ty_id,
                 op,
             } => {
-                let lhs_repre = Type::canonical_repre(compiler, interner, lhs_type_id);
-                let rhs_repre = Type::canonical_repre(compiler, interner, rhs_type_id);
+                let lhs_repre = Type::canonical_repre(compiler, interner, lhs_ty_id);
+                let rhs_repre = Type::canonical_repre(compiler, interner, rhs_ty_id);
                 let core_msg = format!(
                     "type `{lhs_repre}` cannot apply `{}` to type `{rhs_repre}`",
                     op.to_classified(),
@@ -498,10 +498,10 @@ pub(crate) fn create_diag_builder_preset(
             }
             MathError::UnaryOpMismatch {
                 sp_operand,
-                operand_type_id,
+                operand_ty_id,
                 op,
             } => {
-                let operand_repre = Type::canonical_repre(compiler, interner, operand_type_id);
+                let operand_repre = Type::canonical_repre(compiler, interner, operand_ty_id);
                 let core_msg = format!(
                     "cannot apply `{}` to type `{operand_repre}`",
                     op.to_classified()
@@ -625,9 +625,9 @@ pub(crate) fn create_diag_builder_preset(
         //rather than just expected and found since it looks weird.
         PresetErr::TypeMismatch {
             expected_kind,
-            sp_found_type_id,
+            sp_found_ty_id,
         } => {
-            let found_repre = Type::canonical_repre(&compiler, interner, sp_found_type_id.inner);
+            let found_repre = Type::canonical_repre(&compiler, interner, sp_found_ty_id.inner);
             let core_msg = match expected_kind {
                 // Special wording since it looks misleading to just expect `Add` which sounds like
                 // a concrete type in framing.
@@ -645,7 +645,7 @@ pub(crate) fn create_diag_builder_preset(
                 ),
             };
             SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, region.src_id)
-                .add_annotation(sp_found_type_id.span, AnnotationKind::Primary, None)
+                .add_annotation(sp_found_ty_id.span, AnnotationKind::Primary, None)
         }
         PresetErr::TypeBoundaryBoundConflict {
             inferred: current_inferred,
@@ -799,12 +799,12 @@ pub fn type_expr_result_to_preset_err(
             Some(lookup_err.into())
         }
         TypeExprResult::PrivateTypeAccess {
-            sp_found_type_id,
+            sp_found_ty_id,
             found_sym_id,
             current_mod_id,
         } => Some(
             LookupError::PrivateTypeAccess {
-                sp_found_type_id: sp_found_type_id.clone(),
+                sp_found_ty_id: sp_found_ty_id.clone(),
                 found_sym_id: *found_sym_id,
                 current_mod_id: *current_mod_id,
             }
@@ -939,7 +939,7 @@ pub fn static_access_result_to_preset_err(
 
 // let memb_id = match member_lookup::lookup_member(
 //     self.compiler,
-//     found_type_id,
+//     found_ty_id,
 //     //TODO: CHANGE THIS
 //     sp_memb_name_id.inner,
 //     MemberLookupPattern::NoRestrictions,
@@ -949,25 +949,25 @@ pub fn static_access_result_to_preset_err(
 //     MemberLookupResult::Found(memb_id) => memb_id,
 //     lookup_res => {
 //         let src_diag = match lookup_res {
-//             MemberLookupResult::ImpossibleTypeMemberAccess(type_id) => {
+//             MemberLookupResult::ImpossibleTypeMemberAccess(ty_id) => {
 //                 //FIX: This has odd phrasing and pointers
 //                 // If we get a variable, this is matched, but the error is more so, you
 //                 // cannot use a variable in config, rather than the member
 //                 // access itself
-//                 let decl_span = self.compiler.get_span_from_type_id(todo!()).expect(
+//                 let decl_span = self.compiler.get_span_from_ty_id(todo!()).expect(
 //                     "Should have a span since it has members and was searched for",
 //                 );
 //
 //                 //FIX:
 //                 let found_type_name_id = self
 //                     .compiler
-//                     .get_name_id_from_type_id(type_id)
+//                     .get_name_id_from_ty_id(ty_id)
 //                     .expect("NOT DONE YET");
 //                 let found_name = self.interner.extract_utf8_str(found_type_name_id);
 //
 //                 let preset_err = PresetErr::Lookup(
 //                     LookupError::ImpossibleTypeMemberAccess(SpannedContainer::new(
-//                         Type::to_fmt(&self.compiler.types, type_id),
+//                         Type::to_fmt(&self.compiler.types, ty_id),
 //                         decl_span,
 //                     )),
 //                 );
@@ -998,18 +998,18 @@ pub fn static_access_result_to_preset_err(
 //                 .add_help(format!("If this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
 //                 .build()
 //             }
-//             MemberLookupResult::MemberNotFoundInType(type_id) => {
+//             MemberLookupResult::MemberNotFoundInType(ty_id) => {
 //                 let decl_span = self
 //                     .compiler
-//                     .get_span_from_type_id(todo!())
+//                     .get_span_from_ty_id(todo!())
 //                     .expect("Should have a span since it has members and was searched");
-//                 let fmtted_ty = Type::to_fmt(&self.compiler.types, type_id);
+//                 let fmtted_ty = Type::to_fmt(&self.compiler.types, ty_id);
 //
 //                 let found_type = &self.compiler.types[todo!()];
 //                 //FIX:
 //                 let found_type_name_id = self
 //                     .compiler
-//                     .get_name_id_from_type_id(type_id)
+//                     .get_name_id_from_ty_id(ty_id)
 //                     .expect("NOT DONE YET");
 //
 //                 let spans: Vec<SourceSpan> =
@@ -1028,7 +1028,7 @@ pub fn static_access_result_to_preset_err(
 //                 //     };
 //
 //                 let preset_err = PresetErr::Lookup(LookupError::MemberNotFound {
-//                     parent_type_id: type_id,
+//                     parent_ty_id: ty_id,
 //                     sp_parent_name_id: SpannedContainer::new(
 //                         found_type_name_id,
 //                         sp_path_span,
@@ -1059,11 +1059,11 @@ pub fn static_access_result_to_preset_err(
 //             // it's unknown that means a previous stage reported it more likely than
 //             // not. (Its 100%)
 //             // Um. When is this case met?
-//             MemberLookupResult::Unknown(type_id) => {
+//             MemberLookupResult::Unknown(ty_id) => {
 //                 // let var = self.compiler.get_var(found_sym_id);
 //                 // let name = self.interner.extract_utf8_str(var.name_id);
 //
-//                 // dbg!(&self.compiler.types[var.type_id ]);
+//                 // dbg!(&self.compiler.types[var.ty_id ]);
 //                 todo!("RUST_BACKTRACE=1");
 //             }
 //             MemberLookupResult::Found(_) => unreachable!(),
@@ -1087,10 +1087,10 @@ pub fn member_lookup_result_to_preset_err(
 ) -> Option<PresetErr> {
     match res {
         MemberLookupResult::Found(_) => None,
-        MemberLookupResult::ImpossibleTypeMemberAccess(type_id) => {
+        MemberLookupResult::ImpossibleTypeMemberAccess(ty_id) => {
             todo!()
         }
-        MemberLookupResult::MemberNotFoundInType(type_id) => todo!(),
-        MemberLookupResult::Unknown(type_id) => todo!(),
+        MemberLookupResult::MemberNotFoundInType(ty_id) => todo!(),
+        MemberLookupResult::Unknown(ty_id) => todo!(),
     }
 }

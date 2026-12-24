@@ -76,7 +76,7 @@ pub fn resolve_type_expr(
                 Some(SymbolLookupOutput { found_sym_id, .. }) => {
                     let found_sym = &compiler.syms[found_sym_id];
                     match found_sym.kind {
-                        SymbolKind::Type(type_id) => {
+                        SymbolKind::Type(ty_id) => {
                             let sym = &compiler.syms[found_sym_id];
 
                             // If the symbol being looked up is private and the owner isn't the current
@@ -86,8 +86,8 @@ pub fn resolve_type_expr(
                             if let SymbolOrigin::Module(mod_origin_id) = sym.sym_origin {
                                 if sym.is_priv && mod_origin_id != env.current_mod {
                                     return TypeExprResult::PrivateTypeAccess {
-                                        sp_found_type_id: SpannedContainer::new(
-                                            type_id,
+                                        sp_found_ty_id: SpannedContainer::new(
+                                            ty_id,
                                             sp_ty_expr.span,
                                         ),
                                         found_sym_id,
@@ -96,7 +96,7 @@ pub fn resolve_type_expr(
                                 }
                             }
 
-                            TypeExprResult::Type(type_id)
+                            TypeExprResult::Type(ty_id)
                         }
                         SymbolKind::Namespace | SymbolKind::Variable(_) => {
                             //TODO: Declaration span for this?
@@ -213,7 +213,7 @@ fn resolve_generic(
                 //TEST:
 
                 let sym_id = compiler.syms.make_id();
-                let type_id = compiler.types.make_id();
+                let ty_id = compiler.types.make_id();
 
                 let (interned_id, ty) = if kind == BuiltinTypeKind::List {
                     let ty = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(inner)));
@@ -232,7 +232,7 @@ fn resolve_generic(
                     true,
                     None,
                     ScopeType::Compiler,
-                    SymbolKind::Type(type_id),
+                    SymbolKind::Type(ty_id),
                 );
 
                 //WARN: Still not sure about this
@@ -240,7 +240,7 @@ fn resolve_generic(
                 compiler.types.push(ty_info);
                 compiler.syms.push(sym);
 
-                return TypeExprResult::Type(type_id);
+                return TypeExprResult::Type(ty_id);
             }
             BuiltinTypeKind::Tuple => {
                 let mut elems: Vec<TypeId> = Vec::with_capacity(generic.inputs.len());
@@ -260,7 +260,7 @@ fn resolve_generic(
                 }
 
                 let sym_id = compiler.syms.make_id();
-                let type_id = compiler.types.make_id();
+                let ty_id = compiler.types.make_id();
 
                 //WARN: Definitely not sure about this setup
                 let sym = Symbol::new(
@@ -271,7 +271,7 @@ fn resolve_generic(
                     true,
                     None,
                     ScopeType::Compiler,
-                    SymbolKind::Type(type_id),
+                    SymbolKind::Type(ty_id),
                 );
 
                 let tuple = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::Tuple(elems)));
@@ -280,7 +280,7 @@ fn resolve_generic(
                 compiler.types.push(ty_info);
                 compiler.syms.push(sym);
 
-                return TypeExprResult::Type(type_id);
+                return TypeExprResult::Type(ty_id);
             }
             BuiltinTypeKind::Map => {
                 if generic.inputs.len() != 2 {
@@ -317,7 +317,7 @@ fn resolve_generic(
 
                 //TEST: TEST:
                 let sym_id = compiler.syms.make_id();
-                let type_id = compiler.types.make_id();
+                let ty_id = compiler.types.make_id();
 
                 let sym = Symbol::new(
                     intern::INTERNED_MAP.into_tagged::<UTF8Tag>(),
@@ -329,7 +329,7 @@ fn resolve_generic(
                     // Compiler generated but user created...
                     // Not sure about this one buddy
                     ScopeType::Compiler,
-                    SymbolKind::Type(type_id),
+                    SymbolKind::Type(ty_id),
                 );
 
                 let map = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::Map(key, val)));
@@ -338,7 +338,7 @@ fn resolve_generic(
                 compiler.types.push(ty_info);
                 compiler.syms.push(sym);
 
-                return TypeExprResult::Type(type_id);
+                return TypeExprResult::Type(ty_id);
             }
             _ => (),
         },
@@ -516,9 +516,9 @@ pub fn resolve_func(
                     let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
                     res.to_binary_op_mismatch(
                         sp_lhs,
-                        lhs_expr.type_id,
+                        lhs_expr.ty_id,
                         sp_rhs,
-                        rhs_expr.type_id,
+                        rhs_expr.ty_id,
                         op,
                     )
                     .into()

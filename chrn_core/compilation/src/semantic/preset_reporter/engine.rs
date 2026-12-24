@@ -78,7 +78,7 @@ pub(super) fn exec_list_available(
     match list_available.kind {
         AvailableKind::Member => {
             let available_membs =
-                member_lookup::collect_members(compiler, *&list_available.type_id);
+                member_lookup::collect_members(compiler, *&list_available.ty_id);
 
             if available_membs.is_empty() {
                 return (builder, false);

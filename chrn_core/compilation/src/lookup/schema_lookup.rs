@@ -18,7 +18,7 @@ use crate::{
             CONST_VALUE_EXPECTED, Value, ValueInfo, ValueReduceToOptions, ValueReduceToOutput,
         },
     },
-    walk_type_id_deferred,
+    walk_ty_id_deferred,
 };
 
 #[derive(Debug)]
@@ -58,7 +58,7 @@ pub enum SchemaResult {
         /// Option schema constraints that the given type did not satisfy
         required_opt_ty: &'static OptionSchemaType,
         /// Type that failed the opt's constraints
-        invalid_type_id: TypeId,
+        invalid_ty_id: TypeId,
     },
     /// Expected a particular `OptionSchemaInputShape` but got something else
     ShapeMismatch {
@@ -80,7 +80,7 @@ pub enum SchemaResult {
     //TODO: ret value eventually
     /// Expected the given value to be the same type as the config by constraint
     /// `OptionSchemaConstraint::SameTypeAsConfig`
-    SameTypeAsConfigMismatch { cfg_type_id: TypeId },
+    SameTypeAsConfigMismatch { cfg_ty_id: TypeId },
     /// Identifier given doesn't exist for the particular schema
     UnknownOptionName,
     ValueOptionDoesNotExist {
@@ -92,16 +92,16 @@ pub enum SchemaResult {
         mismatch_target: MismatchTarget,
         // opt_target: BoundariesMismatchOptionTarget,
         expected_boundaries: TypeBoundaryFlags,
-        err_type_id: TypeId,
+        err_ty_id: TypeId,
     },
 }
 
 /// Uses `TypeId` to search for if there is a schema available to match contents against
-pub fn get_schema_from_type_id(
+pub fn get_schema_from_ty_id(
     types: &Arena<TypeInfo, TypeId>,
-    mut type_id: TypeId,
+    mut ty_id: TypeId,
 ) -> Option<&'static ConfigSchema> {
-    let checked = walk_type_id_deferred!(&types, type_id);
+    let checked = walk_ty_id_deferred!(&types, ty_id);
     match &types[checked.inner].ty {
         //TEST:
         Type::Struct(_) => config_schemas::get_cfg_schema(ConfigSchemaKind::Struct).into(),
@@ -127,7 +127,7 @@ pub fn validate_opt(
     opt_val_info_id: ValueInfoId,
     // Confirms that we are being given a const value
     opt_val_id: ValueId,
-    cfg_type_id_opt: Option<TypeId>,
+    cfg_ty_id_opt: Option<TypeId>,
 ) -> SchemaResult {
     // This messes with past conventions of opt meaning Option<T> not option option Options..
     let Some(schema_opt) = schema.get_opt(opt_name_id) else {
@@ -148,19 +148,19 @@ pub fn validate_opt(
         match opt_constraints {
             // [2]
             OptionSchemaConstraint::SameTypeAsConfig => {
-                let Some(cfg_type_id) = cfg_type_id_opt else {
+                let Some(cfg_ty_id) = cfg_ty_id_opt else {
                     return SchemaResult::SameTypeAsConfigMissingConfigType;
                 };
-                if !typechecker::check_val_aligns_with_ty(compiler, cfg_type_id, opt_val_id) {
-                    return SchemaResult::SameTypeAsConfigMismatch { cfg_type_id };
+                if !typechecker::check_val_aligns_with_ty(compiler, cfg_ty_id, opt_val_id) {
+                    return SchemaResult::SameTypeAsConfigMismatch { cfg_ty_id };
                 }
             }
             OptionSchemaConstraint::Type(opt_ty) => {
-                if !opt_ty.allows_ty(&compiler.types, opt_val_info.type_id) {
+                if !opt_ty.allows_ty(&compiler.types, opt_val_info.ty_id) {
                     return SchemaResult::TypeMismatch {
                         // err_idx: 0,
                         required_opt_ty: opt_ty,
-                        invalid_type_id: opt_val_info.type_id,
+                        invalid_ty_id: opt_val_info.ty_id,
                     };
                 }
             }
@@ -217,13 +217,13 @@ pub fn validate_opt(
                                     if let Some(restricted_val_boundaries) =
                                         restricted_val.boundaries
                                     {
-                                        let Some(cfg_type_id) = cfg_type_id_opt else {
+                                        let Some(cfg_ty_id) = cfg_ty_id_opt else {
                                             return SchemaResult::CannotSupportBoundaries {
                                                 expected_boundaries: restricted_val_boundaries,
                                             };
                                         };
                                         let Some(cfg_boundaries) =
-                                            Type::boundaries(compiler, cfg_type_id)
+                                            Type::boundaries(compiler, cfg_ty_id)
                                         else {
                                             // Config is using an option value that required boundaries
                                             return SchemaResult::CannotSupportBoundaries {
@@ -236,7 +236,7 @@ pub fn validate_opt(
                                             return SchemaResult::BoundariesMismatch {
                                                 mismatch_target: MismatchTarget::Config,
                                                 expected_boundaries: restricted_val_boundaries,
-                                                err_type_id: cfg_type_id,
+                                                err_ty_id: cfg_ty_id,
                                             };
                                         }
                                     }
@@ -303,13 +303,13 @@ pub fn validate_opt(
                                     if let Some(restricted_val_boundaries) =
                                         restricted_val.boundaries
                                     {
-                                        let Some(cfg_type_id) = cfg_type_id_opt else {
+                                        let Some(cfg_ty_id) = cfg_ty_id_opt else {
                                             return SchemaResult::CannotSupportBoundaries {
                                                 expected_boundaries: restricted_val_boundaries,
                                             };
                                         };
                                         let Some(cfg_boundaries) =
-                                            Type::boundaries(compiler, cfg_type_id)
+                                            Type::boundaries(compiler, cfg_ty_id)
                                         else {
                                             // Config is using an option value that required boundaries
                                             return SchemaResult::CannotSupportBoundaries {
@@ -325,7 +325,7 @@ pub fn validate_opt(
                                                     val_info_id: current_val_info_id,
                                                 },
                                                 expected_boundaries: restricted_val_boundaries,
-                                                err_type_id: cfg_type_id,
+                                                err_ty_id: cfg_ty_id,
                                             };
                                         }
                                     }

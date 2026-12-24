@@ -28,7 +28,7 @@ fn nested_config_without_a_member_type_still_offers_member_options() {
     let candidate = ConfigCompletionCandidate {
         open: 0,
         name_start: 0,
-        type_id: None,
+        ty_id: None,
         scope_id: None,
         is_root: false,
         configured_options: vec![chrn_utils::intern::INTERNED_IDENTS.into_tagged::<UTF8Tag>()],
@@ -701,7 +701,7 @@ fn config_option_completion_inserts_assignment_syntax() {
     let candidate = ConfigCompletionCandidate {
         open: 0,
         name_start: 0,
-        type_id: None,
+        ty_id: None,
         scope_id: None,
         is_root: false,
         configured_options: Vec::new(),

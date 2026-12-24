@@ -18,17 +18,17 @@ use crate::state::{DocumentState, SemanticEntity};
 use crate::text::position_to_offset;
 
 pub(crate) fn callable_func<'a>(compiler: &'a ChrnCompiler, sym: &Symbol) -> Option<&'a FuncDef> {
-    let mut type_id = match sym.kind {
-        SymbolKind::Type(type_id) => type_id,
+    let mut ty_id = match sym.kind {
+        SymbolKind::Type(ty_id) => ty_id,
         SymbolKind::Variable(var_id) => {
             let VariableState::ValueInfo(val_info_id) = compiler.vars[var_id].state else {
                 return None;
             };
-            compiler.val_infos[val_info_id].type_id
+            compiler.val_infos[val_info_id].ty_id
         }
         _ => return None,
     };
-    let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
+    let checked = compilation::walk_ty_id_deferred!(&compiler.types, ty_id);
     match &compiler.types[checked.inner].ty {
         Type::Func(func) => Some(func),
         _ => None,

@@ -39,7 +39,7 @@ pub enum TypeExprResult {
     SymbolNotFound(SpannedContainer<InternedIdUTF8>, AssociatedScopeKind),
     /// Symbol found but private to another module
     PrivateTypeAccess {
-        sp_found_type_id: SpannedContainer<TypeId>,
+        sp_found_ty_id: SpannedContainer<TypeId>,
         found_sym_id: SymbolId,
         current_mod_id: ModuleId,
     },
@@ -56,11 +56,11 @@ pub enum TypeExprResult {
 }
 
 impl TypeExprResult {
-    // pub fn type_id(&self) -> Option<TypeId> {
+    // pub fn ty_id(&self) -> Option<TypeId> {
     //     //TODO: Maybe give the Type variant the output as well as any others that it may be relevant
     //     //for
     //     match self {
-    //         TypeExprResult::Type(type_id) => Some(*type_id),
+    //         TypeExprResult::Type(ty_id) => Some(*ty_id),
     //         TypeExprResult::NotAType { .. }
     //         | TypeExprResult::PrivateTypeAccess { .. }
     //         | TypeExprResult::InvalidGenericArgCount { .. }

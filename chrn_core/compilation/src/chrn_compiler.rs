@@ -75,7 +75,7 @@ use crate::{
         },
         values::ValueInfo,
     },
-    walk_type_id_deferred,
+    walk_ty_id_deferred,
 };
 
 const SYMBOL_IN_ARENA_EXPECTED: &str = "Symbol ID should exist in the arena";
@@ -294,7 +294,7 @@ impl ChrnCompiler {
     pub(super) fn get_typedef(&self, sym_id: TaggedId<SymbolId, TypeDefTag>) -> &TypeDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => match &self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &self.types[*ty_id].ty {
                     Type::TypeDef(type_def) => type_def,
                     _ => unreachable!(),
                 },
@@ -309,7 +309,7 @@ impl ChrnCompiler {
     ) -> &mut TypeDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &mut self.types[*ty_id].ty {
                     Type::TypeDef(type_def) => type_def,
                     _ => unreachable!(),
                 },
@@ -324,7 +324,7 @@ impl ChrnCompiler {
     pub fn get_struct(&self, sym_id: TaggedId<SymbolId, StructTag>) -> &StructDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => match &self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &self.types[*ty_id].ty {
                     Type::Struct(struct_def) => struct_def,
                     _ => unreachable!(),
                 },
@@ -343,7 +343,7 @@ impl ChrnCompiler {
             .expect(SYMBOL_IN_ARENA_EXPECTED)
         {
             sym_info => match &mut sym_info.kind {
-                SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &mut self.types[*ty_id].ty {
                     Type::Struct(struct_def) => struct_def,
                     _ => unreachable!(),
                 },
@@ -355,7 +355,7 @@ impl ChrnCompiler {
     pub(super) fn get_func(&self, sym_id: TaggedId<SymbolId, FuncDefTag>) -> &FuncDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => match &self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &self.types[*ty_id].ty {
                     Type::Func(func_def) => func_def,
                     _ => unreachable!(),
                 },
@@ -371,7 +371,7 @@ impl ChrnCompiler {
             .expect(SYMBOL_IN_ARENA_EXPECTED)
         {
             sym_info => match &mut sym_info.kind {
-                SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &mut self.types[*ty_id].ty {
                     Type::Func(func_def) => func_def,
                     _ => unreachable!(),
                 },
@@ -386,7 +386,7 @@ impl ChrnCompiler {
     pub fn get_enum(&self, sym_id: TaggedId<SymbolId, EnumTag>) -> &EnumDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => match &self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &self.types[*ty_id].ty {
                     Type::Enum(enum_def) => enum_def,
                     _ => unreachable!(),
                 },
@@ -402,7 +402,7 @@ impl ChrnCompiler {
             .expect(SYMBOL_IN_ARENA_EXPECTED)
         {
             sym_info => match &mut sym_info.kind {
-                SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &mut self.types[*ty_id].ty {
                     Type::Enum(enum_def) => enum_def,
                     _ => unreachable!(),
                 },
@@ -414,7 +414,7 @@ impl ChrnCompiler {
     pub(super) fn get_alias(&self, sym_id: TaggedId<SymbolId, AliasTag>) -> &AliasDef {
         match &self.syms[sym_id.inner()] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => match &self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &self.types[*ty_id].ty {
                     Type::Alias(alias_def) => alias_def,
                     _ => unreachable!(),
                 },
@@ -430,7 +430,7 @@ impl ChrnCompiler {
             .expect(SYMBOL_IN_ARENA_EXPECTED)
         {
             sym_info => match &mut sym_info.kind {
-                SymbolKind::Type(type_id) => match &mut self.types[*type_id].ty {
+                SymbolKind::Type(ty_id) => match &mut self.types[*ty_id].ty {
                     Type::Alias(alias_def) => alias_def,
                     _ => unreachable!(),
                 },
@@ -706,13 +706,13 @@ impl ChrnCompiler {
     /// Extracts the type attached to a type or variable symbol.
     ///
     /// Panics when the symbol kind cannot carry a type.
-    pub fn extract_type_id(&self, sym_id: SymbolId) -> TypeId {
+    pub fn extract_ty_id(&self, sym_id: SymbolId) -> TypeId {
         match &self.syms[sym_id] {
             sym => match &sym.kind {
-                SymbolKind::Type(type_id) => *type_id,
+                SymbolKind::Type(ty_id) => *ty_id,
                 SymbolKind::Variable(var_id) => match self.vars[*var_id].state {
-                    VariableState::ReservedTypeSlot(type_id) => type_id,
-                    VariableState::ValueInfo(val_info_id) => self.val_infos[val_info_id].type_id,
+                    VariableState::ReservedTypeSlot(ty_id) => ty_id,
+                    VariableState::ValueInfo(val_info_id) => self.val_infos[val_info_id].ty_id,
                 },
                 SymbolKind::ExternType(_) | SymbolKind::Namespace => {
                     unreachable!()
@@ -723,14 +723,14 @@ impl ChrnCompiler {
 
     // Maybe return option?
     /// Attempts to get a `TypeId` out of the given symbol if possible
-    pub fn get_type_id_from_sym_id(&self, sym_id: SymbolId) -> Option<TypeId> {
+    pub fn get_ty_id_from_sym_id(&self, sym_id: SymbolId) -> Option<TypeId> {
         match &self.syms[sym_id] {
             sym_info => match &sym_info.kind {
-                SymbolKind::Type(type_id) => Some(*type_id),
+                SymbolKind::Type(ty_id) => Some(*ty_id),
                 SymbolKind::Variable(var_id) => match self.vars[*var_id].state {
-                    VariableState::ReservedTypeSlot(type_id) => Some(type_id),
+                    VariableState::ReservedTypeSlot(ty_id) => Some(ty_id),
                     VariableState::ValueInfo(val_info_id) => {
-                        Some(self.val_infos[val_info_id].type_id)
+                        Some(self.val_infos[val_info_id].ty_id)
                     }
                 },
                 SymbolKind::ExternType(_) | SymbolKind::Namespace => None,
@@ -740,8 +740,8 @@ impl ChrnCompiler {
 
     // Ok but what if this was const
     /// Attempts to get a `SymbolId` out of a `TypeId`
-    pub fn get_sym_id_from_type_id(&self, mut type_id: TypeId) -> Option<SymbolId> {
-        let checked = walk_type_id_deferred!(&self.types, type_id);
+    pub fn get_sym_id_from_ty_id(&self, mut ty_id: TypeId) -> Option<SymbolId> {
+        let checked = walk_ty_id_deferred!(&self.types, ty_id);
         match &self.types[checked.inner].ty {
             Type::Struct(struct_def) => Some(struct_def.self_id.inner()),
             Type::Enum(enum_def) => Some(enum_def.self_id.inner()),
@@ -763,24 +763,24 @@ impl ChrnCompiler {
     }
 
     /// Attempts to get a `TypeId` out of the given `MemberId` if possible
-    pub fn get_type_id_from_memb_id(&self, memb_id: MemberId) -> Option<TypeId> {
+    pub fn get_ty_id_from_memb_id(&self, memb_id: MemberId) -> Option<TypeId> {
         match &self.sym_membs[memb_id] {
-            MemberSymbolKind::Field(field_repre) => Some(field_repre.type_id),
-            MemberSymbolKind::Variant(variant_repre) => variant_repre.type_id,
+            MemberSymbolKind::Field(field_repre) => Some(field_repre.ty_id),
+            MemberSymbolKind::Variant(variant_repre) => variant_repre.ty_id,
         }
     }
 
     pub(super) fn get_sym_id_from_memb_id(&self, memb_id: MemberId) -> Option<TypeId> {
         match &self.sym_membs[memb_id] {
-            MemberSymbolKind::Field(field_repre) => Some(field_repre.type_id),
-            MemberSymbolKind::Variant(variant_repre) => variant_repre.type_id,
+            MemberSymbolKind::Field(field_repre) => Some(field_repre.ty_id),
+            MemberSymbolKind::Variant(variant_repre) => variant_repre.ty_id,
         }
     }
 
     /// Attempts to get `SourceSpan` out of the given `SymbolId`
     pub(super) fn get_span_from_sym_id(&self, sym_id: SymbolId) -> Option<SourceSpan> {
         match &self.syms[sym_id].kind {
-            SymbolKind::Type(type_id) => self.get_span_from_type_id(*type_id),
+            SymbolKind::Type(ty_id) => self.get_span_from_ty_id(*ty_id),
             SymbolKind::Variable(var_id) => match self.vars[*var_id].meta {
                 VariableMetadata::User(source_span) => source_span.into(),
                 VariableMetadata::Generated => None,
@@ -798,8 +798,8 @@ impl ChrnCompiler {
     }
 
     //TODO: Not
-    pub(super) fn get_span_from_type_id(&self, mut type_id: TypeId) -> Option<SourceSpan> {
-        let checked = walk_type_id_deferred!(&self.types, type_id);
+    pub(super) fn get_span_from_ty_id(&self, mut ty_id: TypeId) -> Option<SourceSpan> {
+        let checked = walk_ty_id_deferred!(&self.types, ty_id);
         match &self.types[checked.inner].ty {
             Type::Struct(struct_def) => struct_def.name_span.into(),
             Type::Enum(enum_def) => enum_def.name_span.into(),
@@ -819,8 +819,8 @@ impl ChrnCompiler {
     }
 
     /// If the given `TypeId` is a `BuiltinType` returns `true`, `false` otherwise
-    pub(super) fn check_builtin(&self, mut type_id: TypeId) -> bool {
-        let checked = walk_type_id_deferred!(&self.types, type_id);
+    pub(super) fn check_builtin(&self, mut ty_id: TypeId) -> bool {
+        let checked = walk_ty_id_deferred!(&self.types, ty_id);
         match &self.types[checked.inner].ty {
             Type::BuiltinTypeInfo(_) => true,
             Type::Struct(_)
@@ -838,12 +838,12 @@ impl ChrnCompiler {
     /// than one boundary encoded, otherwise returns `Some`
     ///
     /// NOTE: `TypeDef` has it's `InternedId` taken rather than it's inner type.
-    pub(super) fn get_name_id_from_type_id_with_opts(
+    pub(super) fn get_name_id_from_ty_id_with_opts(
         &self,
-        mut type_id: TypeId,
+        mut ty_id: TypeId,
         ident_opt: IdentOption,
     ) -> Option<InternedIdUTF8> {
-        let checked = walk_type_id_deferred!(&self.types, type_id);
+        let checked = walk_ty_id_deferred!(&self.types, ty_id);
 
         match &self.types[checked.inner].ty {
             Type::BuiltinTypeInfo(builtin_type) => builtin_type.ty.kind().name_id().into(),
@@ -855,7 +855,7 @@ impl ChrnCompiler {
             Type::TypeDef(type_def) => match ident_opt {
                 IdentOption::Outer => type_def.name_id.into(),
                 IdentOption::Inner => {
-                    self.get_name_id_from_type_id_with_opts(type_def.type_id, ident_opt)
+                    self.get_name_id_from_ty_id_with_opts(type_def.ty_id, ident_opt)
                 }
             },
             Type::Func(func) => func.name_id.into(),
@@ -878,8 +878,8 @@ impl ChrnCompiler {
     /// than one boundary encoded, otherwise returns `Some`
     ///
     /// NOTE: Uses `IdentOption::Default()`
-    pub(super) fn get_name_id_from_type_id(&self, mut type_id: TypeId) -> Option<InternedIdUTF8> {
-        self.get_name_id_from_type_id_with_opts(type_id, IdentOption::default())
+    pub(super) fn get_name_id_from_ty_id(&self, mut ty_id: TypeId) -> Option<InternedIdUTF8> {
+        self.get_name_id_from_ty_id_with_opts(ty_id, IdentOption::default())
     }
 
     pub(super) fn get_owner(&self, sym_id: SymbolId) -> ModuleId {
@@ -952,8 +952,8 @@ impl ChrnCompiler {
     }
 
     /// Returns `true` if the type is unknown, `false` otherwise
-    pub fn check_unknown(&self, mut type_id: TypeId) -> bool {
-        let checked = walk_type_id_deferred!(self.types, type_id);
+    pub fn check_unknown(&self, mut ty_id: TypeId) -> bool {
+        let checked = walk_ty_id_deferred!(self.types, ty_id);
         match self.types[checked.inner].ty {
             Type::Unknown => true,
             _ => false,
@@ -1221,12 +1221,12 @@ impl ChrnCompiler {
         // is_core: bool
     ) -> (SymbolId, TypeId) {
         let sym_id = self.syms.make_id();
-        let type_id = self.types.make_id();
+        let ty_id = self.types.make_id();
 
         let ty_kind = match &ty.kind {
             InstantiationTypeKind::BuiltinType(builtin_ty) => {
                 debug_assert_eq!(
-                    type_id,
+                    ty_id,
                     compiler_consts::builtin_ty_to_id(builtin_ty.kind())
                 );
                 Type::BuiltinTypeInfo(BuiltinTypeInfo::new(builtin_ty.clone()))
@@ -1248,7 +1248,7 @@ impl ChrnCompiler {
             None,
             ns_scope_id.map(AssociatedScopeKind::Scope),
             sym_origin,
-            SymbolKind::Type(type_id),
+            SymbolKind::Type(ty_id),
         );
         self.syms.push(sym);
         self.scopes[current_scope_id]
@@ -1266,7 +1266,7 @@ impl ChrnCompiler {
             self.scopes.push(scope_info);
             self.register_instantiation_bases(scope_id, ns.ns);
         }
-        (sym_id, type_id)
+        (sym_id, ty_id)
     }
     // Can't remember if this was made in the current diff or the last? Let's guess instead of looking!
 
@@ -1291,21 +1291,21 @@ impl ChrnCompiler {
             unreachable!()
         };
 
-        // let type_id = self.register_instantiation_type(current_scope_id, base, &var.ty);
-        let type_id = compiler_consts::builtin_ty_to_id(builtin_ty.kind());
+        // let ty_id = self.register_instantiation_type(current_scope_id, base, &var.ty);
+        let ty_id = compiler_consts::builtin_ty_to_id(builtin_ty.kind());
 
         let expr_id = self.exprs.make_id();
         let val_info_id = self.val_infos.make_id();
 
         let expr = ResolvedExpr::new(
-            type_id,
+            ty_id,
             ExprHir::LiteralVal(val_info_id),
             val_info_id,
             ResolvedExprMetadata::Generated,
             Vec::new(),
         );
 
-        let val_info = ValueInfo::new(type_id, expr_id, Some(self.vals.push(var.val.to_val())));
+        let val_info = ValueInfo::new(ty_id, expr_id, Some(self.vals.push(var.val.to_val())));
 
         let var_def = VarDef::new(
             sym_id.into_tagged::<VarTag>(),

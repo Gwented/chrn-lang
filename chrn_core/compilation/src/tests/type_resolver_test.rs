@@ -11,7 +11,7 @@ use crate::semantic::hir::hir_exprs::{ExprHir, ResolvedExpr};
 use crate::semantic::hir::hir_impls::ImplMemberKind;
 use crate::semantic::hir::hir_symbols::SymbolKind;
 use crate::semantic::values::ValueInfo;
-use crate::walk_type_id_deferred;
+use crate::walk_ty_id_deferred;
 use chrn_utils::id_types::{FreeExprId, TypeId, ValueId};
 use chrn_utils::source_utils::source_diagnostic::annotations::AnnotationKind;
 use chrn_utils::source_utils::source_span::SourceSpan;
@@ -115,13 +115,13 @@ fn binary_registration_keeps_its_inferred_type_while_an_operand_is_pending() {
             (rhs, lhs)
         };
         assert!(
-            compiler.check_unknown(compiler.exprs[pending_id].type_id),
+            compiler.check_unknown(compiler.exprs[pending_id].ty_id),
             "{sum}"
         );
-        assert_eq!(compiler.exprs[known_id].type_id, CORE_I64, "{sum}");
-        assert_eq!(expr.type_id, CORE_I64, "{sum}");
+        assert_eq!(compiler.exprs[known_id].ty_id, CORE_I64, "{sum}");
+        assert_eq!(expr.ty_id, CORE_I64, "{sum}");
         let val_info = &compiler.val_infos[expr.val_info_id];
-        assert_eq!(val_info.type_id, CORE_I64, "{sum}");
+        assert_eq!(val_info.ty_id, CORE_I64, "{sum}");
         assert!(val_info.const_val_id.is_none(), "{sum}");
     }
 }
@@ -346,15 +346,15 @@ fn type_resolver_simple_test() {
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "undeclared_type")
         .expect("undeclared_type symbol should exist");
-    let undeclared_type_id = match &undeclared_sym.kind {
-        SymbolKind::Type(type_id) => *type_id,
+    let undeclared_ty_id = match &undeclared_sym.kind {
+        SymbolKind::Type(ty_id) => *ty_id,
         other => panic!("undeclared_type symbol should be Type, got {:?}", other),
     };
-    let undeclared_ty = &compiler.types[undeclared_type_id].ty;
+    let undeclared_ty = &compiler.types[undeclared_ty_id].ty;
     match undeclared_ty {
         Type::TypeDef(type_def) => {
             assert_eq!(
-                type_def.type_id, CORE_UNKNOWN,
+                type_def.ty_id, CORE_UNKNOWN,
                 "undeclared_type should resolve to unknown"
             );
         }
@@ -367,15 +367,15 @@ fn type_resolver_simple_test() {
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "primitive")
         .expect(PRIMITIVE_SYMBOL_EXPECTED);
-    let primitive_type_id = match &primitive_sym.kind {
-        SymbolKind::Type(type_id) => *type_id,
+    let primitive_ty_id = match &primitive_sym.kind {
+        SymbolKind::Type(ty_id) => *ty_id,
         other => panic!("primitive symbol should be Type, got {:?}", other),
     };
-    let primitive_ty = &compiler.types[primitive_type_id].ty;
+    let primitive_ty = &compiler.types[primitive_ty_id].ty;
     match primitive_ty {
         Type::TypeDef(type_def) => {
             assert!(
-                !compiler.check_unknown(type_def.type_id),
+                !compiler.check_unknown(type_def.ty_id),
                 "primitive should resolve to a known type, not unknown"
             );
         }
@@ -404,11 +404,11 @@ fn type_resolver_simple_test() {
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "Thing")
         .expect("Thing symbol should exist");
-    let thing_type_id = match &thing_sym.kind {
-        SymbolKind::Type(type_id) => *type_id,
+    let thing_ty_id = match &thing_sym.kind {
+        SymbolKind::Type(ty_id) => *ty_id,
         other => panic!("Thing symbol should be Type, got {:?}", other),
     };
-    let thing_type = &compiler.types[thing_type_id].ty;
+    let thing_type = &compiler.types[thing_ty_id].ty;
     let thing_fields = match thing_type {
         Type::Struct(struct_def) => &struct_def.fields,
         other => panic!("Expected Thing to be a struct, got {:?}", other),
@@ -424,15 +424,15 @@ fn type_resolver_simple_test() {
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "primitive")
         .expect(PRIMITIVE_SYMBOL_EXPECTED);
-    let primitive_type_id = match &primitive_sym.kind {
-        SymbolKind::Type(type_id) => *type_id,
+    let primitive_ty_id = match &primitive_sym.kind {
+        SymbolKind::Type(ty_id) => *ty_id,
         other => panic!("primitive symbol should be Type, got {:?}", other),
     };
-    let primitive_ty = &compiler.types[primitive_type_id].ty;
+    let primitive_ty = &compiler.types[primitive_ty_id].ty;
     match primitive_ty {
         Type::TypeDef(type_def) => {
             assert!(
-                !compiler.check_unknown(type_def.type_id),
+                !compiler.check_unknown(type_def.ty_id),
                 "primitive should resolve to a known type"
             );
         }
@@ -445,15 +445,15 @@ fn type_resolver_simple_test() {
         .iter()
         .find(|s| interner.extract_utf8_str(s.name_id) == "declared_type")
         .expect("declared_type symbol should exist");
-    let declared_type_id = match &declared_type_sym.kind {
-        SymbolKind::Type(type_id) => *type_id,
+    let declared_ty_id = match &declared_type_sym.kind {
+        SymbolKind::Type(ty_id) => *ty_id,
         other => panic!("declared_type symbol should be Type, got {:?}", other),
     };
-    let declared_ty = &compiler.types[declared_type_id].ty;
+    let declared_ty = &compiler.types[declared_ty_id].ty;
     match declared_ty {
         Type::TypeDef(type_def) => {
             assert_eq!(
-                type_def.type_id, thing_type_id,
+                type_def.ty_id, thing_ty_id,
                 "declared_type should resolve to Thing struct type"
             );
         }
@@ -488,7 +488,7 @@ fn type_resolver_complex_test() {
         other => panic!("CONSTANT should be Known, got {:?}", other),
     };
     let val_info = &compiler.val_infos[val_info_id];
-    assert_eq!(val_info.type_id, CORE_I64, "CONSTANT should have i64 type");
+    assert_eq!(val_info.ty_id, CORE_I64, "CONSTANT should have i64 type");
     assert!(
         matches!(
             val_info.const_val_id.map(|id| &compiler.vals[id]),
@@ -531,7 +531,7 @@ fn type_resolver_string_concat_type_test() {
     let val_info = &compiler.val_infos[val_info_id];
 
     assert_eq!(
-        val_info.type_id, CORE_STR,
+        val_info.ty_id, CORE_STR,
         "String concat result should have str type"
     );
 }
@@ -635,7 +635,7 @@ fn type_resolver_overflowing_float_literal_becomes_bigfloat() {
 }
 
 #[test]
-fn type_resolver_literal_types_match_arbitrary_type_id() {
+fn type_resolver_literal_types_match_arbitrary_ty_id() {
     let res = resolve_single_module_with_config(
         "
         let A = 42
@@ -653,7 +653,7 @@ fn type_resolver_literal_types_match_arbitrary_type_id() {
         let name_id = res.interner.get_interned_id_from_str(name).unwrap();
         let var_def = find_user_var(&res.compiler, name_id);
         match &var_def.state {
-            VariableState::ValueInfo(val_info_id) => res.compiler.val_infos[*val_info_id].type_id,
+            VariableState::ValueInfo(val_info_id) => res.compiler.val_infos[*val_info_id].ty_id,
             _ => panic!("unexpected var state"),
         }
     };
@@ -712,8 +712,8 @@ fn assert_i64_array(
     }
 }
 
-fn concrete_type(resolution: &Resolution, mut type_id: TypeId) -> TypeId {
-    walk_type_id_deferred!(&resolution.compiler.types, type_id).inner
+fn concrete_type(resolution: &Resolution, mut ty_id: TypeId) -> TypeId {
+    walk_ty_id_deferred!(&resolution.compiler.types, ty_id).inner
 }
 
 #[test]
@@ -742,7 +742,7 @@ fn free_exprs_resolve_calls_and_non_call_expressions() {
     let call_expr = &compiler.exprs[call.inner.expect("free call should resolve")];
     assert_eq!(call_expr.meta.expect_user().span, call.span);
     assert!(matches!(call_expr.expr_hir, ExprHir::Call { .. }));
-    assert_eq!(call_expr.type_id, CORE_BOOL);
+    assert_eq!(call_expr.ty_id, CORE_BOOL);
     let call_value = call_expr
         .const_val_id(&compiler)
         .expect("static_assert should evaluate");
@@ -955,7 +955,7 @@ fn type_resolver_evaluates_immediate_and_pending_indexes() {
         };
         let val_info = &resolution.compiler.val_infos[val_info_id];
         assert_eq!(
-            concrete_type(&resolution, val_info.type_id),
+            concrete_type(&resolution, val_info.ty_id),
             CORE_CHAR,
             "{name} should have type char"
         );
@@ -1101,21 +1101,21 @@ fn assert_nested_array_value(
     }
 }
 
-fn assert_list_i64_type(resolution: &Resolution, mut type_id: TypeId, depth: usize) {
+fn assert_list_i64_type(resolution: &Resolution, mut ty_id: TypeId, depth: usize) {
     for layer in 0..depth {
-        type_id = concrete_type(resolution, type_id);
-        let Type::BuiltinTypeInfo(info) = &resolution.compiler.types[type_id].ty else {
+        ty_id = concrete_type(resolution, ty_id);
+        let Type::BuiltinTypeInfo(info) = &resolution.compiler.types[ty_id].ty else {
             panic!(
                 "expected List at layer {layer}, got {:?}",
-                resolution.compiler.types[type_id].ty
+                resolution.compiler.types[ty_id].ty
             );
         };
         let BuiltinType::List(inner) = info.ty else {
             panic!("expected List at layer {layer}, got {:?}", info.ty);
         };
-        type_id = inner;
+        ty_id = inner;
     }
-    assert_eq!(concrete_type(resolution, type_id), CORE_I64);
+    assert_eq!(concrete_type(resolution, ty_id), CORE_I64);
 }
 
 #[test]
@@ -1134,8 +1134,8 @@ fn standing_expr_resolves_pending_symbol_in_root_option() {
     .expect_ok();
 
     let (expr, value) = root_option_expr_and_value(&resolution, "values");
-    assert_list_i64_type(&resolution, expr.type_id, 1);
-    assert_list_i64_type(&resolution, value.type_id, 1);
+    assert_list_i64_type(&resolution, expr.ty_id, 1);
+    assert_list_i64_type(&resolution, value.ty_id, 1);
     assert_i64_array(&resolution.compiler, "values", value, &[4]);
 }
 
@@ -1158,13 +1158,13 @@ fn standing_expr_repairs_each_dependent_expression_tree() {
     .expect_ok();
 
     let (direct_expr, direct_value) = root_option_expr_and_value(&resolution, "direct");
-    assert_list_i64_type(&resolution, direct_expr.type_id, 1);
-    assert_list_i64_type(&resolution, direct_value.type_id, 1);
+    assert_list_i64_type(&resolution, direct_expr.ty_id, 1);
+    assert_list_i64_type(&resolution, direct_value.ty_id, 1);
     assert_i64_array(&resolution.compiler, "direct", direct_value, &[4]);
 
     let (computed_expr, computed_value) = root_option_expr_and_value(&resolution, "computed");
-    assert_list_i64_type(&resolution, computed_expr.type_id, 1);
-    assert_list_i64_type(&resolution, computed_value.type_id, 1);
+    assert_list_i64_type(&resolution, computed_expr.ty_id, 1);
+    assert_list_i64_type(&resolution, computed_value.ty_id, 1);
     assert_i64_array(&resolution.compiler, "computed", computed_value, &[1, 6]);
 }
 
@@ -1184,8 +1184,8 @@ fn standing_expr_updates_resolved_value_type() {
     .expect_ok();
 
     let (expr, value) = root_option_expr_and_value(&resolution, "values");
-    assert_list_i64_type(&resolution, expr.type_id, 1);
-    assert_list_i64_type(&resolution, value.type_id, 1);
+    assert_list_i64_type(&resolution, expr.ty_id, 1);
+    assert_list_i64_type(&resolution, value.ty_id, 1);
 }
 
 #[test]
@@ -1200,8 +1200,8 @@ fn standing_expr_preserves_nested_pending_array_layers() {
     .expect_ok();
 
     let (expr, value) = root_option_expr_and_value(&resolution, "values");
-    assert_list_i64_type(&resolution, expr.type_id, 3);
-    assert_list_i64_type(&resolution, value.type_id, 3);
+    assert_list_i64_type(&resolution, expr.ty_id, 3);
+    assert_list_i64_type(&resolution, value.ty_id, 3);
     let expected = ExpectedArrayValue::List(vec![ExpectedArrayValue::List(vec![
         ExpectedArrayValue::List(vec![ExpectedArrayValue::Int(4)]),
     ])]);
@@ -1220,8 +1220,8 @@ fn standing_expr_accepts_separately_allocated_matching_nested_lists() {
     .expect_ok();
 
     let (expr, value) = root_option_expr_and_value(&resolution, "values");
-    assert_list_i64_type(&resolution, expr.type_id, 2);
-    assert_list_i64_type(&resolution, value.type_id, 2);
+    assert_list_i64_type(&resolution, expr.ty_id, 2);
+    assert_list_i64_type(&resolution, value.ty_id, 2);
     let expected = ExpectedArrayValue::List(vec![
         ExpectedArrayValue::List(vec![ExpectedArrayValue::Int(4)]),
         ExpectedArrayValue::List(vec![ExpectedArrayValue::Int(1)]),
@@ -1295,8 +1295,8 @@ fn standing_expr_waits_for_each_pending_array_element() {
     .expect_ok();
 
     let (expr, value) = root_option_expr_and_value(&resolution, "values");
-    assert_list_i64_type(&resolution, expr.type_id, 1);
-    assert_list_i64_type(&resolution, value.type_id, 1);
+    assert_list_i64_type(&resolution, expr.ty_id, 1);
+    assert_list_i64_type(&resolution, value.ty_id, 1);
     assert_i64_array(&resolution.compiler, "values", value, &[4, 7]);
 }
 
@@ -1330,12 +1330,12 @@ fn named_comparison_type(resolution: &Resolution, name: &str) -> TypeId {
         .iter()
         .find(|symbol| resolution.interner.extract_utf8_str(symbol.name_id) == name)
         .unwrap_or_else(|| panic!("missing type declaration {name}"));
-    let SymbolKind::Type(type_id) = symbol.kind else {
+    let SymbolKind::Type(ty_id) = symbol.kind else {
         panic!("{name} must be a type declaration");
     };
-    match &resolution.compiler.types[type_id].ty {
-        Type::TypeDef(definition) => definition.type_id,
-        Type::Struct(_) | Type::Enum(_) => type_id,
+    match &resolution.compiler.types[ty_id].ty {
+        Type::TypeDef(definition) => definition.ty_id,
+        Type::Struct(_) | Type::Enum(_) => ty_id,
         other => panic!("unexpected declaration type for {name}: {other:?}"),
     }
 }
@@ -1424,7 +1424,7 @@ fn tuple_expr_preserves_order_and_resolves_forward_elements() {
             wrong_nested: Tuple<i64, Tuple<char>, char>";
     let resolution = resolve_single_module(src, Stage::Type).expect_ok();
     let compiler = &resolution.compiler;
-    let expected_type_id = named_comparison_type(&resolution, "expected");
+    let expected_ty_id = named_comparison_type(&resolution, "expected");
     let val_info = |name| {
         let name_id = resolution.interner.get_interned_id_from_str(name).unwrap();
         let VariableState::ValueInfo(id) = find_user_var(compiler, name_id).state else {
@@ -1445,9 +1445,9 @@ fn tuple_expr_preserves_order_and_resolves_forward_elements() {
                 .iter()
                 .all(|id| compiler.exprs[*id].user == Some(info.expr_id))
         );
-        for type_id in [info.type_id, expr.type_id] {
+        for ty_id in [info.ty_id, expr.ty_id] {
             assert!(
-                is_same_ty(&compiler.types, type_id, expected_type_id),
+                is_same_ty(&compiler.types, ty_id, expected_ty_id),
                 "{name}"
             );
         }
@@ -1471,12 +1471,12 @@ fn tuple_expr_preserves_order_and_resolves_forward_elements() {
         assert_eq!(nested.len(), 1);
         assert!(matches!(elem_val(nested[0]), Value::Bool(true)));
 
-        let narrower_type_id = named_comparison_type(&resolution, "narrower");
-        assert!(check_val_aligns_with_ty(compiler, narrower_type_id, val_id));
+        let narrower_ty_id = named_comparison_type(&resolution, "narrower");
+        assert!(check_val_aligns_with_ty(compiler, narrower_ty_id, val_id));
         for target in ["shorter", "wrong_order", "wrong_nested"] {
-            let target_type_id = named_comparison_type(&resolution, target);
+            let target_ty_id = named_comparison_type(&resolution, target);
             assert!(
-                !check_val_aligns_with_ty(compiler, target_type_id, val_id),
+                !check_val_aligns_with_ty(compiler, target_ty_id, val_id),
                 "{name} matched {target}"
             );
         }
@@ -1484,14 +1484,14 @@ fn tuple_expr_preserves_order_and_resolves_forward_elements() {
     let widened = val_info("WIDENED");
     assert!(is_same_ty(
         &compiler.types,
-        widened.type_id,
+        widened.ty_id,
         named_comparison_type(&resolution, "widened"),
     ));
     let from_list = val_info("FROM_LIST");
     assert!(is_same_ty(
         &compiler.types,
-        from_list.type_id,
-        expected_type_id
+        from_list.ty_id,
+        expected_ty_id
     ));
     assert_eq!(from_list.const_val_id, val_info("PENDING").const_val_id);
 }

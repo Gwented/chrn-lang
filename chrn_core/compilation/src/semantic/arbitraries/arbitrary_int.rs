@@ -19,7 +19,7 @@ pub enum ArbitraryIntKind {
 
 impl ArbitraryIntKind {
     /// Returns compile-time `TypeId` for `Self`.
-    pub const fn type_id(&self) -> TypeId {
+    pub const fn ty_id(&self) -> TypeId {
         match self {
             Self::I64(_) => compiler_consts::CORE_I64,
             Self::U64(_) => compiler_consts::CORE_U64,

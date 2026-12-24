@@ -117,26 +117,26 @@ pub(super) fn can_be_type_builtin(meta: &BuiltinTypeMetadataKind, val: &Value) -
 /// Checks given type against the constraints given
 pub(super) fn check_type_constraint(
     compiler: &ChrnCompiler,
-    type_id: TypeId,
+    ty_id: TypeId,
     ty_span: SourceSpan,
     cond_span: SourceSpan,
     visited: &mut Vec<TypeId>,
     given_constraints: TypeBoundaryFlags,
 ) -> Result<(), PresetErr> {
-    let ty = &compiler.types[type_id].ty;
+    let ty = &compiler.types[ty_id].ty;
     // And here
     match ty {
         Type::Struct(struct_def) => {
             // let symbol = &chrn_compiler.symbols[struct_def.sym_id ];
             // let ast_id = symbol.ast_id.expect("Core should not be resolved");
             // let abs_struct = &self.ast_info.get_struct(ast_id);
-            visited.push(type_id);
+            visited.push(ty_id);
 
             // No cross module reporting so all messages are shallow in spanning
             for memb_id in &struct_def.fields {
                 let field = compiler.get_field(*memb_id);
                 // Not sure if this incurs any errors this time
-                if visited.contains(&field.type_id) {
+                if visited.contains(&field.ty_id) {
                     // if spanned_directive.arg.has_restrictions() {
                     //     let name = self.interner.extract_utf8_str(symbol.name_id );
                     //
@@ -154,11 +154,11 @@ pub(super) fn check_type_constraint(
                     continue;
                 }
 
-                visited.push(field.type_id);
+                visited.push(field.ty_id);
 
                 check_type_constraint(
                     compiler,
-                    field.type_id,
+                    field.ty_id,
                     ty_span,
                     cond_span,
                     visited,
@@ -169,11 +169,11 @@ pub(super) fn check_type_constraint(
             Ok(())
         }
         Type::Enum(enum_def) => {
-            visited.push(type_id);
+            visited.push(ty_id);
 
             for memb_id in &enum_def.variants {
                 let variant = compiler.get_variant(*memb_id);
-                if let Some(inner_id) = variant.type_id {
+                if let Some(inner_id) = variant.ty_id {
                     visited.push(inner_id);
 
                     // Checking if one of it's variants are self referencing, or if the type we
@@ -259,7 +259,7 @@ pub fn make_func_instance_key(
     let mut param_types = Vec::with_capacity(arg_expr_ids.len());
     for (i, arg_expr_id) in arg_expr_ids.iter().copied().enumerate() {
         let expr = &compiler.exprs[arg_expr_id];
-        let Some(func_specific_ty) = FuncSpecificType::from_type_id(&compiler.types, expr.type_id)
+        let Some(func_specific_ty) = FuncSpecificType::from_ty_id(&compiler.types, expr.ty_id)
         else {
             return Err(MakeFuncInstanceKeyError::CouldNotCreateInstanceType(i));
         };
@@ -271,12 +271,12 @@ pub fn make_func_instance_key(
 
 pub fn get_type_constraints(
     compiler: &ChrnCompiler,
-    type_id: TypeId,
+    ty_id: TypeId,
     ty_span: SourceSpan,
     is_rec: bool,
 ) -> Option<TypeBoundaryFlags> {
     // Strike here
-    let ty = &compiler.types[type_id].ty;
+    let ty = &compiler.types[ty_id].ty;
     match ty {
         Type::BuiltinTypeInfo(builtin_info) => Some(builtin_info.ty.kind().boundaries()),
         // Is it?
@@ -289,7 +289,7 @@ pub fn get_type_constraints(
         Type::Boundaries(ty_constraint_flags) => Some(*ty_constraint_flags),
         // Wait should this?
         Type::TypeDef(type_def) => {
-            get_type_constraints(compiler, type_def.type_id, ty_span, is_rec)
+            get_type_constraints(compiler, type_def.ty_id, ty_span, is_rec)
         }
         Type::Deferred(deferred_ty_id) => {
             get_type_constraints(compiler, *deferred_ty_id, ty_span, is_rec)

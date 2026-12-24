@@ -26,9 +26,9 @@ pub(super) enum ConfigRootContextKind {
 
 impl ConfigRootContextKind {
     /// Attempts to get `TypeId` out of `self`
-    pub(super) const fn type_id(&self) -> Option<TypeId> {
+    pub(super) const fn ty_id(&self) -> Option<TypeId> {
         match self {
-            ConfigRootContextKind::Complex(ctx) => Some(ctx.type_id),
+            ConfigRootContextKind::Complex(ctx) => Some(ctx.ty_id),
             ConfigRootContextKind::Override(_) => None,
         }
     }
@@ -56,12 +56,12 @@ impl ConfigRootOverrideContext {
 
 #[derive(Debug)]
 pub(super) struct ConfigRootComplexContext {
-    pub(super) type_id: TypeId,
+    pub(super) ty_id: TypeId,
 }
 
 impl ConfigRootComplexContext {
-    pub(super) const fn new(type_id: TypeId) -> Self {
-        Self { type_id }
+    pub(super) const fn new(ty_id: TypeId) -> Self {
+        Self { ty_id }
     }
 }
 

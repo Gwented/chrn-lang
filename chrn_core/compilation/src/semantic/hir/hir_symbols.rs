@@ -106,7 +106,7 @@ impl SymbolKind {
     pub fn to_classified(compiler: &ChrnCompiler, sym_id: SymbolId) -> ChrnClassified {
         let sym = &compiler.syms[sym_id];
         match &sym.kind {
-            SymbolKind::Type(type_id) => Type::to_classified(&compiler.types, *type_id),
+            SymbolKind::Type(ty_id) => Type::to_classified(&compiler.types, *ty_id),
             SymbolKind::Variable(_) => ChrnClassified::Variable,
             SymbolKind::Namespace => match sym.associated_scope.expect("Is kind namespace") {
                 AssociatedScopeKind::Module(_) => ChrnClassified::Module,
@@ -248,13 +248,13 @@ impl MemberSymbolKind {
     /// Only field and variant members are considered to have underlying types.
     // Should that be the case though?
     pub fn boundaries(compiler: &ChrnCompiler, memb_id: MemberId) -> Option<TypeBoundaryFlags> {
-        let type_id_opt = match &compiler.sym_membs[memb_id] {
-            MemberSymbolKind::Field(field_repre) => Some(field_repre.type_id),
-            MemberSymbolKind::Variant(variant_repre) => variant_repre.type_id,
+        let ty_id_opt = match &compiler.sym_membs[memb_id] {
+            MemberSymbolKind::Field(field_repre) => Some(field_repre.ty_id),
+            MemberSymbolKind::Variant(variant_repre) => variant_repre.ty_id,
         };
 
-        if let Some(type_id) = type_id_opt {
-            Type::boundaries(compiler, type_id)
+        if let Some(ty_id) = ty_id_opt {
+            Type::boundaries(compiler, ty_id)
         } else {
             None
         }
@@ -386,7 +386,7 @@ pub struct VariantRepre {
     pub name_id: InternedIdUTF8,
     pub name_span: SourceSpan,
     // Because enum types are nullable
-    pub type_id: Option<TypeId>,
+    pub ty_id: Option<TypeId>,
     // pub spanned_ty: Option<SpannedContainer<TypeId>>,
     // Points to variant within original Ast enum
     // Also, more so a "FieldId"
@@ -402,7 +402,7 @@ impl VariantRepre {
         name_id: InternedIdUTF8,
         name_span: SourceSpan,
         // spanned_ty: Option<SpannedContainer<TypeId>>,
-        type_id: Option<TypeId>,
+        ty_id: Option<TypeId>,
         ast_id: AstId,
     ) -> VariantRepre {
         VariantRepre {
@@ -410,7 +410,7 @@ impl VariantRepre {
             self_id,
             name_id,
             name_span,
-            type_id,
+            ty_id,
             // spanned_ty,
             ast_id,
             conds: Vec::new(),
@@ -429,7 +429,7 @@ pub struct TypeDef {
     pub name_id: InternedIdUTF8,
     pub name_span: SourceSpan,
     /// Represents the str in "front-> name: str"
-    pub type_id: TypeId,
+    pub ty_id: TypeId,
     pub conds: Vec<ExprId>,
     pub directives: Vec<SpannedContainer<DirectiveId>>,
 }
@@ -439,13 +439,13 @@ impl TypeDef {
         self_id: TaggedId<SymbolId, TypeDefTag>,
         name_id: InternedIdUTF8,
         name_span: SourceSpan,
-        type_id: TypeId,
+        ty_id: TypeId,
     ) -> TypeDef {
         TypeDef {
             self_id,
             name_id,
             name_span,
-            type_id,
+            ty_id,
             conds: Vec::new(),
             directives: Vec::new(),
         }
@@ -531,7 +531,7 @@ pub struct FieldRepre {
     pub name_id: InternedIdUTF8,
     pub name_span: SourceSpan,
     // To TypeDef
-    pub type_id: TypeId,
+    pub ty_id: TypeId,
     // Ast contained field id, maybe this should just be AstId
     // pub ast_id: AstId,
     pub conds: Vec<ExprId>,
@@ -544,14 +544,14 @@ impl FieldRepre {
         self_id: TaggedId<MemberId, FieldTag>,
         name_id: InternedIdUTF8,
         name_span: SourceSpan,
-        type_id: TypeId,
+        ty_id: TypeId,
     ) -> FieldRepre {
         FieldRepre {
             local_parent_sym_id,
             self_id,
             name_id,
             name_span,
-            type_id,
+            ty_id,
             conds: Vec::new(),
             directives: Vec::new(),
         }

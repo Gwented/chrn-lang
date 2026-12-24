@@ -287,9 +287,9 @@ pub enum OptionSchemaInputShape {
 
 impl OptionSchemaInputShape {
     /// Converts the given `TypeId` to `Self`
-    pub fn from_ty(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> Self {
-        let ground_type_id = Type::grind_type(types, type_id);
-        match &types[ground_type_id].ty {
+    pub fn from_ty(types: &Arena<TypeInfo, TypeId>, mut ty_id: TypeId) -> Self {
+        let ground_ty_id = Type::grind_type(types, ty_id);
+        match &types[ground_ty_id].ty {
             Type::BuiltinTypeInfo(info) => Self::from_ty_builtin(info.ty.kind()),
             // Shapes don't exist for these yet
             // Maybe this should rely on type metadata instead?
@@ -300,7 +300,7 @@ impl OptionSchemaInputShape {
             Type::TypeDef(type_def) => todo!(),
             Type::Boundaries(type_boundary_flags) => todo!(),
             Type::Unknown => todo!(),
-            Type::Deferred(type_id) => unreachable!(),
+            Type::Deferred(ty_id) => unreachable!(),
         }
     }
 
@@ -391,9 +391,9 @@ impl OptionSchemaType {
     }
 
     /// Checks if the given `TypeId` aligns with the constraints expressed by `Self`
-    pub fn allows_ty(&self, types: &Arena<TypeInfo, TypeId>, type_id: TypeId) -> bool {
-        let ground_type_id = Type::grind_type(&types, type_id);
-        let ty = &types[ground_type_id].ty;
+    pub fn allows_ty(&self, types: &Arena<TypeInfo, TypeId>, ty_id: TypeId) -> bool {
+        let ground_ty_id = Type::grind_type(&types, ty_id);
+        let ty = &types[ground_ty_id].ty;
 
         match (self, ty) {
             (_, Type::BuiltinTypeInfo(info)) => self.allows_ty_builtin(types, &info.ty),
@@ -408,7 +408,7 @@ impl OptionSchemaType {
                 OptionSchemaType::Boundaries(type_boundary_flags_),
                 Type::Boundaries(type_boundary_flags),
             ) => todo!(),
-            // Maybe this just takes ret_type_id recursively and thats it
+            // Maybe this just takes ret_ty_id recursively and thats it
             // (Type::Func(func_def), OptionSchemaType::Integer(integer_metadata)) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Str) => todo!(),
             // (Type::Func(func_def), OptionSchemaType::Boundaries(type_boundary_flags)) => todo!(),
@@ -486,24 +486,24 @@ impl OptionSchemaType {
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Str) => todo!(),
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::BigInt) => todo!(),
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::BigFloat) => todo!(),
-            // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::List(type_id)) => {
+            // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::List(ty_id)) => {
             //     todo!()
             // }
             // (
             //     OptionSchemaType::Boundaries(type_boundary_flags),
-            //     BuiltinType::Map(type_id, type_id1),
+            //     BuiltinType::Map(ty_id, ty_id1),
             // ) => todo!(),
-            // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Set(type_id)) => {
+            // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Set(ty_id)) => {
             //     todo!()
             // }
-            // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Tuple(type_ids)) => {
+            // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Tuple(ty_ids)) => {
             //     todo!()
             // }
             // (OptionSchemaType::Boundaries(type_boundary_flags), BuiltinType::Runtime) => todo!(),
-            (OptionSchemaType::List(opt_inner), BuiltinType::List(type_id)) => {
+            (OptionSchemaType::List(opt_inner), BuiltinType::List(ty_id)) => {
                 // todo!();
                 // Is this it?
-                opt_inner.allows_ty(types, *type_id)
+                opt_inner.allows_ty(types, *ty_id)
             }
             _ => false,
         }

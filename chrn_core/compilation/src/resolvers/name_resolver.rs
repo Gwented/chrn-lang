@@ -310,17 +310,17 @@ impl NamespaceResolver<'_> {
         }
 
         // The actual typedefs position to store inside it's symbol
-        let type_def_type_id = self.compiler.types.make_id();
+        let type_def_ty_id = self.compiler.types.make_id();
 
         // The id of the spot where the unknown type is placed, for the typedef
         // May or may not be able to use the reserved Unknown spot
-        let inner_type_id = TypeId::new((self.compiler.types.len() + 1) as u32);
+        let inner_ty_id = TypeId::new((self.compiler.types.len() + 1) as u32);
 
         let type_def = TypeDef::new(
             tagged,
             abs_typedef.name_id,
             abs_typedef.name_span,
-            inner_type_id,
+            inner_ty_id,
         );
 
         let symbol = Symbol::new(
@@ -331,7 +331,7 @@ impl NamespaceResolver<'_> {
             abs_typedef.is_priv,
             None,
             scope_type,
-            SymbolKind::Type(type_def_type_id),
+            SymbolKind::Type(type_def_ty_id),
         );
 
         self.compiler.syms.push(symbol);
@@ -380,7 +380,7 @@ impl NamespaceResolver<'_> {
             module.exports.push(sym_id);
         }
 
-        let type_id = self.compiler.types.make_id();
+        let ty_id = self.compiler.types.make_id();
         let struct_def = StructDef::new(tagged, abs_struct.name_span, Vec::new());
 
         let symbol = Symbol::new(
@@ -391,7 +391,7 @@ impl NamespaceResolver<'_> {
             abs_struct.is_priv,
             None,
             scope_type,
-            SymbolKind::Type(type_id),
+            SymbolKind::Type(ty_id),
         );
 
         self.compiler.syms.push(symbol);
@@ -419,7 +419,7 @@ impl NamespaceResolver<'_> {
         let scope_id = self.compiler.push_scope(scope_type, env.current_mod);
         let sym_id = self.compiler.syms.make_id();
         let tagged = sym_id.into_tagged::<EnumTag>();
-        let type_id = self.compiler.types.make_id();
+        let ty_id = self.compiler.types.make_id();
 
         let table = &mut self.compiler.get_scope_mut(scope_id).scope.table;
 
@@ -448,7 +448,7 @@ impl NamespaceResolver<'_> {
             abs_enum.is_priv,
             None,
             scope_type,
-            SymbolKind::Type(type_id),
+            SymbolKind::Type(ty_id),
         );
 
         self.compiler.syms.push(symbol);
@@ -476,7 +476,7 @@ impl NamespaceResolver<'_> {
         let scope_id = self.compiler.push_scope(scope_type, env.current_mod);
         let sym_id = self.compiler.syms.make_id();
         let tagged = sym_id.into_tagged::<AliasTag>();
-        let type_id = self.compiler.types.make_id();
+        let ty_id = self.compiler.types.make_id();
 
         let table = &mut self.compiler.get_scope_mut(scope_id).scope.table;
 
@@ -516,7 +516,7 @@ impl NamespaceResolver<'_> {
             abs_alias.is_priv,
             None,
             scope_type,
-            SymbolKind::Type(type_id),
+            SymbolKind::Type(ty_id),
         );
 
         self.compiler.syms.push(symbol);
@@ -559,7 +559,7 @@ impl NamespaceResolver<'_> {
             module.exports.push(sym_id);
         }
 
-        let type_id = self.compiler.types.make_id();
+        let ty_id = self.compiler.types.make_id();
         let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
 
         let var_id = self.compiler.vars.make_id();
@@ -570,7 +570,7 @@ impl NamespaceResolver<'_> {
             tagged,
             abs_var.name_id,
             VariableMetadata::User(abs_var.name_span),
-            VariableState::ReservedTypeSlot(type_id),
+            VariableState::ReservedTypeSlot(ty_id),
         );
 
         // No information that this is a variable other than the fact that AstId -> SymbolId

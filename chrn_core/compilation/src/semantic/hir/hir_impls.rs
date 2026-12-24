@@ -19,7 +19,7 @@ use crate::{
         hir_concepts::{Type, TypeInfo},
         hir_symbols::BuiltinFuncKind,
     },
-    walk_type_id_deferred,
+    walk_ty_id_deferred,
 };
 
 use super::hir_symbols::RetTypeBehavior;
@@ -66,8 +66,8 @@ impl FuncSpecificType {
         }
     }
 
-    pub fn from_type_id(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> Option<Self> {
-        let checked = walk_type_id_deferred!(types, type_id);
+    pub fn from_ty_id(types: &Arena<TypeInfo, TypeId>, mut ty_id: TypeId) -> Option<Self> {
+        let checked = walk_ty_id_deferred!(types, ty_id);
         match &types[checked.inner].ty {
             Type::BuiltinTypeInfo(info) => Self::from_builtin_ty(types, &info.ty),
             Type::Unknown | Type::TypeDef(_) | Type::Enum(_) | Type::Alias(_) | Type::Struct(_) => {
@@ -349,14 +349,14 @@ pub struct ConfigMemberComplexMetadata {
     /// `TypeId` of the member symbol this is attached to
     /// This is `Option` because a type like a variant doesn't have a type, so this is not
     /// guaranteed
-    pub linked_memb_type_id: Option<TypeId>,
+    pub linked_memb_ty_id: Option<TypeId>,
 }
 
 impl ConfigMemberComplexMetadata {
-    pub fn new(linked_memb_id: MemberId, linked_memb_type_id: Option<TypeId>) -> Self {
+    pub fn new(linked_memb_id: MemberId, linked_memb_ty_id: Option<TypeId>) -> Self {
         Self {
             linked_memb_id,
-            linked_memb_type_id,
+            linked_memb_ty_id,
         }
     }
 }

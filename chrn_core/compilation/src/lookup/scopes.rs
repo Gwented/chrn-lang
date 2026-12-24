@@ -43,7 +43,7 @@ pub fn find_sym_id_local(
 
 //NOTE: Exists for separation reasons due to the compiler becoming bloated in many forms
 /// Get's `TypeId` associated with the `InternedIdUTF8` given if possible
-pub fn find_type_id(
+pub fn find_ty_id(
     compiler: &ChrnCompiler,
     owner_id: ModuleId,
     target_name_id: InternedIdUTF8,
@@ -74,16 +74,16 @@ pub fn find_type_id(
                 .copied()
             {
                 match &compiler.syms[current_sym_id].kind {
-                    SymbolKind::Type(type_id) => return Some(*type_id),
+                    SymbolKind::Type(ty_id) => return Some(*ty_id),
                     SymbolKind::Variable(var_id) => {
-                        let type_id = match compiler.vars[*var_id].state {
-                            VariableState::ReservedTypeSlot(type_id) => type_id,
+                        let ty_id = match compiler.vars[*var_id].state {
+                            VariableState::ReservedTypeSlot(ty_id) => ty_id,
                             VariableState::ValueInfo(val_info_id) => {
-                                compiler.val_infos[val_info_id].type_id
+                                compiler.val_infos[val_info_id].ty_id
                             }
                         };
 
-                        return Some(type_id);
+                        return Some(ty_id);
                     }
                     SymbolKind::ExternType(_) | SymbolKind::Namespace => {
                         return None;
@@ -368,8 +368,8 @@ pub fn find_symbols_named_ref<'a>(
         }
 
         match sym.kind {
-            SymbolKind::Type(type_id) => {
-                let new_members = collect_inner_symbols(compiler, type_id, target_name_id);
+            SymbolKind::Type(ty_id) => {
+                let new_members = collect_inner_symbols(compiler, ty_id, target_name_id);
                 found_members.append(
                     &mut new_members
                         .iter()
@@ -440,8 +440,8 @@ pub fn find_symbols_named_from_module_ref<'a>(
             }
 
             match sym.kind {
-                SymbolKind::Type(type_id) => {
-                    let new_members = collect_inner_symbols(compiler, type_id, target_name_id);
+                SymbolKind::Type(ty_id) => {
+                    let new_members = collect_inner_symbols(compiler, ty_id, target_name_id);
                     found_members.append(
                         &mut new_members
                             .iter()
@@ -460,13 +460,13 @@ pub fn find_symbols_named_from_module_ref<'a>(
 
 fn collect_inner_symbols<'a>(
     compiler: &'a ChrnCompiler,
-    type_id: TypeId,
+    ty_id: TypeId,
     target_name_id: InternedIdUTF8,
 ) -> Vec<MemberId> {
     // Um, 20 mb?
     let mut found: Vec<MemberId> = Vec::new();
 
-    match &compiler.types[type_id].ty {
+    match &compiler.types[ty_id].ty {
         Type::Struct(struct_def) => {
             for memb_id in &struct_def.fields {
                 let field = compiler.get_field(*memb_id);
@@ -487,9 +487,9 @@ fn collect_inner_symbols<'a>(
             // Not sure what to do with params yet
             // for thing in &alias_def.params {}
         }
-        Type::Deferred(inner_type_id) => found.append(&mut collect_inner_symbols(
+        Type::Deferred(inner_ty_id) => found.append(&mut collect_inner_symbols(
             compiler,
-            *inner_type_id,
+            *inner_ty_id,
             target_name_id,
         )),
         // Function isn't possible as an inner

@@ -231,14 +231,14 @@ fn symbol_hover(
     let interner = &state.interner;
 
     let mut hover_text = match sym.kind {
-        SymbolKind::Type(type_id) => type_symbol_hover(compiler, interner, sym, type_id),
+        SymbolKind::Type(ty_id) => type_symbol_hover(compiler, interner, sym, ty_id),
         SymbolKind::Variable(var_id) => match compiler.vars[var_id].state {
             VariableState::ValueInfo(val_info_id) => {
                 let val_info = &compiler.val_infos[val_info_id];
                 let type_str = format_type(
                     compiler,
                     interner,
-                    val_info.type_id,
+                    val_info.ty_id,
                     GeneralIdentOption::General,
                 );
                 let val_str = match val_info.const_val_id {
@@ -362,12 +362,12 @@ fn type_symbol_hover(
     compiler: &ChrnCompiler,
     interner: &Intern,
     sym: &compilation::semantic::hir::hir_symbols::Symbol,
-    type_id: chrn_utils::id_types::TypeId,
+    ty_id: chrn_utils::id_types::TypeId,
 ) -> String {
-    let ty_info = &compiler.types[type_id];
+    let ty_info = &compiler.types[ty_id];
     match &ty_info.ty {
         Type::TypeDef(type_def) => {
-            let shallow = format_declared_type(compiler, interner, type_def.type_id);
+            let shallow = format_declared_type(compiler, interner, type_def.ty_id);
             format!("**typedef**: {}", shallow)
         }
         Type::BuiltinTypeInfo(builtin_info) => {
@@ -380,7 +380,7 @@ fn type_symbol_hover(
             doc.compose_with_signature(&signature)
         }
         _ => {
-            let t = format_type_declaration(compiler, interner, type_id);
+            let t = format_type_declaration(compiler, interner, ty_id);
             let is_named_decl =
                 matches!(ty_info.ty, Type::Struct(_) | Type::Enum(_) | Type::Alias(_));
             if !is_named_decl {
@@ -418,7 +418,7 @@ fn field_hover(
 
     let struct_def = compiler.get_struct(owner_sym_id.into_tagged::<StructTag>());
     let field_repre = compiler.get_field(struct_def.fields[field_idx]);
-    let type_str = format_declared_type(compiler, &state.interner, field_repre.type_id);
+    let type_str = format_declared_type(compiler, &state.interner, field_repre.ty_id);
     format!("{}: {}", field_name, type_str)
 }
 
@@ -438,7 +438,7 @@ fn variant_hover(
 
     let enum_def = compiler.get_enum(owner_sym_id.into_tagged::<EnumTag>());
     let variant_repre = compiler.get_variant(enum_def.variants[variant_idx]);
-    if let Some(vty_id) = variant_repre.type_id {
+    if let Some(vty_id) = variant_repre.ty_id {
         let type_str = format_declared_type(compiler, &state.interner, vty_id);
         format!("{}: {}", variant_name, type_str)
     } else {
@@ -514,7 +514,7 @@ fn config_member_hover(
 ) -> String {
     let cfg_member = compiler.get_cfg_member(memb_id.into_tagged::<ConfigMemberTag>());
     let name = state.interner.extract_utf8_str(cfg_member.common.name_id);
-    let type_of = |type_id| format_declared_type(compiler, &state.interner, type_id);
+    let type_of = |ty_id| format_declared_type(compiler, &state.interner, ty_id);
 
     // Only `complex` members link to a struct/enum field or variant. `override`
     // members link to an intrinsic symbol, which carries no member to describe.
@@ -530,9 +530,9 @@ fn config_member_hover(
         MemberSymbolKind::Field(field_repre) => format!(
             "Configures field **{}**: `{}`",
             name,
-            type_of(field_repre.type_id)
+            type_of(field_repre.ty_id)
         ),
-        MemberSymbolKind::Variant(variant_repre) => match variant_repre.type_id {
+        MemberSymbolKind::Variant(variant_repre) => match variant_repre.ty_id {
             Some(vty_id) => format!("Configures variant **{}**: `{}`", name, type_of(vty_id)),
             None => format!("Configures variant **{}**", name),
         },
@@ -556,29 +556,29 @@ fn config_option_hover(
         .unwrap_or_else(|| format!("**{}**\n\nUnknown option", name))
 }
 
-fn format_declared_type(compiler: &ChrnCompiler, interner: &Intern, type_id: TypeId) -> String {
-    format_type(compiler, interner, type_id, GeneralIdentOption::Internal)
+fn format_declared_type(compiler: &ChrnCompiler, interner: &Intern, ty_id: TypeId) -> String {
+    format_type(compiler, interner, ty_id, GeneralIdentOption::Internal)
 }
 
 fn format_type(
     compiler: &ChrnCompiler,
     interner: &Intern,
-    type_id: TypeId,
+    ty_id: TypeId,
     general_ident_opt: GeneralIdentOption,
 ) -> String {
     let opts = CanonicalRepreOptions::only_general_ident_opt(general_ident_opt);
-    Type::canonical_repre_with_opts(compiler, interner, type_id, opts).repre
+    Type::canonical_repre_with_opts(compiler, interner, ty_id, opts).repre
 }
 
 /// Expand the hovered declaration while keeping its referenced types compact.
 fn format_type_declaration(
     compiler: &ChrnCompiler,
     interner: &Intern,
-    mut type_id: TypeId,
+    mut ty_id: TypeId,
 ) -> String {
-    let checked = compilation::walk_type_id_deferred!(&compiler.types, type_id);
-    let type_id = checked.inner;
-    match &compiler.types[type_id].ty {
+    let checked = compilation::walk_ty_id_deferred!(&compiler.types, ty_id);
+    let ty_id = checked.inner;
+    match &compiler.types[ty_id].ty {
         Type::Struct(struct_def) => {
             let name = interner.extract_utf8_str(compiler.syms[struct_def.self_id.inner()].name_id);
 
@@ -591,7 +591,7 @@ fn format_type_declaration(
                     .map(|memb_id| {
                         let field = compiler.get_field(*memb_id);
                         let field_name = interner.extract_utf8_str(field.name_id);
-                        let field_ty_str = format_declared_type(compiler, interner, field.type_id);
+                        let field_ty_str = format_declared_type(compiler, interner, field.ty_id);
                         format!("\t{}: {}", field_name, field_ty_str)
                     })
                     .collect();
@@ -611,8 +611,8 @@ fn format_type_declaration(
                         let variant = compiler.get_variant(*memb_id);
                         let variant_name = interner.extract_utf8_str(variant.name_id);
 
-                        if let Some(type_id) = variant.type_id {
-                            let variant_ty_str = format_declared_type(compiler, interner, type_id);
+                        if let Some(ty_id) = variant.ty_id {
+                            let variant_ty_str = format_declared_type(compiler, interner, ty_id);
                             format!("\t{}: {}", variant_name, variant_ty_str)
                         } else {
                             format!("\t{}", variant_name)
@@ -630,14 +630,14 @@ fn format_type_declaration(
                 .iter()
                 .map(|p| {
                     let p_name = interner.extract_utf8_str(compiler.syms[p.sym_id].name_id);
-                    let p_constraint = format_declared_type(compiler, interner, p.type_id);
+                    let p_constraint = format_declared_type(compiler, interner, p.ty_id);
                     format!("{}: {}", p_name, p_constraint)
                 })
                 .collect();
 
             format!("alias {}({})", name, params.join(", "))
         }
-        _ => format_declared_type(compiler, interner, type_id),
+        _ => format_declared_type(compiler, interner, ty_id),
     }
 }
 

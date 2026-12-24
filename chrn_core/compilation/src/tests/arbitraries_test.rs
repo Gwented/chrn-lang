@@ -2507,35 +2507,35 @@ fn arbitrary_int_u64_fast_paths() {
 }
 
 #[test]
-fn arbitrary_type_id_returns_expected_core_type_id() {
+fn arbitrary_ty_id_returns_expected_core_ty_id() {
     assert_eq!(
-        ArbitraryIntKind::I64(42).type_id(),
+        ArbitraryIntKind::I64(42).ty_id(),
         compiler_consts::CORE_I64
     );
     assert_eq!(
-        ArbitraryIntKind::U64(42).type_id(),
+        ArbitraryIntKind::U64(42).ty_id(),
         compiler_consts::CORE_U64
     );
     assert_eq!(
-        ArbitraryIntKind::BigInt(IBig::from(42)).type_id(),
+        ArbitraryIntKind::BigInt(IBig::from(42)).ty_id(),
         compiler_consts::CORE_BIGINT
     );
 
     assert_eq!(
-        ArbitraryFloatKind::F64(42.0).type_id(),
+        ArbitraryFloatKind::F64(42.0).ty_id(),
         compiler_consts::CORE_F64
     );
     assert_eq!(
-        ArbitraryFloatKind::BigFloat(DBig::from_str("1e1000").unwrap()).type_id(),
+        ArbitraryFloatKind::BigFloat(DBig::from_str("1e1000").unwrap()).ty_id(),
         compiler_consts::CORE_BIGFLOAT
     );
 }
 
 #[test]
-fn arbitrary_type_id_is_const_evaluable() {
-    const I64_TY: TypeId = ArbitraryIntKind::I64(0).type_id();
-    const U64_TY: TypeId = ArbitraryIntKind::U64(0).type_id();
-    const F64_TY: TypeId = ArbitraryFloatKind::F64(0.0).type_id();
+fn arbitrary_ty_id_is_const_evaluable() {
+    const I64_TY: TypeId = ArbitraryIntKind::I64(0).ty_id();
+    const U64_TY: TypeId = ArbitraryIntKind::U64(0).ty_id();
+    const F64_TY: TypeId = ArbitraryFloatKind::F64(0.0).ty_id();
 
     assert_eq!(I64_TY, compiler_consts::CORE_I64);
     assert_eq!(U64_TY, compiler_consts::CORE_U64);

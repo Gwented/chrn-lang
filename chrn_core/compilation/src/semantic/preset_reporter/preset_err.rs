@@ -64,7 +64,7 @@ pub enum PresetErr {
     // Maybe make that a category :)
     TypeMismatch {
         expected_kind: ExpectedKindType,
-        sp_found_type_id: SpannedContainer<TypeId>,
+        sp_found_ty_id: SpannedContainer<TypeId>,
     },
     Index(IndexError),
     FuncConstraintMismatch {
@@ -199,15 +199,15 @@ pub enum MathError {
     /// Incompatible binary operation, e.g., `2 + "hi"`
     BinaryOpMismatch {
         sp_lhs: SpannedContainer<ValueKind>,
-        lhs_type_id: TypeId,
+        lhs_ty_id: TypeId,
         sp_rhs: SpannedContainer<ValueKind>,
-        rhs_type_id: TypeId,
+        rhs_ty_id: TypeId,
         op: BinaryOp,
     },
     /// Incompatible unary operation, e.g., `-"hi"`
     UnaryOpMismatch {
         sp_operand: SpannedContainer<ValueKind>,
-        operand_type_id: TypeId,
+        operand_ty_id: TypeId,
         op: UnaryOp,
     },
     /// lhs / rhs where rhs = 0
@@ -239,7 +239,7 @@ pub enum LookupError {
     },
     /// Search context found a type, but it isn't accessible from `current_mod_id`
     PrivateTypeAccess {
-        sp_found_type_id: SpannedContainer<TypeId>,
+        sp_found_ty_id: SpannedContainer<TypeId>,
         found_sym_id: SymbolId,
         current_mod_id: ModuleId,
     },
@@ -247,7 +247,7 @@ pub enum LookupError {
     ImpossibleTypeMemberAccess(SpannedContainer<ChrnClassified>),
     /// Spanned type's identifier which has no members, Identifier of member looked up
     MemberNotFound {
-        searched_type_id: TypeId,
+        searched_ty_id: TypeId,
         sp_searched_type_name_id: SpannedContainer<InternedIdUTF8>,
         /// Member looked up but not found
         not_found_name_id: InternedIdUTF8,

@@ -25,11 +25,11 @@ fn core_only_compiler() -> ChrnCompiler {
 }
 
 fn push_const_val(compiler: &mut ChrnCompiler, val: Value) -> ValueInfoId {
-    let type_id = infer_type_from_val(compiler, &val);
+    let ty_id = infer_type_from_val(compiler, &val);
     let val_id = compiler.vals.push(val);
     compiler
         .val_infos
-        .push(ValueInfo::new(type_id, ExprId::default(), Some(val_id)))
+        .push(ValueInfo::new(ty_id, ExprId::default(), Some(val_id)))
 }
 
 /// Type id of a resolved `let` variable's value, the end product of inference.
@@ -40,7 +40,7 @@ fn type_of(compiler: &ChrnCompiler, interner: &Intern, name: &str) -> TypeId {
     let var_def = find_user_var(compiler, name_id);
 
     match &var_def.state {
-        VariableState::ValueInfo(val_info_id) => compiler.val_infos[*val_info_id].type_id,
+        VariableState::ValueInfo(val_info_id) => compiler.val_infos[*val_info_id].ty_id,
         VariableState::ReservedTypeSlot(_) => {
             panic!("Variable '{}' is still a reserved type slot", name)
         }
@@ -76,20 +76,20 @@ const BITWISE: [BinaryOp; 5] = [
     BinaryOp::BitXor,
 ];
 
-fn assert_list_type(compiler: &ChrnCompiler, mut type_id: TypeId, depth: usize, scalar: TypeId) {
+fn assert_list_type(compiler: &ChrnCompiler, mut ty_id: TypeId, depth: usize, scalar: TypeId) {
     for layer in 0..depth {
-        let Type::BuiltinTypeInfo(info) = &compiler.types[type_id].ty else {
+        let Type::BuiltinTypeInfo(info) = &compiler.types[ty_id].ty else {
             panic!(
                 "expected List at layer {layer}, got {:?}",
-                compiler.types[type_id].ty
+                compiler.types[ty_id].ty
             );
         };
         let BuiltinType::List(inner) = info.ty else {
             panic!("expected List at layer {layer}, got {:?}", info.ty);
         };
-        type_id = inner;
+        ty_id = inner;
     }
-    assert_eq!(type_id, scalar);
+    assert_eq!(ty_id, scalar);
 }
 
 // -- infer_type_from_val --
@@ -172,15 +172,15 @@ fn infer_val_array_yields_list_type() {
         push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
         push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(2))),
     ]);
-    let type_id = infer_type_from_val(&mut compiler, &ints);
-    assert_list_type(&compiler, type_id, 1, CORE_I64);
+    let ty_id = infer_type_from_val(&mut compiler, &ints);
+    assert_list_type(&compiler, ty_id, 1, CORE_I64);
 
     let strs = Value::List(vec![push_const_val(
         &mut compiler,
         Value::InternedStr(InternedId::new(0).into_tagged::<UTF8Tag>()),
     )]);
-    let type_id = infer_type_from_val(&mut compiler, &strs);
-    assert_list_type(&compiler, type_id, 1, CORE_STR);
+    let ty_id = infer_type_from_val(&mut compiler, &strs);
+    assert_list_type(&compiler, ty_id, 1, CORE_STR);
 }
 
 /// Arrays infer a List using only the first element's type. Element agreement is checked elsewhere.
@@ -193,8 +193,8 @@ fn infer_val_array_only_reads_first_element() {
         push_const_val(&mut compiler, Value::ArbitraryInt(ArbitraryIntKind::I64(1))),
         push_const_val(&mut compiler, Value::Char('c')),
     ]);
-    let type_id = infer_type_from_val(&mut compiler, &mixed);
-    assert_list_type(&compiler, type_id, 1, CORE_BOOL);
+    let ty_id = infer_type_from_val(&mut compiler, &mixed);
+    assert_list_type(&compiler, ty_id, 1, CORE_BOOL);
 }
 
 /// Every nested array contributes one List layer.
@@ -209,12 +209,12 @@ fn infer_val_nested_array_preserves_list_layers() {
     let inner = push_const_val(&mut compiler, Value::List(vec![leaf]));
     let middle = push_const_val(&mut compiler, Value::List(vec![inner]));
     let nested = Value::List(vec![middle]);
-    let type_id = infer_type_from_val(&mut compiler, &nested);
-    assert_list_type(&compiler, type_id, 3, CORE_F64);
+    let ty_id = infer_type_from_val(&mut compiler, &nested);
+    assert_list_type(&compiler, ty_id, 3, CORE_F64);
 
     let val_id = compiler.vals.push(nested);
-    let type_id = infer_type_from_val_id(&mut compiler, val_id);
-    assert_list_type(&compiler, type_id, 3, CORE_F64);
+    let ty_id = infer_type_from_val_id(&mut compiler, val_id);
+    assert_list_type(&compiler, ty_id, 3, CORE_F64);
 }
 
 #[test]
@@ -483,7 +483,7 @@ fn intrinsic_constants() -> [(&'static str, TypeId, Value); 4] {
 /// Intrinsic constants resolve through a built-in namespace with their declared type and value.
 #[test]
 fn infer_intrinsic_namespace_constant_test() {
-    for (path, type_id, expected) in intrinsic_constants() {
+    for (path, ty_id, expected) in intrinsic_constants() {
         let text = format!("let CONSTANT = {path}");
         let (compiler, interner) = resolve_single_module(&text, Stage::Constraint)
             .expect_ok()
@@ -500,7 +500,7 @@ fn infer_intrinsic_namespace_constant_test() {
 
         let val_info = &compiler.val_infos[val_info_id];
 
-        assert_eq!(val_info.type_id, type_id, "type of `{path}`");
+        assert_eq!(val_info.ty_id, ty_id, "type of `{path}`");
 
         let found = &compiler.vals[val_info
             .const_val_id
@@ -547,7 +547,7 @@ fn infer_intrinsic_namespace_constant_test() {
 //             let expected = &baseline.val_infos[val_info_id];
 //
 //             assert_eq!(
-//                 found.type_id, expected.type_id,
+//                 found.ty_id, expected.ty_id,
 //                 "{text:?} changed the type of intrinsic {val_info_id:?}"
 //             );
 //
@@ -564,9 +564,9 @@ fn infer_intrinsic_namespace_constant_test() {
 //             // The built-in each constant is typed as must still be that built-in, since the
 //             // repair path for forward references writes `Deferred` through a value's type slot
 //             assert!(
-//                 matches!(compiler.types[found.type_id].ty, Type::BuiltinTypeInfo(_)),
+//                 matches!(compiler.types[found.ty_id].ty, Type::BuiltinTypeInfo(_)),
 //                 "{text:?} overwrote the builtin at {:?}",
-//                 found.type_id
+//                 found.ty_id
 //             );
 //         }
 //     }

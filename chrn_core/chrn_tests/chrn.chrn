@@ -2,14 +2,16 @@
 // static_assert(self + 3)
 
 // `supports_self` "Supports self" 💀
-// z := self + 3
 front->
 // Do we check if it's runtime which can't use `self` AT ty_res or cobstrasubt?
-ptr: Runtime
+ptr: u8 [abs(self)] // [(self + 2) == 4]
+// ptr: Runtime // [(self + 2) == 4]
 capacity: uptr
 len: uptr [/*self > 1*/] // What about #insert(alias_name)? no since  params exist
 nest->
-// enum A{b: i32} [self == 3]
+// It's taken as type `A`. I think that's a bad thing?
+// Also maybe remove the ability to even apply a condition outisde of typedefs.
+enum A{b: i32 [abs(self)]}
 // Worth questioning emptiness
 // struct A{} [self == 3]
 complex->

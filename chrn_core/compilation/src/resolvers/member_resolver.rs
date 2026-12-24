@@ -124,7 +124,7 @@ impl MemberResolver<'_> {
 
         // Checking if there are duplicate name ids within the same struct along with resolution
         for field_typedef in &abs_struct.fields {
-            let type_id = match resolution::resolve_type_expr(
+            let ty_id = match resolution::resolve_type_expr(
                 self.compiler,
                 associated_scope,
                 &field_typedef.sp_ty_expr,
@@ -132,9 +132,9 @@ impl MemberResolver<'_> {
                 ScopeLookupPattern::NoRestrictions,
                 env,
             ) {
-                TypeExprResult::Type(type_id) => {
-                    if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
-                        let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
+                TypeExprResult::Type(ty_id) => {
+                    if !typechecker::check_field_or_variant(&self.compiler.types, ty_id) {
+                        let fmtted_ty = Type::to_classified(&self.compiler.types, ty_id);
                         let core_msg = format!("cannot use type `{fmtted_ty}` for a field");
 
                         let builder = SourceDiagnostic::builder(
@@ -152,7 +152,7 @@ impl MemberResolver<'_> {
                         self.summary.push_diag(builder.build());
                         compiler_consts::CORE_UNKNOWN
                     } else {
-                        type_id.into()
+                        ty_id.into()
                     }
                 }
                 res => {
@@ -206,7 +206,7 @@ impl MemberResolver<'_> {
                 memb_id.into_tagged::<FieldTag>(),
                 field_typedef.name_id,
                 field_typedef.name_span,
-                type_id,
+                ty_id,
             );
 
             self.compiler.sym_membs.push(MemberSymbolKind::Field(field));
@@ -263,7 +263,7 @@ impl MemberResolver<'_> {
 
             let memb_id = self.compiler.sym_membs.make_id();
             let variant_repre = if let Some(sp_ty_expr) = &variant.sp_ty_expr {
-                let type_id = match resolution::resolve_type_expr(
+                let ty_id = match resolution::resolve_type_expr(
                     self.compiler,
                     associated_scope,
                     &sp_ty_expr,
@@ -271,9 +271,9 @@ impl MemberResolver<'_> {
                     ScopeLookupPattern::NoRestrictions,
                     env,
                 ) {
-                    TypeExprResult::Type(type_id) => {
-                        if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
-                            let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
+                    TypeExprResult::Type(ty_id) => {
+                        if !typechecker::check_field_or_variant(&self.compiler.types, ty_id) {
+                            let fmtted_ty = Type::to_classified(&self.compiler.types, ty_id);
                             let core_msg = format!("cannot use type `{fmtted_ty}` for a variant");
 
                             let builder = SourceDiagnostic::builder(
@@ -290,7 +290,7 @@ impl MemberResolver<'_> {
                             self.summary.push_diag(builder.build());
                             compiler_consts::CORE_UNKNOWN
                         } else {
-                            type_id
+                            ty_id
                         }
                     }
                     res => {
@@ -320,7 +320,7 @@ impl MemberResolver<'_> {
                     memb_id.into_tagged::<VariantTag>(),
                     variant.name_id,
                     variant.name_span,
-                    Some(type_id),
+                    Some(ty_id),
                     AstId::new(i as u32),
                 )
                 // No type case

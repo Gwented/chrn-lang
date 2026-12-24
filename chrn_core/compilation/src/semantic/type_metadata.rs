@@ -8,9 +8,9 @@ use crate::semantic::hir::hir_concepts::{Type, TypeInfo};
 
 //TEST: Not sure what `TypeMetadataKind` will turn into so this is extremely theoritcal
 // This is just to get through what is needed currently.
-pub fn get_type_metadata(types: &Arena<TypeInfo, TypeId>, mut type_id: TypeId) -> TypeMetadataKind {
-    let type_id = Type::grind_type(types, type_id);
-    match &types[type_id].ty {
+pub fn get_type_metadata(types: &Arena<TypeInfo, TypeId>, mut ty_id: TypeId) -> TypeMetadataKind {
+    let ty_id = Type::grind_type(types, ty_id);
+    match &types[ty_id].ty {
         Type::BuiltinTypeInfo(info) => {
             TypeMetadataKind::Builtin(get_type_metadata_builtin(&info.ty))
         }

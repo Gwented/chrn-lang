@@ -93,7 +93,7 @@ use crate::semantic::resolution::resolution_concepts::{ResolveFuncResult, Static
 use crate::semantic::resolution::resolution_helpers;
 use crate::semantic::values::{Value, ValueInfo};
 use crate::semantic::{checker_helpers, evaluator, inference, preset_reporter, resolution};
-use crate::{constraints, walk_type_id_deferred};
+use crate::{constraints, walk_ty_id_deferred};
 
 use crate::resolvers::type_resolver::type_context::{
     NeedsConstEval, ParentInfo, ParentState, ParentStateBase, PendingEnv, PendingExpr,
@@ -477,7 +477,7 @@ impl<'res> TypeResolver<'res> {
         //                 SymbolKind::Variable(var_id) => {
         //                     let state = &self.compiler.vars[var_id].state;
         //                     match state {
-        //                         VariableState::ReservedTypeSlot(type_id) => {
+        //                         VariableState::ReservedTypeSlot(ty_id) => {
         //                             dbg!("Reserved variable but not seen");
         //                         }
         //                         VariableState::ValueInfo(val_info_id) => {
@@ -491,8 +491,8 @@ impl<'res> TypeResolver<'res> {
         //                         }
         //                     }
         //                 }
-        //                 SymbolKind::Type(type_id) => {
-        //                     let ty_info = &self.compiler.types[type_id];
+        //                 SymbolKind::Type(ty_id) => {
+        //                     let ty_info = &self.compiler.types[ty_id];
         //                     match &ty_info.ty {
         //                         Type::BuiltinTypeInfo(info) => {
         //                             dbg!(&info.ty);
@@ -502,7 +502,7 @@ impl<'res> TypeResolver<'res> {
         //                         Type::Func(func_def) => todo!(),
         //                         Type::Alias(alias_def) => todo!(),
         //                         Type::TypeDef(type_def) => {
-        //                             let ty = &self.compiler.types[type_def.type_id];
+        //                             let ty = &self.compiler.types[type_def.ty_id];
         //                             dbg!(ty);
         //                         }
         //                         Type::Unknown => todo!(),
@@ -537,6 +537,7 @@ impl<'res> TypeResolver<'res> {
             sp_ast_expr,
             RegisterExprContext {
                 parent_sym_id_opt: None,
+                memb_id_opt: None,
                 local_scope_id: None,
                 associated_scope: initial_scope,
                 lookup_pat: ScopeLookupPattern::NoRestrictions,
@@ -598,6 +599,7 @@ impl<'res> TypeResolver<'res> {
                 &ast_expr,
                 RegisterExprContext {
                     parent_sym_id_opt: None,
+                    memb_id_opt: None,
                     local_scope_id: None,
                     associated_scope: initial_scope,
                     lookup_pat: ScopeLookupPattern::NoRestrictions,
@@ -644,7 +646,7 @@ impl<'res> TypeResolver<'res> {
 
         // This can either be a check done during the type expr resolution itself to make sure
         // annotation matches the actual type, or just checked after resoution.
-        // let type_id_opt = if let Some(ty_ann) = &abs_var.ty_ann {
+        // let ty_id_opt = if let Some(ty_ann) = &abs_var.ty_ann {
         //     match resolution_helpers::resolve_type_expr_ret_preset(
         //         self.compiler,
         //         associated_scope,
@@ -677,6 +679,7 @@ impl<'res> TypeResolver<'res> {
             &abs_var.spanned_expr,
             RegisterExprContext {
                 parent_sym_id_opt: parent_sym_id.inner().into(),
+                memb_id_opt: None,
                 local_scope_id: None,
                 associated_scope,
                 lookup_pat: default_lookup_pat,
@@ -703,7 +706,7 @@ impl<'res> TypeResolver<'res> {
 
         let expr = &self.compiler.exprs[expr_id];
 
-        let has_resolved_ty = !self.compiler.check_unknown(expr.type_id);
+        let has_resolved_ty = !self.compiler.check_unknown(expr.ty_id);
         let has_const_val = expr.const_val_id(self.compiler).is_some();
 
         // The top expr is given as the value innately for the variable.
@@ -740,7 +743,7 @@ impl<'res> TypeResolver<'res> {
 
         let abs_typedef = env.ast_info.get_typedef(ast_id);
 
-        let type_id = match resolution_helpers::resolve_type_expr_ret_preset(
+        let ty_id = match resolution_helpers::resolve_type_expr_ret_preset(
             &mut self.compiler,
             AssociatedScopeKind::Module(env.current_mod),
             &abs_typedef.sp_ty_expr,
@@ -749,10 +752,10 @@ impl<'res> TypeResolver<'res> {
             self.interner,
             env,
         ) {
-            Ok(type_id) => {
+            Ok(ty_id) => {
                 // Can use this since front defined types use the same semantics
-                if !typechecker::check_field_or_variant(&self.compiler.types, type_id) {
-                    let fmtted_ty = Type::to_classified(&self.compiler.types, type_id);
+                if !typechecker::check_field_or_variant(&self.compiler.types, ty_id) {
+                    let fmtted_ty = Type::to_classified(&self.compiler.types, ty_id);
                     let core_msg =
                         format!("cannot use type `{fmtted_ty}` for a front defined type");
 
@@ -770,7 +773,7 @@ impl<'res> TypeResolver<'res> {
                     self.summary.push_diag(builder.build());
                     compiler_consts::CORE_UNKNOWN
                 } else {
-                    type_id
+                    ty_id
                 }
             }
             Err(preset_err) => {
@@ -786,6 +789,12 @@ impl<'res> TypeResolver<'res> {
             }
         };
 
+        // `self` needs this to be done immediately to function. This could be solved by instead
+        // making a way for `TypeDef` to check if it has any exprs waiting for it but this does the
+        // same thing and doesn't involve inserting dependency tracking complexities into type
+        // resolution.
+        self.compiler.get_typedef_mut(parent_sym_id).ty_id = ty_id;
+
         //TODO: Need local scope or something to just say `self` is allowed.
         let mut conds: Vec<ExprId> = Vec::with_capacity(abs_typedef.conds.len());
         for sp_expr in &abs_typedef.conds {
@@ -794,6 +803,7 @@ impl<'res> TypeResolver<'res> {
                 sp_expr,
                 RegisterExprContext {
                     parent_sym_id_opt: parent_sym_id.inner().into(),
+                    memb_id_opt: None,
                     local_scope_id: None,
                     associated_scope,
                     lookup_pat: default_lookup_pat,
@@ -835,7 +845,7 @@ impl<'res> TypeResolver<'res> {
         debug_assert_eq!(type_def.directives.len(), 0);
 
         // Assinging from `Unknown` to it's actual type if found
-        type_def.type_id = type_id;
+        type_def.ty_id = ty_id;
         type_def.conds = conds;
         // Maybe directives will stay defined here
         type_def.directives = directs;
@@ -861,11 +871,13 @@ impl<'res> TypeResolver<'res> {
             let abs_field = &abs_struct.fields[i];
             let mut conds: Vec<ExprId> = Vec::with_capacity(abs_field.conds.len());
 
+            // TODO: Use the member ID to resolve `self`.
             for cond in &abs_field.conds {
                 match self.register_expr(
                     &cond,
                     RegisterExprContext {
                         parent_sym_id_opt: parent_sym_id.inner().into(),
+                        memb_id_opt: Some(current_memb_id.inner()),
                         local_scope_id: None,
                         associated_scope,
                         lookup_pat: default_lookup_pat,
@@ -910,11 +922,17 @@ impl<'res> TypeResolver<'res> {
 
         let mut glob_conds: Vec<ExprId> = Vec::with_capacity(abs_struct.glob_conds.len());
 
+        //WARN: May remove this. We could make a flag where `self` should instead assign itself as
+        //unknown or some other new type but that would involve a lot of other changes that don't
+        //seem appropriate.
+        //This is useless for now since something like `struct A {b: i32} [self == 3]` will always
+        //say `A` doesn't satisfy whatever the expr is suspecting.
         for cond in &abs_struct.glob_conds {
             match self.register_expr(
                 cond,
                 RegisterExprContext {
                     parent_sym_id_opt: parent_sym_id.inner().into(),
+                    memb_id_opt: None,
                     local_scope_id: None,
                     associated_scope,
                     lookup_pat: default_lookup_pat,
@@ -979,6 +997,7 @@ impl<'res> TypeResolver<'res> {
                     &cond,
                     RegisterExprContext {
                         parent_sym_id_opt: parent_sym_id.inner().into(),
+                        memb_id_opt: Some(current_memb_id.inner()),
                         local_scope_id: None,
                         associated_scope,
                         lookup_pat: default_lookup_pat,
@@ -1032,6 +1051,7 @@ impl<'res> TypeResolver<'res> {
                 cond,
                 RegisterExprContext {
                     parent_sym_id_opt: parent_sym_id.inner().into(),
+                    memb_id_opt: None,
                     local_scope_id: None,
                     associated_scope,
                     lookup_pat: default_lookup_pat,
@@ -1105,7 +1125,7 @@ impl<'res> TypeResolver<'res> {
             let expr_id = self.compiler.exprs.make_id();
             let val_info_id = self.compiler.val_infos.make_id();
 
-            let type_id = match resolution_helpers::resolve_type_expr_ret_preset(
+            let ty_id = match resolution_helpers::resolve_type_expr_ret_preset(
                 self.compiler,
                 AssociatedScopeKind::Module(env.current_mod),
                 &abs_param.sp_ty_expr,
@@ -1114,7 +1134,7 @@ impl<'res> TypeResolver<'res> {
                 self.interner,
                 env,
             ) {
-                Ok(type_id) => type_id,
+                Ok(ty_id) => ty_id,
                 Err(preset_err) => {
                     preset_reporter::report_preset(
                         &self.compiler,
@@ -1151,14 +1171,14 @@ impl<'res> TypeResolver<'res> {
 
             let expr_hir = ExprHir::Var(param_sym_id);
             let resolved_expr = ResolvedExpr::new(
-                type_id,
+                ty_id,
                 expr_hir,
                 val_info_id,
                 ResolvedExprMetadata::User(UserResolvedExprMetadata::new(abs_param.name_span)),
                 Vec::new(),
             );
 
-            let val_info = ValueInfo::new(type_id, expr_id, None);
+            let val_info = ValueInfo::new(ty_id, expr_id, None);
 
             self.compiler.syms.push(param_sym);
             self.compiler.vars.push(var);
@@ -1171,7 +1191,7 @@ impl<'res> TypeResolver<'res> {
                 .interned_to_sym
                 .insert(abs_param.name_id, param_sym_id);
 
-            let param = Param::new(param_sym_id, type_id, AstId::new(i as u32));
+            let param = Param::new(param_sym_id, ty_id, AstId::new(i as u32));
 
             params.push(param);
         }
@@ -1204,6 +1224,7 @@ impl<'res> TypeResolver<'res> {
                 spanned_expr,
                 RegisterExprContext {
                     parent_sym_id_opt: Some(parent_sym_id.inner()),
+                    memb_id_opt: None,
                     local_scope_id: Some(local_scope_id),
                     //NOTE: Could this change?
                     associated_scope,
@@ -1439,6 +1460,7 @@ impl<'res> TypeResolver<'res> {
                         &opt.array_expr,
                         RegisterExprContext {
                             parent_sym_id_opt: None,
+                            memb_id_opt: None,
                             local_scope_id: None,
                             associated_scope: initial_scope,
                             lookup_pat: ScopeLookupPattern::NoRestrictions,
@@ -1562,12 +1584,12 @@ impl<'res> TypeResolver<'res> {
         //
         let root_ctx = match root_meta {
             ConfigRootMetadataKind::Complex => {
-                let type_id = self
+                let ty_id = self
                     .compiler
-                    .get_type_id_from_sym_id(found_sym_id)
+                    .get_ty_id_from_sym_id(found_sym_id)
                     .expect("Should be typechecked");
                 // Types only
-                let ctx = ConfigRootComplexContext::new(type_id);
+                let ctx = ConfigRootComplexContext::new(ty_id);
                 ConfigRootContextKind::Complex(ctx)
             }
             ConfigRootMetadataKind::Override => {
@@ -1596,7 +1618,7 @@ impl<'res> TypeResolver<'res> {
         // If we have Parent {p: parent} and the config is "Parent { p {} }" this is a recursive
         // error because the outer parent already defined what the Parent type should have as set
         // properties, making it a recursive definition of something that was already defined
-        // let mut cfg_dfs: Vec<(TypeId, SourceSpan)> = vec![(found_type_id, sp_ty_expr.span)];
+        // let mut cfg_dfs: Vec<(TypeId, SourceSpan)> = vec![(found_ty_id, sp_ty_expr.span)];
 
         // Best way for us to represent this root only accepts namespaces, or this root accepts
         // namespaces and members
@@ -1618,9 +1640,9 @@ impl<'res> TypeResolver<'res> {
                     // The typechecker enforces that a complex root has a type, and override cannot
                     // have `complex` members (only `complex` can have `override` members)
                     // so this should be impossible
-                    let parent_type_id = self
+                    let parent_ty_id = self
                         .compiler
-                        .get_type_id_from_sym_id(found_sym_id)
+                        .get_ty_id_from_sym_id(found_sym_id)
                         .expect("Override should not reach this");
 
                     // This member id is the member id that the member information in the specific config
@@ -1630,7 +1652,7 @@ impl<'res> TypeResolver<'res> {
                     // that will be created inside the recursive resolution method.
                     let memb_id = match member_lookup::lookup_member(
                         self.compiler,
-                        parent_type_id,
+                        parent_ty_id,
                         sp_memb_name_id.inner,
                         MemberLookupPattern::NoRestrictions,
                     ) {
@@ -1649,17 +1671,17 @@ impl<'res> TypeResolver<'res> {
                             // cannot use a variable in config, rather than the member
                             // access itself
                             let src_diag = match lookup_res {
-                                MemberLookupResult::ImpossibleTypeMemberAccess(type_id) => {
+                                MemberLookupResult::ImpossibleTypeMemberAccess(ty_id) => {
                                     should_break = true;
                                     let decl_span = self
                                         .compiler
-                                        .get_span_from_type_id(type_id)
+                                        .get_span_from_ty_id(ty_id)
                                         .expect(ACCESSED_TYPE_SPAN_EXPECTED);
 
                                     //FIX:
                                     let found_type_name_id = self
                                         .compiler
-                                        .get_name_id_from_type_id(type_id)
+                                        .get_name_id_from_ty_id(ty_id)
                                         .expect("NOT DONE YET");
                                     let found_name =
                                         self.interner.extract_utf8_str(found_type_name_id);
@@ -1667,7 +1689,7 @@ impl<'res> TypeResolver<'res> {
                                     let preset_err =
                                         PresetErr::Lookup(LookupError::ImpossibleTypeMemberAccess(
                                             SpannedContainer::new(
-                                                Type::to_classified(&self.compiler.types, type_id),
+                                                Type::to_classified(&self.compiler.types, ty_id),
                                                 decl_span,
                                             ),
                                         ));
@@ -1696,17 +1718,17 @@ impl<'res> TypeResolver<'res> {
                                         .add_help(format!("if this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
                                         .build()
                                 }
-                                MemberLookupResult::MemberNotFoundInType(type_id) => {
+                                MemberLookupResult::MemberNotFoundInType(ty_id) => {
                                     let decl_span = self
                                         .compiler
-                                        .get_span_from_type_id(type_id)
+                                        .get_span_from_ty_id(ty_id)
                                         .expect(ACCESSED_TYPE_SPAN_EXPECTED);
                                     let fmtted_ty =
-                                        Type::to_classified(&self.compiler.types, type_id);
+                                        Type::to_classified(&self.compiler.types, ty_id);
 
                                     let found_type_name_id = self
                                         .compiler
-                                        .get_name_id_from_type_id(type_id)
+                                        .get_name_id_from_ty_id(ty_id)
                                         .expect(USER_DEFINED_TYPE_EXPECTED);
 
                                     let start = sp_path_segs[0].span.start;
@@ -1715,7 +1737,7 @@ impl<'res> TypeResolver<'res> {
 
                                     let preset_err =
                                         PresetErr::Lookup(LookupError::MemberNotFound {
-                                            searched_type_id: type_id,
+                                            searched_ty_id: ty_id,
                                             sp_searched_type_name_id: SpannedContainer::new(
                                                 found_type_name_id,
                                                 path_span,
@@ -1743,11 +1765,11 @@ impl<'res> TypeResolver<'res> {
                                     .build()
                                 }
                                 // I don't know if this is possible anymore
-                                MemberLookupResult::Unknown(type_id) => {
+                                MemberLookupResult::Unknown(ty_id) => {
                                     // let var = self.compiler.get_var(found_sym_id);
                                     // let name = self.interner.extract_utf8_str(var.name_id);
 
-                                    // dbg!(&self.compiler.types[var.type_id ]);
+                                    // dbg!(&self.compiler.types[var.ty_id ]);
                                     todo!("RUST_BACKTRACE=1");
                                 }
                                 MemberLookupResult::Found(_) => unreachable!(),
@@ -2054,6 +2076,7 @@ impl<'res> TypeResolver<'res> {
                         &abs_opt.array_expr,
                         RegisterExprContext {
                             parent_sym_id_opt: None,
+                            memb_id_opt: Some(parent_memb_id),
                             local_scope_id: None,
                             associated_scope,
                             // This purposeful setting is done on purpose.
@@ -2103,7 +2126,7 @@ impl<'res> TypeResolver<'res> {
 
                     let mut to_assign = Vec::with_capacity(abs_multi.to_assign.len());
                     for sp_ty_expr in &abs_multi.to_assign {
-                        let type_id = match resolution_helpers::resolve_type_expr_ret_preset(
+                        let ty_id = match resolution_helpers::resolve_type_expr_ret_preset(
                             self.compiler,
                             associated_scope,
                             sp_ty_expr,
@@ -2135,11 +2158,11 @@ impl<'res> TypeResolver<'res> {
                         if !typechecker::is_expected_ty(
                             self.compiler,
                             ExpectedKindType::AnyBuiltin,
-                            type_id,
+                            ty_id,
                         ) {
                             let preset_err = PresetErr::TypeMismatch {
                                 expected_kind: ExpectedKindType::AnyBuiltin,
-                                sp_found_type_id: SpannedContainer::new(type_id, sp_ty_expr.span),
+                                sp_found_ty_id: SpannedContainer::new(ty_id, sp_ty_expr.span),
                             };
                             preset_reporter::report_preset(
                                 self.compiler,
@@ -2152,7 +2175,7 @@ impl<'res> TypeResolver<'res> {
                             continue;
                         }
 
-                        to_assign.push(type_id);
+                        to_assign.push(ty_id);
                     }
 
                     //NOTE: Slightly inconvenient that the type is inferred but there is no variable
@@ -2167,21 +2190,21 @@ impl<'res> TypeResolver<'res> {
                             match ov_ctx.linked_kind {
                                 LinkedConfigOverrideMemberKind::Global => (),
                                 LinkedConfigOverrideMemberKind::Root(sym_id) => {
-                                    if let Some(type_id) =
-                                        self.compiler.get_type_id_from_sym_id(sym_id)
+                                    if let Some(ty_id) =
+                                        self.compiler.get_ty_id_from_sym_id(sym_id)
                                     {
                                         should_warn = false;
-                                        to_assign.push(type_id);
+                                        to_assign.push(ty_id);
                                     }
                                 }
                                 //NOTE: Maybe the member can be preserved meaningfully here but just
                                 //skips. (Also should point to location showing that it has no type?)
                                 LinkedConfigOverrideMemberKind::Member(memb_id) => {
-                                    if let Some(type_id) =
-                                        self.compiler.get_type_id_from_memb_id(memb_id)
+                                    if let Some(ty_id) =
+                                        self.compiler.get_ty_id_from_memb_id(memb_id)
                                     {
                                         should_warn = false;
-                                        to_assign.push(type_id);
+                                        to_assign.push(ty_id);
                                     };
                                 }
                             }
@@ -2370,7 +2393,7 @@ impl<'res> TypeResolver<'res> {
                 // or not, but override has no use-case if the parent doesn't have a type because it
                 // can't apply to anything, so the control flow is staying the same. If this were
                 // ever made false, would probably just check each time iff `complex`. Not much of a difference.
-                let parent_type_id_opt = self.compiler.get_type_id_from_memb_id(ctx.memb_id);
+                let parent_ty_id_opt = self.compiler.get_ty_id_from_memb_id(ctx.memb_id);
                 for abs_cfg_memb in &parent_abs_cfg.cfg_members {
                     let AbstractConfigKind::Member(sp_memb_name_id, memb_ast_meta_kind) =
                         &abs_cfg_memb.kind
@@ -2388,7 +2411,7 @@ impl<'res> TypeResolver<'res> {
                     //Is this the point where we add `current_root`
                     let inner_memb_ctx = match memb_ast_meta_kind {
                         AstConfigMemberMetadataKind::Complex(_) => {
-                            let memb_ctx = if let Some(parent_type_id) = parent_type_id_opt {
+                            let memb_ctx = if let Some(parent_ty_id) = parent_ty_id_opt {
                                 // -- DEPTH HANDLING START --
                                 // If the scope is complex, it's not override (which is an exception for deeper
                                 // nesting in complex), and depth + 1 is 2 then err.
@@ -2445,7 +2468,7 @@ impl<'res> TypeResolver<'res> {
 
                                 let memb_id = match member_lookup::lookup_member(
                                     self.compiler,
-                                    parent_type_id,
+                                    parent_ty_id,
                                     sp_memb_name_id.inner,
                                     MemberLookupPattern::NoRestrictions,
                                 ) {
@@ -2460,13 +2483,13 @@ impl<'res> TypeResolver<'res> {
 
                                         let parent_memb_fmtted_ty = Type::to_classified(
                                             &self.compiler.types,
-                                            parent_type_id,
+                                            parent_ty_id,
                                         );
 
                                         //WARN: COMPLEX SPAN ROUTING FOR ALL OF THESE SO COULD NEED ALTERING
                                         let src_diag = match lookup_res {
                                             MemberLookupResult::ImpossibleTypeMemberAccess(
-                                                type_id,
+                                                ty_id,
                                             ) => {
                                                 should_break = true;
 
@@ -2482,7 +2505,7 @@ impl<'res> TypeResolver<'res> {
                                                         SpannedContainer::new(
                                                             Type::to_classified(
                                                                 &self.compiler.types,
-                                                                type_id,
+                                                                ty_id,
                                                             ),
                                                             parent_memb_span,
                                                         ),
@@ -2510,7 +2533,7 @@ impl<'res> TypeResolver<'res> {
                                                 //TODO:
                                                 .build()
                                             }
-                                            MemberLookupResult::MemberNotFoundInType(type_id) => {
+                                            MemberLookupResult::MemberNotFoundInType(ty_id) => {
                                                 //WARN: I BELIEVE this is fine because for this lookup result to be reached,
                                                 // that would mean the type found CAN hold members, but it just didn't
                                                 // have the identifier specified, which means it must be a symbol of
@@ -2521,7 +2544,7 @@ impl<'res> TypeResolver<'res> {
                                                 // Start of type declaration info
                                                 let ty_sym_id = self
                                                     .compiler
-                                                    .get_sym_id_from_type_id(type_id)
+                                                    .get_sym_id_from_ty_id(ty_id)
                                                     .expect(USER_DEFINED_TYPE_EXPECTED);
 
                                                 // May change depending on if structural types are compiler built-in to
@@ -2530,13 +2553,13 @@ impl<'res> TypeResolver<'res> {
                                                     self.compiler.syms[ty_sym_id].name_id;
                                                 let ty_span = self
                                                     .compiler
-                                                    .get_span_from_type_id(type_id)
+                                                    .get_span_from_ty_id(ty_id)
                                                     .expect(USER_DEFINED_TYPE_EXPECTED);
                                                 // End of type declaration info
 
                                                 let preset_err = PresetErr::Lookup(
                                                     LookupError::MemberNotFound {
-                                                        searched_type_id: type_id,
+                                                        searched_ty_id: ty_id,
                                                         sp_searched_type_name_id:
                                                             SpannedContainer::new(
                                                                 ty_name_id,
@@ -2688,7 +2711,7 @@ impl<'res> TypeResolver<'res> {
                     seen_cfg_idents.truncate(seen_cfg_len);
                 }
                 let complex_meta =
-                    ConfigMemberComplexMetadata::new(ctx.memb_id, parent_type_id_opt);
+                    ConfigMemberComplexMetadata::new(ctx.memb_id, parent_ty_id_opt);
                 ConfigMemberMetadataKind::Complex(complex_meta)
             }
             //NOTE: We don't really do anything with override namespaces themselves. We just want
@@ -2900,23 +2923,23 @@ impl<'res> TypeResolver<'res> {
 
                     if pending_sym.has_resolved_ty {
                         let val_info = &pending_env.compiler.val_infos[val_info_id];
-                        let other_type_id = val_info.type_id;
+                        let other_ty_id = val_info.ty_id;
 
                         // Avoid creating a self-referential `Deferred` type when the pending
                         // reference expression shares the same type slot as the symbol it depends on
                         //
                         // Could be a real issue that this needs to do this in the first place, but
                         // it's fine for now
-                        if root_expr.type_id != other_type_id {
-                            pending_env.compiler.types[root_expr.type_id].ty =
-                                Type::Deferred(other_type_id);
+                        if root_expr.ty_id != other_ty_id {
+                            pending_env.compiler.types[root_expr.ty_id].ty =
+                                Type::Deferred(other_ty_id);
                         }
 
                         let inner_val_info =
                             &mut pending_env.compiler.val_infos[root_expr.val_info_id];
-                        if inner_val_info.type_id != other_type_id {
-                            pending_env.compiler.types[inner_val_info.type_id].ty =
-                                Type::Deferred(other_type_id);
+                        if inner_val_info.ty_id != other_ty_id {
+                            pending_env.compiler.types[inner_val_info.ty_id].ty =
+                                Type::Deferred(other_ty_id);
                         }
                     }
 
@@ -3096,8 +3119,8 @@ impl<'res> TypeResolver<'res> {
         Ok(can_remove)
     }
 
-    // Follows general pattern of: expr.type = new_type_id, get expr's val_info, val_info.type_id =
-    // new_type_id, val_info.const_val = new_const_val_id.
+    // Follows general pattern of: expr.type = new_ty_id, get expr's val_info, val_info.ty_id =
+    // new_ty_id, val_info.const_val = new_const_val_id.
     /// A version of `register_expr`
     ///
     /// Returns an `Ok(true)` upon fully resolving a tree of expressions.
@@ -3114,7 +3137,7 @@ impl<'res> TypeResolver<'res> {
     ) -> Result<(bool, bool), PresetErrReturn> {
         let expr = &pending_env.compiler.exprs[current_expr_id];
 
-        let mut has_resolved_ty = !pending_env.compiler.check_unknown(expr.type_id);
+        let mut has_resolved_ty = !pending_env.compiler.check_unknown(expr.ty_id);
         let mut has_const_val = expr.const_val_id(pending_env.compiler).is_some();
 
         // But doesn't the queue disallow expressions that are resolved fully anyways? Wouldn't
@@ -3123,7 +3146,7 @@ impl<'res> TypeResolver<'res> {
         //TODO: Should use the booleans to prevent costly traversal operations
         match &pending_env.compiler.exprs[current_expr_id].expr_hir {
             ExprHir::Unary { op, operand } => {
-                let Some((new_type_id, const_val_id)) =
+                let Some((new_ty_id, const_val_id)) =
                     Self::resolve_unary(pending_env.compiler, pending_env.cfg, *op, *operand)?
                 else {
                     return Ok((false, false));
@@ -3136,15 +3159,15 @@ impl<'res> TypeResolver<'res> {
                 // Mutating expression's type so that the symbol using this expr reflects the new
                 // information
                 let expr = &mut pending_env.compiler.exprs[current_expr_id];
-                pending_env.compiler.types[expr.type_id].ty = Type::Deferred(new_type_id);
+                pending_env.compiler.types[expr.ty_id].ty = Type::Deferred(new_ty_id);
 
                 // Mutating inner value so that the symbol using this value reflects the new
                 let inner_val = &mut pending_env.compiler.val_infos[expr.val_info_id];
-                pending_env.compiler.types[inner_val.type_id].ty = Type::Deferred(new_type_id);
+                pending_env.compiler.types[inner_val.ty_id].ty = Type::Deferred(new_ty_id);
                 inner_val.const_val_id = const_val_id;
             }
             ExprHir::BinaryExpr { lhs, op, rhs } => {
-                let BinaryResolution::Resolved(new_type_id, const_val_id) = Self::resolve_binary(
+                let BinaryResolution::Resolved(new_ty_id, const_val_id) = Self::resolve_binary(
                     pending_env.compiler,
                     pending_env.cfg,
                     pending_env.interner,
@@ -3159,10 +3182,10 @@ impl<'res> TypeResolver<'res> {
                 has_const_val = const_val_id.is_some();
 
                 let expr = &mut pending_env.compiler.exprs[current_expr_id];
-                expr.type_id = new_type_id;
+                expr.ty_id = new_ty_id;
 
                 let inner_val_info = &mut pending_env.compiler.val_infos[expr.val_info_id];
-                inner_val_info.type_id = new_type_id;
+                inner_val_info.ty_id = new_ty_id;
                 inner_val_info.const_val_id = const_val_id;
             }
             ExprHir::Call { .. } => {
@@ -3187,12 +3210,12 @@ impl<'res> TypeResolver<'res> {
                         needs_const_eval,
                     );
 
-                    if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
+                    if let ResolveCallSuccess::Info(ty_id, val_id_opt) = res {
                         has_resolved_ty = true;
                         let call_expr = &mut pending_env.compiler.exprs[current_expr_id];
-                        call_expr.type_id = type_id;
+                        call_expr.ty_id = ty_id;
                         let val_info = &mut pending_env.compiler.val_infos[call_expr.val_info_id];
-                        val_info.type_id = type_id;
+                        val_info.ty_id = ty_id;
 
                         if let Some(val_id) = val_id_opt {
                             has_const_val = true;
@@ -3208,7 +3231,7 @@ impl<'res> TypeResolver<'res> {
             ExprHir::Array(expr_ids) => {
                 let array_len = expr_ids.len();
 
-                let mut type_id_opt: Option<TypeId> = None;
+                let mut ty_id_opt: Option<TypeId> = None;
                 let mut found_const_vals = 0;
 
                 //NOTE: Can't use check_unknown on the array because arrays having a type or not
@@ -3220,12 +3243,12 @@ impl<'res> TypeResolver<'res> {
                     let expr = &pending_env.compiler.exprs[*expr_id];
 
                     // Check every known element against the first known element's full type.
-                    if !pending_env.compiler.check_unknown(expr.type_id) && type_id_opt.is_none() {
-                        type_id_opt = Some(expr.type_id);
+                    if !pending_env.compiler.check_unknown(expr.ty_id) && ty_id_opt.is_none() {
+                        ty_id_opt = Some(expr.ty_id);
                     }
 
-                    if let Some(current_type_id) = type_id_opt
-                        && !pending_env.compiler.check_unknown(expr.type_id)
+                    if let Some(current_ty_id) = ty_id_opt
+                        && !pending_env.compiler.check_unknown(expr.ty_id)
                     {
                         //NOTE: Should this only report if the array get's all const?
                         //
@@ -3234,15 +3257,15 @@ impl<'res> TypeResolver<'res> {
                         //knows how deep these are going (I do)
                         if !typechecker::is_same_ty(
                             &pending_env.compiler.types,
-                            current_type_id,
-                            expr.type_id,
+                            current_ty_id,
+                            expr.ty_id,
                         ) {
                             let expected_kind =
-                                Type::to_kind(pending_env.compiler, current_type_id);
+                                Type::to_kind(pending_env.compiler, current_ty_id);
                             return Err(PresetErr::TypeMismatch {
                                 expected_kind: expected_kind.into(),
-                                sp_found_type_id: SpannedContainer::new(
-                                    expr.type_id,
+                                sp_found_ty_id: SpannedContainer::new(
+                                    expr.ty_id,
                                     expr.meta.expect_user().span,
                                 ),
                             }
@@ -3271,17 +3294,17 @@ impl<'res> TypeResolver<'res> {
                 }
 
                 if !has_resolved_ty {
-                    if let Some(inner_type_id) = type_id_opt {
+                    if let Some(inner_ty_id) = ty_id_opt {
                         let array = &mut pending_env.compiler.exprs[current_expr_id];
                         // Preserve the slot referenced by enclosing arrays and pending users.
-                        pending_env.compiler.types[array.type_id] = TypeInfo::new(
+                        pending_env.compiler.types[array.ty_id] = TypeInfo::new(
                             Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(
-                                inner_type_id,
+                                inner_ty_id,
                             ))),
                             //TODO: Maybe current module id but this doesn't really matter right now
                             pending_env.compiler.intrinsic_registry.core_mod_id,
                         );
-                        pending_env.compiler.val_infos[array.val_info_id].type_id = array.type_id;
+                        pending_env.compiler.val_infos[array.val_info_id].ty_id = array.ty_id;
                         has_resolved_ty = true;
                     }
                 }
@@ -3301,25 +3324,25 @@ impl<'res> TypeResolver<'res> {
                 // if a change is needed later
                 // let val_info = &compiler.val_infos[*val_info_id];
                 //
-                // let new_type_id = val_info.type_id;
+                // let new_ty_id = val_info.ty_id;
                 // let const_val_opt = val_info.const_val.clone();
                 //
-                // has_resolved_ty = compiler.check_unknown(new_type_id);
+                // has_resolved_ty = compiler.check_unknown(new_ty_id);
                 // has_const_val = const_val_opt.is_some();
                 //
                 // let expr = &mut compiler.exprs[current_expr_id];
                 // // Mutating the type address so that it is now deferred to it's real type
-                // compiler.types[expr.type_id].ty = Type::Deferred(new_type_id);
+                // compiler.types[expr.ty_id].ty = Type::Deferred(new_ty_id);
                 //
                 // let inner_val = &mut compiler.val_infos[expr.val_info_id];
-                // compiler.types[inner_val.type_id].ty = Type::Deferred(new_type_id);
+                // compiler.types[inner_val.ty_id].ty = Type::Deferred(new_ty_id);
                 //
-                // inner_val.type_id = new_type_id;
+                // inner_val.ty_id = new_ty_id;
                 // inner_val.const_val = const_val_opt;
             }
             ExprHir::Index { base, idx, .. } => {
                 if !has_const_val {
-                    let Some((type_id, const_val_id)) = Self::resolve_index(
+                    let Some((ty_id, const_val_id)) = Self::resolve_index(
                         pending_env.compiler,
                         pending_env.interner,
                         *base,
@@ -3332,7 +3355,7 @@ impl<'res> TypeResolver<'res> {
                     let expr = &pending_env.compiler.exprs[current_expr_id];
                     if !has_resolved_ty {
                         // Preserve the type slot already referenced by pending users.
-                        pending_env.compiler.types[expr.type_id].ty = Type::Deferred(type_id);
+                        pending_env.compiler.types[expr.ty_id].ty = Type::Deferred(ty_id);
                         has_resolved_ty = true;
                     }
                     pending_env.compiler.val_infos[expr.val_info_id].const_val_id = const_val_id;
@@ -3358,9 +3381,9 @@ impl<'res> TypeResolver<'res> {
         let ExprHir::Tuple(elems) = &tup_expr.expr_hir else {
             unreachable!();
         };
-        let tup_type_id = tup_expr.type_id;
+        let tup_ty_id = tup_expr.ty_id;
         let tup_val_info_id = tup_expr.val_info_id;
-        let mut has_resolved_ty = !compiler.check_unknown(tup_type_id);
+        let mut has_resolved_ty = !compiler.check_unknown(tup_ty_id);
         let mut has_const_val = tup_expr.const_val_id(compiler).is_some();
 
         if has_resolved_ty && has_const_val {
@@ -3369,9 +3392,9 @@ impl<'res> TypeResolver<'res> {
         //TODO: Maybe we can cache somewhere later since this check is pretty SCARY depending on size.
         if has_resolved_ty {
             let Type::BuiltinTypeInfo(BuiltinTypeInfo {
-                ty: BuiltinType::Tuple(type_ids),
+                ty: BuiltinType::Tuple(ty_ids),
                 ..
-            }) = &mut compiler.types[tup_type_id].ty
+            }) = &mut compiler.types[tup_ty_id].ty
             else {
                 unreachable!();
             };
@@ -3387,21 +3410,21 @@ impl<'res> TypeResolver<'res> {
             //
             // Test "tuple_expr_preserves_order_and_resolves_forward_elements" shows this issue if
             // this branch were removed.
-            for (type_id, &elem_id) in type_ids.iter_mut().zip(elems) {
-                *type_id = compiler.exprs[elem_id].type_id;
+            for (ty_id, &elem_id) in ty_ids.iter_mut().zip(elems) {
+                *ty_id = compiler.exprs[elem_id].ty_id;
             }
         } else if elems.iter().all(|&elem_id| {
             let elem = &compiler.exprs[elem_id];
-            !compiler.check_unknown(elem.type_id)
+            !compiler.check_unknown(elem.ty_id)
         }) {
             // Every elements type was found to be known
-            let mut type_ids = Vec::with_capacity(elems.len());
+            let mut ty_ids = Vec::with_capacity(elems.len());
             for &elem_id in elems {
-                type_ids.push(compiler.exprs[elem_id].type_id);
+                ty_ids.push(compiler.exprs[elem_id].ty_id);
             }
-            let info = BuiltinTypeInfo::new(BuiltinType::Tuple(type_ids));
+            let info = BuiltinTypeInfo::new(BuiltinType::Tuple(ty_ids));
 
-            compiler.types[tup_type_id] = TypeInfo::new(
+            compiler.types[tup_ty_id] = TypeInfo::new(
                 Type::BuiltinTypeInfo(info),
                 compiler.intrinsic_registry.core_mod_id,
             );
@@ -3437,25 +3460,25 @@ impl<'res> TypeResolver<'res> {
     ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErr> {
         let base_resolved_expr = &compiler.exprs[base];
         let idx_resolved_expr = &compiler.exprs[idx];
-        let mut initial_base_type_id = base_resolved_expr.type_id;
-        let mut initial_idx_type_id = idx_resolved_expr.type_id;
+        let mut initial_base_ty_id = base_resolved_expr.ty_id;
+        let mut initial_idx_ty_id = idx_resolved_expr.ty_id;
 
-        let base_type_id = walk_type_id_deferred!(compiler.types, initial_base_type_id);
-        let idx_type_id = walk_type_id_deferred!(compiler.types, initial_idx_type_id);
+        let base_ty_id = walk_ty_id_deferred!(compiler.types, initial_base_ty_id);
+        let idx_ty_id = walk_ty_id_deferred!(compiler.types, initial_idx_ty_id);
 
         // Since pending index operations can call `resolve_index` we check here
-        if compiler.check_unknown(base_type_id.inner) || compiler.check_unknown(idx_type_id.inner) {
+        if compiler.check_unknown(base_ty_id.inner) || compiler.check_unknown(idx_ty_id.inner) {
             return Ok(None);
         }
 
-        let base_ty = &compiler.types[base_type_id.inner].ty;
-        let idx_ty = &compiler.types[idx_type_id.inner].ty;
+        let base_ty = &compiler.types[base_ty_id.inner].ty;
+        let idx_ty = &compiler.types[idx_ty_id.inner].ty;
 
-        let base_inner_type_id = match base_ty {
+        let base_inner_ty_id = match base_ty {
             Type::BuiltinTypeInfo(BuiltinTypeInfo {
-                ty: BuiltinType::List(inner_type_id),
+                ty: BuiltinType::List(inner_ty_id),
                 ..
-            }) => *inner_type_id,
+            }) => *inner_ty_id,
             Type::BuiltinTypeInfo(BuiltinTypeInfo {
                 ty: BuiltinType::Str,
                 ..
@@ -3465,27 +3488,27 @@ impl<'res> TypeResolver<'res> {
                     ExprHir::Index { bracket_span, .. } => bracket_span,
                     _ => base_resolved_expr.meta.expect_user().span,
                 };
-                let found = SpannedContainer::new(base_resolved_expr.type_id, span);
+                let found = SpannedContainer::new(base_resolved_expr.ty_id, span);
                 return Err(IndexError::InvalidBase(found).into());
             }
         };
 
         if !matches!(idx_ty, Type::BuiltinTypeInfo(info) if info.ty.kind().is_integer()) {
             let found = SpannedContainer::new(
-                idx_resolved_expr.type_id,
+                idx_resolved_expr.ty_id,
                 idx_resolved_expr.meta.expect_user().span,
             );
             return Err(IndexError::NonInteger(found).into());
         }
 
         // A `List` may still have elements of an unknown type.
-        if compiler.check_unknown(base_inner_type_id) {
+        if compiler.check_unknown(base_inner_ty_id) {
             return Ok(None);
         }
 
         // Returning what was found so far in the case of it being new info
         let Some(idx_val_id) = idx_resolved_expr.const_val_id(compiler) else {
-            return Ok(Some((base_inner_type_id, None)));
+            return Ok(Some((base_inner_ty_id, None)));
         };
 
         let Value::ArbitraryInt(val) = &compiler.vals[idx_val_id] else {
@@ -3519,7 +3542,7 @@ impl<'res> TypeResolver<'res> {
                     .into());
                 }
             }
-            return Ok(Some((base_inner_type_id, None)));
+            return Ok(Some((base_inner_ty_id, None)));
         };
 
         // Handles strings outside since they can share control flow
@@ -3532,7 +3555,7 @@ impl<'res> TypeResolver<'res> {
                     len: elems.len(),
                 })?;
                 let val_id = compiler.val_infos[*val_info_id].const_val_id;
-                return Ok(Some((base_inner_type_id, val_id)));
+                return Ok(Some((base_inner_ty_id, val_id)));
             }
             Value::InternedStr(id) => interner.extract_utf8_str(*id),
             // Unused
@@ -3552,7 +3575,7 @@ impl<'res> TypeResolver<'res> {
             .into());
         };
         let val_id = compiler.vals.push(Value::Char(val));
-        Ok(Some((base_inner_type_id, Some(val_id))))
+        Ok(Some((base_inner_ty_id, Some(val_id))))
     }
 
     /// On `Ok`, Creates a HIR expression type and returns the `ExprId` which is either going to be
@@ -3587,10 +3610,10 @@ impl<'res> TypeResolver<'res> {
                                     unreachable!("Not possible right now")
                                 };
 
-                                let type_id = self.compiler.val_infos[val_info_id].type_id;
+                                let ty_id = self.compiler.val_infos[val_info_id].ty_id;
 
                                 ResolvedExpr::new(
-                                    type_id,
+                                    ty_id,
                                     expr_hir,
                                     val_info_id,
                                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
@@ -3600,7 +3623,7 @@ impl<'res> TypeResolver<'res> {
                                 )
                             }
                             // Local scopes can't reach these right now
-                            SymbolKind::Type(type_id) => todo!(),
+                            SymbolKind::Type(ty_id) => todo!(),
                             SymbolKind::Namespace => todo!(),
                             SymbolKind::ExternType(_) => todo!(),
                         };
@@ -3637,22 +3660,22 @@ impl<'res> TypeResolver<'res> {
                     // I don't think this is needed since types are already known
                     let resolved_expr = match sym.kind {
                         //WARN: Should this be the same?
-                        SymbolKind::Type(type_id) => {
+                        SymbolKind::Type(ty_id) => {
                             // Not sure what to do with this yet
                             // This would make types expressions, which wasn't true before
-                            let ty_info = &self.compiler.types[type_id];
+                            let ty_info = &self.compiler.types[ty_id];
                             //TODO: Alias is being looked up and seen as a type, not a
                             //function-like entity
                             match &ty_info.ty {
                                 Type::Func(_) | Type::Alias(_) => {
                                     let val_info_id = self.compiler.val_infos.make_id();
-                                    let val_info = ValueInfo::new(type_id, expr_id, None);
+                                    let val_info = ValueInfo::new(ty_id, expr_id, None);
                                     self.compiler.val_infos.push(val_info);
 
                                     let expr_hir = ExprHir::Var(found_sym_id);
 
                                     ResolvedExpr::new(
-                                        type_id,
+                                        ty_id,
                                         expr_hir,
                                         val_info_id,
                                         ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
@@ -3700,7 +3723,7 @@ impl<'res> TypeResolver<'res> {
                                     // The type or const value of the variable is unknown meaning it still needs
                                     // to await
                                     //WARN: Will this cause duplication?
-                                    if self.compiler.check_unknown(val_info.type_id)
+                                    if self.compiler.check_unknown(val_info.ty_id)
                                         || val_info.const_val_id.is_none()
                                     {
                                         let pending_kind = if let Some(id) = ctx.parent_sym_id_opt {
@@ -3722,7 +3745,7 @@ impl<'res> TypeResolver<'res> {
                                     let expr_hir = ExprHir::Var(found_sym_id);
 
                                     ResolvedExpr::new(
-                                        val_info.type_id,
+                                        val_info.ty_id,
                                         expr_hir,
                                         val_info_id,
                                         ResolvedExprMetadata::User(UserResolvedExprMetadata::new(
@@ -3870,13 +3893,13 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 // Type can be directly retrieved from literal
-                let type_id = kind.type_id();
+                let ty_id = kind.ty_id();
 
                 // Creating the actual value portion of the expression
                 let val = Value::ArbitraryInt(kind);
 
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -3884,7 +3907,7 @@ impl<'res> TypeResolver<'res> {
                 );
 
                 let const_val_id = self.compiler.vals.push(val);
-                let val_info = ValueInfo::new(type_id, expr_id, Some(const_val_id));
+                let val_info = ValueInfo::new(ty_id, expr_id, Some(const_val_id));
 
                 self.compiler.val_infos.push(val_info);
                 self.compiler.exprs.push(resolved_expr);
@@ -3919,9 +3942,9 @@ impl<'res> TypeResolver<'res> {
                     },
                 };
 
-                let type_id = kind.type_id();
+                let ty_id = kind.ty_id();
                 let expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -3930,7 +3953,7 @@ impl<'res> TypeResolver<'res> {
 
                 let val = Value::ArbitraryFloat(kind);
                 let const_val_id = self.compiler.vals.push(val);
-                let val_info = ValueInfo::new(type_id, expr_id, Some(const_val_id));
+                let val_info = ValueInfo::new(ty_id, expr_id, Some(const_val_id));
 
                 self.compiler.val_infos.push(val_info);
                 self.compiler.exprs.push(expr);
@@ -3950,10 +3973,10 @@ impl<'res> TypeResolver<'res> {
                     lhs_id,
                     rhs_id,
                 )?;
-                let (type_id_opt, const_val_id) = match resolution {
-                    BinaryResolution::Pending(type_id_opt) => (type_id_opt, None),
-                    BinaryResolution::Resolved(type_id, const_val_id) => {
-                        (Some(type_id), const_val_id)
+                let (ty_id_opt, const_val_id) = match resolution {
+                    BinaryResolution::Pending(ty_id_opt) => (ty_id_opt, None),
+                    BinaryResolution::Resolved(ty_id, const_val_id) => {
+                        (Some(ty_id), const_val_id)
                     }
                 };
 
@@ -3971,14 +3994,14 @@ impl<'res> TypeResolver<'res> {
                 // If a type was inferred then we will use that, otherwise unknown is allocated
                 //
                 // This is allocated so that it can become `Deferred` where possible
-                let type_id = if let Some(inner_type_id) = type_id_opt {
-                    inner_type_id
+                let ty_id = if let Some(inner_ty_id) = ty_id_opt {
+                    inner_ty_id
                 } else {
-                    let type_id = self.compiler.types.make_id();
+                    let ty_id = self.compiler.types.make_id();
 
                     let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
                     self.compiler.types.push(ty_info);
-                    type_id
+                    ty_id
                 };
 
                 // Assigning the user so that if unresolved, the expression can later go up a tree
@@ -3989,14 +4012,14 @@ impl<'res> TypeResolver<'res> {
 
                 // Expression points to the value so the expr_id is returned alone.
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     vec![lhs_id, rhs_id],
                 );
 
-                let val_info = ValueInfo::new(type_id, expr_id, const_val_id);
+                let val_info = ValueInfo::new(ty_id, expr_id, const_val_id);
 
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.val_infos.push(val_info);
@@ -4006,16 +4029,16 @@ impl<'res> TypeResolver<'res> {
             AstExpr::Char(c) => {
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
-                let type_id = compiler_consts::CORE_CHAR;
+                let ty_id = compiler_consts::CORE_CHAR;
 
                 let val = Value::Char(*c);
                 let val_id = self.compiler.vals.push(val);
-                let val_info = ValueInfo::new(type_id, expr_id, Some(val_id));
+                let val_info = ValueInfo::new(ty_id, expr_id, Some(val_id));
                 self.compiler.val_infos.push(val_info);
 
                 let expr_hir = ExprHir::LiteralVal(val_info_id);
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4029,16 +4052,16 @@ impl<'res> TypeResolver<'res> {
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
 
-                let type_id = compiler_consts::CORE_STR;
+                let ty_id = compiler_consts::CORE_STR;
 
                 let val = Value::InternedStr(*name_id);
                 let val_id = self.compiler.vals.push(val);
-                let val_info = ValueInfo::new(type_id, expr_id, Some(val_id));
+                let val_info = ValueInfo::new(ty_id, expr_id, Some(val_id));
                 self.compiler.val_infos.push(val_info);
 
                 let expr_hir = ExprHir::LiteralVal(val_info_id);
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4062,8 +4085,8 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 //NOTE: Defer location
-                let (type_id, const_val_id) = if let Some((type_id, Some(val_id))) = resolved {
-                    (type_id, Some(val_id))
+                let (ty_id, const_val_id) = if let Some((ty_id, Some(val_id))) = resolved {
+                    (ty_id, Some(val_id))
                 } else {
                     //FIX:
                     // Need to have this explanation somewhere general, but the reason this makes a
@@ -4076,7 +4099,7 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4086,7 +4109,7 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.exprs[operand_id].user = Some(unary_expr_id);
 
-                let val_info = ValueInfo::new(type_id, unary_expr_id, const_val_id);
+                let val_info = ValueInfo::new(ty_id, unary_expr_id, const_val_id);
                 self.compiler.val_infos.push(val_info);
 
                 Ok(unary_expr_id)
@@ -4094,18 +4117,18 @@ impl<'res> TypeResolver<'res> {
             // What were we doing here?????
             // Also maybe bring back value pre-allocation
             AstExpr::Bool(boolean) => {
-                let type_id = compiler_consts::CORE_BOOL;
+                let ty_id = compiler_consts::CORE_BOOL;
 
                 let expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
 
                 let val = Value::Bool(*boolean);
                 let val_id = self.compiler.vals.push(val);
-                let val_info = ValueInfo::new(type_id, expr_id, Some(val_id));
+                let val_info = ValueInfo::new(ty_id, expr_id, Some(val_id));
 
                 let expr_hir = ExprHir::LiteralVal(val_info_id);
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4116,23 +4139,13 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
                 Ok(expr_id)
             }
-            //FIX: What do we doooooooooooooo
             AstExpr::Self_ => {
                 //WARN: NOT FINAL NOT SURE IF THIS IS WHAT IT REALLY WANTS
-                //Maybe unknown because runtime would need to be interpreted the same as unknown
-                //since there is no concrete type which is literally just what unknown is
-                // let type_id = compiler_consts::CORE_RUNTIME;
-                //
-                //TODO:
-                // If we're not in a local scope that allows for `self` then we report self err
-                // Should be based off passed in `self`
-                // We currently don't need to check because all scenarios where a parent sym is
-                // attached implies
                 //
                 // Just to share error handling
-                // The `||` check is redundant because allows_self() guarantees there HAS to be a
-                // parent.
-                if ctx.parent_sym_id_opt.is_none() || !ctx.flags.allows_self() {
+                // `allows_self()` being true always implies there is a parent sym id and maybe a
+                //member id.
+                if !ctx.flags.allows_self() {
                     let core_msg = "cannot use `self` outside of condition blocks";
                     let builder = SourceDiagnostic::builder(
                         None,
@@ -4148,37 +4161,74 @@ impl<'res> TypeResolver<'res> {
                     return Err(PresetErr::General(builder).into());
                 };
 
-                let Some(parent_sym_id) = ctx.parent_sym_id_opt else {
+                // The parent must be either a front-defined type, struct, or enum.
+                // The member if present must be a field or variant
+                //
+                // Checks member first because in `struct A {b: i32}` we want `b` to win over `A`
+                let ty_id = if let Some(id) = ctx.memb_id_opt {
+                    // Enum members can have no type.
+                    let Some(ty_id) = self.compiler.get_ty_id_from_memb_id(id) else {
+                        let core_msg = "cannot use `self` without a type";
+                        let memb_span = self.compiler.get_span_from_memb_id(id);
+                        let builder = SourceDiagnostic::builder(
+                            None,
+                            DiagnosticLevel::Error,
+                            core_msg,
+                            ctx.env.region.src_id,
+                        )
+                        .add_annotation(spanned_expr.span, AnnotationKind::Primary, None)
+                        .add_annotation(
+                            memb_span,
+                            AnnotationKind::Secondary,
+                            "has no type".to_string().into(),
+                        );
+                        return Err(PresetErr::General(builder).into());
+                    };
+                    ty_id
+                } else if let Some(id) = ctx.parent_sym_id_opt {
+                    // Impossible for the parent to not have a known type.
+                    // Control flow always at least assigns an unknown one if invalid.
+                    self.compiler
+                        .get_ty_id_from_sym_id(id)
+                        .expect(PROVEN_INVARIANT)
+                } else {
+                    // The above check already matched all possible invalid cases
                     unreachable!()
                 };
 
-                // How do we track circulars how do we trakc circulars HOW DO WE EENVEN KNOW IF SELF
-                // IS ALLOWED OR NOT lets pass a boolean lets have context lets addd another
-                // parameter yup.
-                //
-                // This only returns `None` if it's an `ExternType` (impossible) or `Namespace`
-                // (A namespace symbol can't start register_expr as the parent. I think.)
+                //WARN: Could be side effects not removing the `TypeDef` part so doing this for
+                //now
+                let ty_id = Type::grind_type(&self.compiler.types, ty_id);
+                // dbg!(&self.compiler.types[ty_id]);
 
                 // Expecting shape `x: i32 [self == 3]` where we need to get `i32` from symbol `x`
                 // since `self` is `x`
-                let type_id = self
-                    .compiler
-                    .get_type_id_from_sym_id(parent_sym_id)
-                    .expect(PROVEN_INVARIANT);
+                let final_expr_id = self.compiler.exprs.make_id();
 
-                // The type will eventually be known because if it's used in a conditoin we'll know
-                // what `self` IS. But what do we do in the meantime?
+                // Keeping this just in case since it WOULD be valid to store the parent sym then at
+                // the end of resolution like `TypeDef` just have it set any `self` that requested
+                // anything as it's required type.
+                // let parent_base = ParentStateBase::new(parent_sym_id, ParentState::Unresolved);
+                // let pending_kind = PendingExprKind::Parent(parent_base);
+                // let pending_expr =
+                //     PendingExpr::new(final_expr_id, ctx.env.region.src_id, pending_kind);
+                // // I DONT HAVE A SYMBOL ID WHAT DO I DO?
+                // // Have we seen the affects of depending ourselves?
+                // // I think dependeing on ourselves is the right thing.
+                // //
+                // self.ty_ctx.store_pending_expr(parent_sym_id, pending_expr);
+
                 // I think we should abandon the idea of doing any of this through variables, where
                 // we instead require the local context to have `self` through local scope id.
-                let final_expr_id = self.compiler.exprs.make_id();
                 let val_info_id = self.compiler.val_infos.make_id();
+
                 // Shouldn't be feasibly possible to have a const value since `self` fills in for
                 // for runtime
-                let val_info = ValueInfo::new(type_id, final_expr_id, None);
+                let val_info = ValueInfo::new(ty_id, final_expr_id, None);
 
                 let expr_hir = ExprHir::LiteralVal(val_info_id);
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4204,7 +4254,7 @@ impl<'res> TypeResolver<'res> {
 
                 // Allocates early because `resolve_call` relies on an already existing
                 // `ExprHir::Call`
-                let type_id = self
+                let ty_id = self
                     .compiler
                     .push_ty(TypeInfo::new(Type::Unknown, ctx.env.current_mod));
 
@@ -4230,13 +4280,13 @@ impl<'res> TypeResolver<'res> {
                 // Are these actually inputs though? If we do add(3, 4) the value was still
                 // conttributed to by the args so it probably makes sense
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     inputs,
                 );
-                let val_info = ValueInfo::new(type_id, final_expr_id, None);
+                let val_info = ValueInfo::new(ty_id, final_expr_id, None);
 
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.val_infos.push(val_info);
@@ -4256,11 +4306,11 @@ impl<'res> TypeResolver<'res> {
                     NeedsConstEval::new(final_expr_id, ctx.env.region.src_id),
                 );
 
-                if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
+                if let ResolveCallSuccess::Info(ty_id, val_id_opt) = res {
                     let call_expr = &mut self.compiler.exprs[final_expr_id];
-                    call_expr.type_id = type_id;
+                    call_expr.ty_id = ty_id;
                     let val_info = &mut self.compiler.val_infos[call_expr.val_info_id];
-                    val_info.type_id = type_id;
+                    val_info.ty_id = ty_id;
 
                     if let Some(val_id) = val_id_opt {
                         val_info.const_val_id = Some(val_id);
@@ -4280,10 +4330,10 @@ impl<'res> TypeResolver<'res> {
 
                 let resolved_idx_res =
                     Self::resolve_index(self.compiler, self.interner, base_expr_id, idx_expr_id)?;
-                let (type_id, const_val_id) = resolved_idx_res.unwrap_or_else(|| {
+                let (ty_id, const_val_id) = resolved_idx_res.unwrap_or_else(|| {
                     let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
-                    let type_id = self.compiler.push_ty(ty_info);
-                    (type_id, None)
+                    let ty_id = self.compiler.push_ty(ty_info);
+                    (ty_id, None)
                 });
 
                 let expr_id = self.compiler.exprs.make_id();
@@ -4297,13 +4347,13 @@ impl<'res> TypeResolver<'res> {
                     bracket_span: *bracket_span,
                 };
                 let resolved_expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     expr_hir,
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
                     vec![base_expr_id, idx_expr_id],
                 );
-                let val_info = ValueInfo::new(type_id, expr_id, const_val_id);
+                let val_info = ValueInfo::new(ty_id, expr_id, const_val_id);
 
                 self.compiler.exprs.push(resolved_expr);
                 self.compiler.val_infos.push(val_info);
@@ -4377,13 +4427,13 @@ impl<'res> TypeResolver<'res> {
                     self.compiler.exprs[*input].user = Some(expr_id);
                 }
 
-                let type_id = self
+                let ty_id = self
                     .compiler
                     .push_ty(TypeInfo::new(Type::Unknown, ctx.env.current_mod));
-                let val_info = ValueInfo::new(type_id, expr_id, None);
+                let val_info = ValueInfo::new(ty_id, expr_id, None);
                 let val_info_id = self.compiler.val_infos.push(val_info);
                 let expr = ResolvedExpr::new(
-                    type_id,
+                    ty_id,
                     ExprHir::Tuple(inputs.clone()),
                     val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4401,7 +4451,7 @@ impl<'res> TypeResolver<'res> {
                 let mut array: Vec<ExprId> = Vec::with_capacity(array_expr.elements.len());
 
                 let mut found_const_vals = 0;
-                let mut type_id_opt = None;
+                let mut ty_id_opt = None;
 
                 // Only stores the first mismatch
                 let mut mismatch_err_opt: Option<PresetErr> = None;
@@ -4419,26 +4469,26 @@ impl<'res> TypeResolver<'res> {
                     }
 
                     // Only the first non-unknown type is used
-                    if type_id_opt.is_none() && !self.compiler.check_unknown(expr.type_id) {
-                        type_id_opt = Some(expr.type_id);
+                    if ty_id_opt.is_none() && !self.compiler.check_unknown(expr.ty_id) {
+                        ty_id_opt = Some(expr.ty_id);
                     }
 
                     // Checking for type mismatch like "[2, 'c']"
-                    if let Some(current_type_id) = type_id_opt
+                    if let Some(current_ty_id) = ty_id_opt
                         && mismatch_err_opt.is_none()
-                        && !self.compiler.check_unknown(expr.type_id)
+                        && !self.compiler.check_unknown(expr.ty_id)
                     {
                         //TODO:
                         if !typechecker::is_same_ty(
                             &self.compiler.types,
-                            current_type_id,
-                            expr.type_id,
+                            current_ty_id,
+                            expr.ty_id,
                         ) {
-                            let expected_kind = Type::to_kind(self.compiler, current_type_id);
+                            let expected_kind = Type::to_kind(self.compiler, current_ty_id);
                             mismatch_err_opt = Some(PresetErr::TypeMismatch {
                                 expected_kind: expected_kind.into(),
-                                sp_found_type_id: SpannedContainer::new(
-                                    expr.type_id,
+                                sp_found_ty_id: SpannedContainer::new(
+                                    expr.ty_id,
                                     expr.meta.expect_user().span,
                                 ),
                             });
@@ -4463,8 +4513,8 @@ impl<'res> TypeResolver<'res> {
                     expr.user = Some(array_expr_id);
                 }
 
-                let array_type_id = if let Some(inner_type_id) = type_id_opt {
-                    let info = BuiltinTypeInfo::new(BuiltinType::List(inner_type_id));
+                let array_ty_id = if let Some(inner_ty_id) = ty_id_opt {
+                    let info = BuiltinTypeInfo::new(BuiltinType::List(inner_ty_id));
                     let ty_info = TypeInfo::new(
                         Type::BuiltinTypeInfo(info),
                         //TODO: This seems a little wrong
@@ -4530,12 +4580,12 @@ impl<'res> TypeResolver<'res> {
                 } else {
                     None
                 };
-                let val_info = ValueInfo::new(array_type_id, array_expr_id, const_val_id);
+                let val_info = ValueInfo::new(array_ty_id, array_expr_id, const_val_id);
 
                 let array_expr_hir = ExprHir::Array(array);
 
                 let resolved_expr = ResolvedExpr::new(
-                    array_type_id,
+                    array_ty_id,
                     array_expr_hir,
                     array_val_info_id,
                     ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
@@ -4558,13 +4608,13 @@ impl<'res> TypeResolver<'res> {
         operand_id: ExprId,
     ) -> Result<Option<(TypeId, Option<ValueId>)>, PresetErrReturn> {
         let operand_expr = &compiler.exprs[operand_id];
-        let type_id = operand_expr.type_id;
-        if compiler.check_unknown(type_id) {
+        let ty_id = operand_expr.ty_id;
+        if compiler.check_unknown(ty_id) {
             return Ok(None);
         }
 
         let Some(const_val_id) = operand_expr.const_val_id(compiler) else {
-            return Ok(Some((type_id, None)));
+            return Ok(Some((ty_id, None)));
         };
 
         let const_val = &compiler.vals[const_val_id];
@@ -4573,14 +4623,14 @@ impl<'res> TypeResolver<'res> {
         match evaluator::apply_unary_op_with_limit(op, const_val, max_bits as u64) {
             UnaryOpResult::Output(val) => {
                 let val_id = compiler.vals.push(val);
-                Ok(Some((type_id, Some(val_id))))
+                Ok(Some((ty_id, Some(val_id))))
             }
             res @ UnaryOpResult::NumericLimitExceeded => {
                 Err(res.to_numeric_limit_exceeded(operand_span, max_bits).into())
             }
             res @ UnaryOpResult::Invalid => {
                 let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
-                let err = res.to_unary_op_mismatch(sp_operand, type_id, op);
+                let err = res.to_unary_op_mismatch(sp_operand, ty_id, op);
                 Err(PresetErr::from(err).into())
             }
         }
@@ -4596,30 +4646,30 @@ impl<'res> TypeResolver<'res> {
     ) -> Result<BinaryResolution, PresetErrReturn> {
         let lhs_expr = &compiler.exprs[lhs_id];
         let rhs_expr = &compiler.exprs[rhs_id];
-        let lhs_type_id = lhs_expr.type_id;
-        let rhs_type_id = rhs_expr.type_id;
-        let lhs_is_unknown = compiler.check_unknown(lhs_type_id);
-        let rhs_is_unknown = compiler.check_unknown(rhs_type_id);
+        let lhs_ty_id = lhs_expr.ty_id;
+        let rhs_ty_id = rhs_expr.ty_id;
+        let lhs_is_unknown = compiler.check_unknown(lhs_ty_id);
+        let rhs_is_unknown = compiler.check_unknown(rhs_ty_id);
 
         if lhs_is_unknown || rhs_is_unknown {
-            let type_id_opt = inference::infer_type_from_binary_op(
-                lhs_type_id,
-                rhs_type_id,
+            let ty_id_opt = inference::infer_type_from_binary_op(
+                lhs_ty_id,
+                rhs_ty_id,
                 lhs_is_unknown,
                 op,
                 rhs_is_unknown,
             );
-            return Ok(BinaryResolution::Pending(type_id_opt));
+            return Ok(BinaryResolution::Pending(ty_id_opt));
         }
 
         let lhs_const_val_id = lhs_expr.const_val_id(compiler);
         let rhs_const_val_id = rhs_expr.const_val_id(compiler);
         let (Some(lhs_const_val_id), Some(rhs_const_val_id)) = (lhs_const_val_id, rhs_const_val_id)
         else {
-            let type_id =
-                inference::infer_type_from_binary_op(lhs_type_id, rhs_type_id, false, op, false)
+            let ty_id =
+                inference::infer_type_from_binary_op(lhs_ty_id, rhs_ty_id, false, op, false)
                     .expect(PROVEN_INVARIANT);
-            return Ok(BinaryResolution::Resolved(type_id, None));
+            return Ok(BinaryResolution::Resolved(ty_id, None));
         };
 
         let lhs_const_val = &compiler.vals[lhs_const_val_id];
@@ -4638,9 +4688,9 @@ impl<'res> TypeResolver<'res> {
             max_bits as u64,
         ) {
             BinaryOpResult::Output(val) => {
-                let type_id = inference::infer_type_from_val(compiler, &val);
+                let ty_id = inference::infer_type_from_val(compiler, &val);
                 let val_id = compiler.vals.push(val);
-                Ok(BinaryResolution::Resolved(type_id, Some(val_id)))
+                Ok(BinaryResolution::Resolved(ty_id, Some(val_id)))
             }
             res @ BinaryOpResult::DivideByZero => {
                 let err = res.to_divide_by_zero(lhs_span, rhs_span);
@@ -4656,7 +4706,7 @@ impl<'res> TypeResolver<'res> {
             res @ BinaryOpResult::Invalid => {
                 let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
                 let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
-                let err = res.to_binary_op_mismatch(sp_lhs, lhs_type_id, sp_rhs, rhs_type_id, op);
+                let err = res.to_binary_op_mismatch(sp_lhs, lhs_ty_id, sp_rhs, rhs_ty_id, op);
                 Err(PresetErr::from(err).into())
             }
         }
@@ -4696,28 +4746,28 @@ impl<'res> TypeResolver<'res> {
         //     return Ok(());
         // }
 
-        let has_resolved_ty = !compiler.check_unknown(outer_call_expr.type_id);
+        let has_resolved_ty = !compiler.check_unknown(outer_call_expr.ty_id);
 
         let ExprHir::Call { caller, args } = &outer_call_expr.expr_hir else {
             unreachable!("See me after class >:[")
         };
 
         let caller_expr = &compiler.exprs[*caller];
-        let caller_type_id = caller_expr.type_id;
+        let caller_ty_id = caller_expr.ty_id;
 
         // We need to handle aliases somehow here maybe turn to `Callable` being expected since
         // aliases and funcs are call.
-        if !typechecker::is_expected_ty(compiler, ExpectedKindType::Callable, caller_type_id) {
+        if !typechecker::is_expected_ty(compiler, ExpectedKindType::Callable, caller_ty_id) {
             let span = caller_expr.meta.expect_user().span;
             let preset_err = PresetErr::TypeMismatch {
                 expected_kind: ExpectedKindType::Callable,
-                sp_found_type_id: SpannedContainer::new(caller_type_id, span),
+                sp_found_ty_id: SpannedContainer::new(caller_ty_id, span),
             };
             return Err(preset_err.into());
         }
         debug_assert!(outer_call_expr.const_val_id(compiler).is_none());
 
-        let func_def = match &compiler.types[caller_type_id].ty {
+        let func_def = match &compiler.types[caller_ty_id].ty {
             Type::Func(func_def) => func_def,
             // Need to re-evaluate what an alias is supposed to prove
             // Invariants:
@@ -4771,12 +4821,12 @@ impl<'res> TypeResolver<'res> {
                 for constraint in &func_arg.ty_constraints {
                     match constraint {
                         FuncArgTypeConstraint::ExpectedType(expected) => {
-                            if !typechecker::is_expected_ty(compiler, *expected, val_info.type_id) {
+                            if !typechecker::is_expected_ty(compiler, *expected, val_info.ty_id) {
                                 let span = call_arg_expr.meta.expect_user().span;
                                 // Emits `Expected `
                                 let preset_err = PresetErr::TypeMismatch {
                                     expected_kind: *expected,
-                                    sp_found_type_id: SpannedContainer::new(val_info.type_id, span),
+                                    sp_found_ty_id: SpannedContainer::new(val_info.ty_id, span),
                                 };
                                 preset_errs.push(preset_err);
                                 continue;
@@ -4793,7 +4843,7 @@ impl<'res> TypeResolver<'res> {
                 // Will probably not exist as a class of error since it should probably cover all
                 // argument types
                 let Some(current_func_ty) =
-                    FuncSpecificType::from_type_id(&compiler.types, call_arg_expr.type_id)
+                    FuncSpecificType::from_ty_id(&compiler.types, call_arg_expr.ty_id)
                 else {
                     let arg_span = call_arg_expr.meta.expect_user().span;
                     let opts =
@@ -4801,7 +4851,7 @@ impl<'res> TypeResolver<'res> {
                     let ty_repre = Type::canonical_repre_with_opts(
                         compiler,
                         interner,
-                        call_arg_expr.type_id,
+                        call_arg_expr.ty_id,
                         opts,
                     );
                     let builder = SourceDiagnostic::builder(
@@ -4868,7 +4918,7 @@ impl<'res> TypeResolver<'res> {
             ret_ty
         };
 
-        let inferred_type_id = inference::infer_type_from_func_specific(ret_ty);
+        let inferred_ty_id = inference::infer_type_from_func_specific(ret_ty);
 
         //TODO: Val constraints
         // -- Separaet efunction -- e
@@ -4878,7 +4928,7 @@ impl<'res> TypeResolver<'res> {
         for (func_arg, &call_arg_expr_id) in arg_layout.args.iter().zip(args) {
             let expr = &compiler.exprs[call_arg_expr_id];
             let Some(const_val_id) = expr.const_val_id(compiler) else {
-                let info = ResolveCallSuccess::Info(inferred_type_id, None);
+                let info = ResolveCallSuccess::Info(inferred_ty_id, None);
                 return Ok((info, needs_const_eval_state));
             };
             let val = &compiler.vals[const_val_id];
@@ -4935,7 +4985,7 @@ impl<'res> TypeResolver<'res> {
                 }
             }
         }
-        let (final_type_id, val_id) = match resolution::resolve_func(
+        let (final_ty_id, val_id) = match resolution::resolve_func(
             compiler,
             func_def.builtin_kind,
             args,
@@ -4944,17 +4994,17 @@ impl<'res> TypeResolver<'res> {
             env,
         ) {
             ResolveFuncResult::Val(val) => {
-                let type_id = inference::infer_type_from_val(compiler, &val);
-                (type_id, compiler.vals.push(val))
+                let ty_id = inference::infer_type_from_val(compiler, &val);
+                (ty_id, compiler.vals.push(val))
             }
             ResolveFuncResult::ValueId(val_id) => {
-                let type_id = inference::infer_type_from_val_id(compiler, val_id);
-                (type_id, val_id)
+                let ty_id = inference::infer_type_from_val_id(compiler, val_id);
+                (ty_id, val_id)
             }
             ResolveFuncResult::Preset(preset_err) => return Err(preset_err.into()),
         };
 
-        let info = ResolveCallSuccess::Info(final_type_id, Some(val_id));
+        let info = ResolveCallSuccess::Info(final_ty_id, Some(val_id));
         Ok((info, NeedsConstEvalState::Remove))
     }
 
@@ -5084,7 +5134,14 @@ struct RegisterExprContext<'env, 'ast> {
     // Is `Option` because not all expressions being registered are attached to variables.
     // So, in "let x = y" we would want the `SymbolId` of `x` to check for cyclic deps, but if
     // we were just typing "[x, y]" there are no cycles because there is no assignment
+    /// In `struct A {b: i32}` the `A` is `parent_sym_id_opt`. Top level source.
     parent_sym_id_opt: Option<SymbolId>,
+    /// Needed so that `self` usage can be applied correctly.
+    ///
+    /// For example, `struct A {b: i32 [self == 2]}` Cannot give `parent_sym_id_opt` to it since
+    /// type `A` is the wrong type, we instead want the `i32` from the member id `b` holds which
+    /// would yield the correct type.
+    memb_id_opt: Option<MemberId>,
     // Only usable with something like, alias(x: Integer) where x is local, not section local
     // overall like front->
     local_scope_id: Option<ScopeId>,

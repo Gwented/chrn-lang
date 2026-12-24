@@ -68,13 +68,13 @@ pub(super) enum EngineOption {
 #[derive(Debug, Clone)]
 pub(super) struct ListAvailable {
     /// TypeId to search for the `AvailableKind` of
-    pub(super) type_id: TypeId,
+    pub(super) ty_id: TypeId,
     pub(super) kind: AvailableKind,
 }
 
 impl ListAvailable {
-    pub(super) fn new(type_id: TypeId, kind: AvailableKind) -> Self {
-        Self { type_id, kind }
+    pub(super) fn new(ty_id: TypeId, kind: AvailableKind) -> Self {
+        Self { ty_id, kind }
     }
 }
 

@@ -243,7 +243,7 @@ fn complex_scope_instantiates_extern_type_namespaces() {
 }
 
 #[test]
-fn core_builtin_type_id_alignment() {
+fn core_builtin_ty_id_alignment() {
     let compiler = core_only_compiler();
     let interner = Intern::init();
     let types_scope_id = core_types_scope(&compiler);
@@ -305,7 +305,7 @@ fn core_builtin_type_id_alignment() {
 }
 
 #[test]
-fn core_unknown_type_id_alignment() {
+fn core_unknown_ty_id_alignment() {
     let compiler = core_only_compiler();
     let type_info = &compiler.types[CORE_UNKNOWN];
 
@@ -331,17 +331,17 @@ fn core_boundaries_follow_builtins() {
         let InstantiationTypeKind::Boundary(flags) = ty.kind else {
             unreachable!()
         };
-        let type_id = TypeId::new(first + idx as u32);
-        let type_info = &compiler.types[type_id];
+        let ty_id = TypeId::new(first + idx as u32);
+        let type_info = &compiler.types[ty_id];
 
         let Type::Boundaries(found) = type_info.ty else {
             panic!(
-                "expected boundary type at {type_id:?}, got {:?}",
+                "expected boundary type at {ty_id:?}, got {:?}",
                 type_info.ty
             );
         };
 
-        assert_eq!(found, flags, "boundary at {type_id:?} does not match");
+        assert_eq!(found, flags, "boundary at {ty_id:?} does not match");
 
         let sym_id = compiler.scopes[types_scope_id].scope.table.interned_to_sym[&base.name_id];
         assert_eq!(
@@ -353,7 +353,7 @@ fn core_boundaries_follow_builtins() {
             matches!(sym.sym_origin, SymbolOrigin::Module(id) if id == compiler.intrinsic_registry.core_mod_id)
         );
         assert!(
-            matches!(sym.kind, SymbolKind::Type(id) if id == type_id),
+            matches!(sym.kind, SymbolKind::Type(id) if id == ty_id),
             "boundary symbol does not point at its type"
         );
     }
@@ -361,7 +361,7 @@ fn core_boundaries_follow_builtins() {
 
 /// `TypeId` of the first core function, which is pushed after the builtins, the unknown type and
 /// the boundaries
-fn first_core_func_type_id() -> u32 {
+fn first_core_func_ty_id() -> u32 {
     CORE_UNKNOWN.id + 1 + BOUNDARIES_RANGE.len() as u32
 }
 
@@ -378,40 +378,40 @@ fn expect_core_func(base: &InstantiationSymbolBase) -> &InstantiationFunc {
 #[test]
 fn core_funcs_follow_boundaries() {
     let compiler = core_only_compiler();
-    let first = first_core_func_type_id();
+    let first = first_core_func_ty_id();
 
     for (idx, base) in FUNCS_NAMESPACE.iter().enumerate() {
         let core_func = expect_core_func(base);
-        let type_id = TypeId::new(first + idx as u32);
-        let type_info = &compiler.types[type_id];
+        let ty_id = TypeId::new(first + idx as u32);
+        let type_info = &compiler.types[ty_id];
 
         let Type::Func(func_def) = &type_info.ty else {
-            panic!("expected func type at {type_id:?}, got {:?}", type_info.ty);
+            panic!("expected func type at {ty_id:?}, got {:?}", type_info.ty);
         };
 
-        assert_eq!(func_def.builtin_kind, core_func.kind, "kind at {type_id:?}");
-        assert_eq!(func_def.name_id, base.name_id, "name at {type_id:?}");
-        assert_eq!(func_def.flags, core_func.flags, "flags at {type_id:?}");
+        assert_eq!(func_def.builtin_kind, core_func.kind, "kind at {ty_id:?}");
+        assert_eq!(func_def.name_id, base.name_id, "name at {ty_id:?}");
+        assert_eq!(func_def.flags, core_func.flags, "flags at {ty_id:?}");
         assert_eq!(
             func_def.flags.needs_const_eval(),
             core_func.kind == BuiltinFuncKind::StaticAssert,
-            "needs_const_eval at {type_id:?}"
+            "needs_const_eval at {ty_id:?}"
         );
         let layout = &func_def.arg_layout;
         let core_layout = &core_func.arg_layout;
         assert_eq!(
             layout.higher_arg_constraints, core_layout.higher_arg_constraints,
-            "higher argument constraints at {type_id:?}"
+            "higher argument constraints at {ty_id:?}"
         );
         assert_eq!(
             layout.args.len(),
             core_layout.args.len(),
-            "argument count at {type_id:?}"
+            "argument count at {ty_id:?}"
         );
         for (arg_idx, (arg, core_arg)) in layout.args.iter().zip(core_layout.args).enumerate() {
             assert_eq!(
                 arg.ty_constraints, core_arg.ty_constraints,
-                "constraints for argument {arg_idx} at {type_id:?}"
+                "constraints for argument {arg_idx} at {ty_id:?}"
             );
         }
         assert!(
@@ -425,7 +425,7 @@ fn core_funcs_follow_boundaries() {
 #[test]
 fn core_funcs_are_symbols_in_funcs_namespace() {
     let compiler = core_only_compiler();
-    let first = first_core_func_type_id();
+    let first = first_core_func_ty_id();
 
     let core_mod_id = compiler.intrinsic_registry.core_mod_id;
     let core_scope_id = compiler.extract_scope_id(ScopeType::Core, core_mod_id);
@@ -447,7 +447,7 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
 
     for (idx, base) in FUNCS_NAMESPACE.iter().enumerate() {
         let core_func = expect_core_func(base);
-        let type_id = TypeId::new(first + idx as u32);
+        let ty_id = TypeId::new(first + idx as u32);
         let name_id = base.name_id;
 
         let sym_id = *table
@@ -464,13 +464,13 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
         );
         assert_eq!(sym.name_id, name_id, "symbol name for {:?}", core_func.kind);
         assert!(
-            matches!(sym.kind, SymbolKind::Type(id) if id == type_id),
-            "symbol for {:?} does not point at {type_id:?}",
+            matches!(sym.kind, SymbolKind::Type(id) if id == ty_id),
+            "symbol for {:?} does not point at {ty_id:?}",
             core_func.kind
         );
 
-        let Type::Func(func_def) = &compiler.types[type_id].ty else {
-            panic!("expected func type at {type_id:?}");
+        let Type::Func(func_def) = &compiler.types[ty_id].ty else {
+            panic!("expected func type at {ty_id:?}");
         };
 
         assert_eq!(
@@ -485,12 +485,12 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
 #[test]
 fn core_predicates_have_fixed_bool_return_types() {
     let compiler = core_only_compiler();
-    let first = first_core_func_type_id();
+    let first = first_core_func_ty_id();
 
     for idx in 0..FUNCS_NAMESPACE.len() {
-        let type_id = TypeId::new(first + idx as u32);
-        let Type::Func(func_def) = &compiler.types[type_id].ty else {
-            panic!("expected func type at {type_id:?}");
+        let ty_id = TypeId::new(first + idx as u32);
+        let Type::Func(func_def) = &compiler.types[ty_id].ty else {
+            panic!("expected func type at {ty_id:?}");
         };
 
         assert!(
@@ -547,11 +547,11 @@ fn core_math_funcs_use_operator_boundaries_and_derive_return_types() {
     for (name_id, kind, boundary, operator) in cases {
         let name_id = name_id.into_tagged::<UTF8Tag>();
         let sym_id = compiler.scopes[math_scope_id].scope.table.interned_to_sym[&name_id];
-        let SymbolKind::Type(type_id) = compiler.syms[sym_id].kind else {
+        let SymbolKind::Type(ty_id) = compiler.syms[sym_id].kind else {
             panic!("expected {kind:?} to point to a type");
         };
-        let Type::Func(func_def) = &compiler.types[type_id].ty else {
-            panic!("expected func type at {type_id:?}");
+        let Type::Func(func_def) = &compiler.types[ty_id].ty else {
+            panic!("expected func type at {ty_id:?}");
         };
 
         assert_eq!(func_def.builtin_kind, kind);
@@ -750,13 +750,13 @@ fn registered_constant<'a>(
 /// Panics when the two disagree, since `register_builtin` derives one from the other.
 fn builtin_ns_scope(
     compiler: &ChrnCompiler,
-    type_id: TypeId,
+    ty_id: TypeId,
     ns: &[InstantiationSymbolBase],
 ) -> Option<ScopeId> {
-    let Type::BuiltinTypeInfo(info) = &compiler.types[type_id].ty else {
+    let Type::BuiltinTypeInfo(info) = &compiler.types[ty_id].ty else {
         panic!(
-            "expected a builtin at {type_id:?}, got {:?}",
-            compiler.types[type_id].ty
+            "expected a builtin at {ty_id:?}, got {:?}",
+            compiler.types[ty_id].ty
         );
     };
 
@@ -771,18 +771,18 @@ fn builtin_ns_scope(
         Some(AssociatedScopeKind::Scope(scope_id)) => {
             assert!(
                 !ns.is_empty(),
-                "builtin at {type_id:?} declares no namespace but owns {scope_id:?}"
+                "builtin at {ty_id:?} declares no namespace but owns {scope_id:?}"
             );
             Some(scope_id)
         }
         None => {
             assert!(
                 ns.is_empty(),
-                "builtin at {type_id:?} declares a namespace but owns no scope"
+                "builtin at {ty_id:?} declares a namespace but owns no scope"
             );
             None
         }
-        other => panic!("builtin at {type_id:?} has a non-scope association: {other:?}"),
+        other => panic!("builtin at {ty_id:?} has a non-scope association: {other:?}"),
     }
 }
 
@@ -809,12 +809,12 @@ fn core_namespaced_builtins_own_a_core_scope() {
         .map(builtin_type_entry)
         .enumerate()
     {
-        let type_id = TypeId::new(idx as u32);
-        let Some(scope_id) = builtin_ns_scope(&compiler, type_id, ns) else {
+        let ty_id = TypeId::new(idx as u32);
+        let Some(scope_id) = builtin_ns_scope(&compiler, ty_id, ns) else {
             continue;
         };
 
-        let Type::BuiltinTypeInfo(info) = &compiler.types[type_id].ty else {
+        let Type::BuiltinTypeInfo(info) = &compiler.types[ty_id].ty else {
             unreachable!("checked by `builtin_ns_scope`");
         };
         let scope_info = compiler.get_scope(scope_id);
@@ -1013,12 +1013,12 @@ fn representative_core_namespace_values_are_registered() {
         );
         assert!(matches!(found.sym.kind, SymbolKind::Variable(_)));
         assert!(matches!(found.var.meta, VariableMetadata::Generated));
-        assert_eq!(found.val.type_id, builtin_ty_to_id(value_kind));
+        assert_eq!(found.val.ty_id, builtin_ty_to_id(value_kind));
         assert!(same_value(
             &compiler.vals[found.val.const_val_id.unwrap()],
             &expected
         ));
-        assert_eq!(found.expr.type_id, found.val.type_id);
+        assert_eq!(found.expr.ty_id, found.val.ty_id);
         assert!(
             matches!(found.expr.expr_hir, ExprHir::LiteralVal(val_info_id) if val_info_id == found.expr.val_info_id)
         );
@@ -1219,7 +1219,7 @@ fn representative_float_math_constants_are_loaded() {
 
     for (name_id, expected_val) in expected_f16 {
         let rc = registered_constant(&compiler, f16_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(rc.val.type_id, builtin_ty_to_id(BuiltinTypeKind::F64));
+        assert_eq!(rc.val.ty_id, builtin_ty_to_id(BuiltinTypeKind::F64));
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected_val))
@@ -1240,7 +1240,7 @@ fn representative_float_math_constants_are_loaded() {
 
     for (name_id, expected_val) in expected_f32 {
         let rc = registered_constant(&compiler, f32_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(rc.val.type_id, builtin_ty_to_id(BuiltinTypeKind::F64));
+        assert_eq!(rc.val.ty_id, builtin_ty_to_id(BuiltinTypeKind::F64));
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected_val))
@@ -1261,7 +1261,7 @@ fn representative_float_math_constants_are_loaded() {
 
     for (name_id, expected_val) in expected_f64 {
         let rc = registered_constant(&compiler, f64_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(rc.val.type_id, builtin_ty_to_id(BuiltinTypeKind::F64));
+        assert_eq!(rc.val.ty_id, builtin_ty_to_id(BuiltinTypeKind::F64));
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected_val))
@@ -1281,23 +1281,23 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
         (BuiltinTypeKind::Char, 32, 4),
     ];
 
-    let u64_type_id = builtin_ty_to_id(BuiltinTypeKind::U64);
+    let u64_ty_id = builtin_ty_to_id(BuiltinTypeKind::U64);
 
     for &(kind, expected_bits, expected_bytes) in expected_bits_bytes {
-        let type_id = builtin_ty_to_id(kind);
+        let ty_id = builtin_ty_to_id(kind);
         let entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
             .iter()
             .map(builtin_type_entry)
             .find(|(_, b, _)| b.kind() == kind)
             .unwrap();
-        let scope_id = builtin_ns_scope(&compiler, type_id, entry.2).unwrap();
+        let scope_id = builtin_ns_scope(&compiler, ty_id, entry.2).unwrap();
 
         let bits_rc = registered_constant(
             &compiler,
             scope_id,
             intern::INTERNED_BITS_UPPER.into_tagged::<UTF8Tag>(),
         );
-        assert_eq!(bits_rc.val.type_id, u64_type_id);
+        assert_eq!(bits_rc.val.ty_id, u64_ty_id);
         assert!(same_value(
             &compiler.vals[bits_rc.val.const_val_id.unwrap()],
             &Value::ArbitraryInt(ArbitraryIntKind::U64(expected_bits))
@@ -1308,7 +1308,7 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
             scope_id,
             intern::INTERNED_BYTES_UPPER.into_tagged::<UTF8Tag>(),
         );
-        assert_eq!(bytes_rc.val.type_id, u64_type_id);
+        assert_eq!(bytes_rc.val.ty_id, u64_ty_id);
         assert!(same_value(
             &compiler.vals[bytes_rc.val.const_val_id.unwrap()],
             &Value::ArbitraryInt(ArbitraryIntKind::U64(expected_bytes))
@@ -1319,7 +1319,7 @@ fn representative_core_namespaces_declare_bits_and_bytes() {
 #[test]
 fn float_namespace_declares_radix_but_integer_namespace_does_not() {
     let compiler = core_only_compiler();
-    let u64_type_id = builtin_ty_to_id(BuiltinTypeKind::U64);
+    let u64_ty_id = builtin_ty_to_id(BuiltinTypeKind::U64);
 
     for (kind, expected) in [
         (BuiltinTypeKind::F32, Some(2)),
@@ -1344,7 +1344,7 @@ fn float_namespace_declares_radix_but_integer_namespace_does_not() {
                 scope_id,
                 intern::INTERNED_RADIX.into_tagged::<UTF8Tag>(),
             );
-            assert_eq!(radix_rc.val.type_id, u64_type_id);
+            assert_eq!(radix_rc.val.ty_id, u64_ty_id);
             assert!(same_value(
                 &compiler.vals[radix_rc.val.const_val_id.unwrap()],
                 &Value::ArbitraryInt(ArbitraryIntKind::U64(expected))
@@ -1359,9 +1359,9 @@ fn float_namespace_declares_radix_but_integer_namespace_does_not() {
 fn representative_char_and_str_constants_are_loaded() {
     let compiler = core_only_compiler();
     let interner = Intern::init();
-    let i64_type_id = builtin_ty_to_id(BuiltinTypeKind::I64);
-    let char_type_id = builtin_ty_to_id(BuiltinTypeKind::Char);
-    let str_type_id = builtin_ty_to_id(BuiltinTypeKind::Str);
+    let i64_ty_id = builtin_ty_to_id(BuiltinTypeKind::I64);
+    let char_ty_id = builtin_ty_to_id(BuiltinTypeKind::Char);
+    let str_ty_id = builtin_ty_to_id(BuiltinTypeKind::Str);
 
     let entry = |kind: BuiltinTypeKind| {
         TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
@@ -1373,7 +1373,7 @@ fn representative_char_and_str_constants_are_loaded() {
 
     let check_i64 = |scope_id, name_id: InternedId, expected: i64| {
         let rc = registered_constant(&compiler, scope_id, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(rc.val.type_id, i64_type_id);
+        assert_eq!(rc.val.ty_id, i64_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryInt(ArbitraryIntKind::I64(expected))
@@ -1391,7 +1391,7 @@ fn representative_char_and_str_constants_are_loaded() {
         ),
     ] {
         let rc = registered_constant(&compiler, char_scope, name_id.into_tagged::<UTF8Tag>());
-        assert_eq!(rc.val.type_id, char_type_id);
+        assert_eq!(rc.val.ty_id, char_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::Char(expected)
@@ -1406,7 +1406,7 @@ fn representative_char_and_str_constants_are_loaded() {
         .get_interned_id_from_str("NEWLINE")
         .expect("NEWLINE should be a compiler-known identifier");
     let newline = registered_constant(&compiler, str_scope, newline_name);
-    assert_eq!(newline.val.type_id, str_type_id);
+    assert_eq!(newline.val.ty_id, str_ty_id);
     let Value::InternedStr(newline_value) = &compiler.vals[newline.val.const_val_id.unwrap()]
     else {
         panic!("str::NEWLINE should store an interned string")
@@ -1422,24 +1422,24 @@ fn representative_char_and_str_constants_are_loaded() {
 fn representative_float_attributes_are_loaded() {
     let compiler = core_only_compiler();
     let interner = Intern::init();
-    let i64_type_id = builtin_ty_to_id(BuiltinTypeKind::I64);
-    let u64_type_id = builtin_ty_to_id(BuiltinTypeKind::U64);
-    let f64_type_id = builtin_ty_to_id(BuiltinTypeKind::F64);
+    let i64_ty_id = builtin_ty_to_id(BuiltinTypeKind::I64);
+    let u64_ty_id = builtin_ty_to_id(BuiltinTypeKind::U64);
+    let f64_ty_id = builtin_ty_to_id(BuiltinTypeKind::F64);
 
-    let f16_type_id = builtin_ty_to_id(BuiltinTypeKind::F16);
+    let f16_ty_id = builtin_ty_to_id(BuiltinTypeKind::F16);
     let f16_entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
         .iter()
         .map(builtin_type_entry)
         .find(|(_, b, _)| b.kind() == BuiltinTypeKind::F16)
         .unwrap();
-    let f16_scope = builtin_ns_scope(&compiler, f16_type_id, f16_entry.2).unwrap();
+    let f16_scope = builtin_ns_scope(&compiler, f16_ty_id, f16_entry.2).unwrap();
 
     let check_f16_u64 = |name: &str, expected: u64| {
         let name_id = interner
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f16_scope, name_id);
-        assert_eq!(rc.val.type_id, u64_type_id);
+        assert_eq!(rc.val.ty_id, u64_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryInt(ArbitraryIntKind::U64(expected))
@@ -1450,7 +1450,7 @@ fn representative_float_attributes_are_loaded() {
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f16_scope, name_id);
-        assert_eq!(rc.val.type_id, f64_type_id);
+        assert_eq!(rc.val.ty_id, f64_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected))
@@ -1460,20 +1460,20 @@ fn representative_float_attributes_are_loaded() {
     check_f16_u64("DIGITS", 3);
     check_f16_f64("EPSILON", 0.0009765625);
 
-    let f32_type_id = builtin_ty_to_id(BuiltinTypeKind::F32);
+    let f32_ty_id = builtin_ty_to_id(BuiltinTypeKind::F32);
     let f32_entry = TYPES_NAMESPACE[BUILTIN_TYPES_RANGE]
         .iter()
         .map(builtin_type_entry)
         .find(|(_, b, _)| b.kind() == BuiltinTypeKind::F32)
         .unwrap();
-    let f32_scope = builtin_ns_scope(&compiler, f32_type_id, f32_entry.2).unwrap();
+    let f32_scope = builtin_ns_scope(&compiler, f32_ty_id, f32_entry.2).unwrap();
 
     let check_f32_u64 = |name: &str, expected: u64| {
         let name_id = interner
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f32_scope, name_id);
-        assert_eq!(rc.val.type_id, u64_type_id);
+        assert_eq!(rc.val.ty_id, u64_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryInt(ArbitraryIntKind::U64(expected))
@@ -1484,7 +1484,7 @@ fn representative_float_attributes_are_loaded() {
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f32_scope, name_id);
-        assert_eq!(rc.val.type_id, f64_type_id);
+        assert_eq!(rc.val.ty_id, f64_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected))
@@ -1499,14 +1499,14 @@ fn representative_float_attributes_are_loaded() {
         .map(builtin_type_entry)
         .find(|(_, b, _)| b.kind() == BuiltinTypeKind::F64)
         .unwrap();
-    let f64_scope = builtin_ns_scope(&compiler, f64_type_id, f64_entry.2).unwrap();
+    let f64_scope = builtin_ns_scope(&compiler, f64_ty_id, f64_entry.2).unwrap();
 
     let check_f64_f64 = |name: &str, expected: f64| {
         let name_id = interner
             .get_interned_id_from_str(name)
             .unwrap_or_else(|| panic!("{name} should be a compiler-known identifier"));
         let rc = registered_constant(&compiler, f64_scope, name_id);
-        assert_eq!(rc.val.type_id, f64_type_id);
+        assert_eq!(rc.val.ty_id, f64_ty_id);
         assert!(same_value(
             &compiler.vals[rc.val.const_val_id.unwrap()],
             &Value::ArbitraryFloat(ArbitraryFloatKind::F64(expected))
@@ -1551,7 +1551,7 @@ fn representative_float_attributes_are_loaded() {
             let registered = registered_constant(&compiler, scope_id, name_id);
 
             assert_eq!(
-                registered.val.type_id, i64_type_id,
+                registered.val.ty_id, i64_ty_id,
                 "{kind:?}::{name} should be typed as i64"
             );
             assert!(
