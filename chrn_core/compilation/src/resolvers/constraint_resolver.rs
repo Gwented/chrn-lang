@@ -275,9 +275,7 @@ impl<'a> ConstraintResolver<'a> {
                         let name_id = self.compiler.get_name_id_from_ty_id(typedef.ty_id);
                         (name_id, typedef.ty_id)
                     } else {
-                        let name_id = self
-                            .compiler
-                            .get_name_id_from_ty_id(initial_linked_ty_id);
+                        let name_id = self.compiler.get_name_id_from_ty_id(initial_linked_ty_id);
                         (name_id, initial_linked_ty_id)
                     };
 
@@ -1352,11 +1350,13 @@ impl<'a> ConstraintResolver<'a> {
         parent_span: SourceSpan,
         cond_expr_id: ExprId,
     ) -> Result<(), Vec<PresetErr>> {
+        // Will go down tree and check if all usage of `self` is valid
         let cond_expr = &self.compiler.exprs[cond_expr_id];
 
+        Ok(())
         // I think we do need to go inside the exp_hirs and check for self, unless we want to store
         // that as flags (store it as flags)
-        todo!()
+        // todo!()
         //
         // // if visited.contains(&field.ty_id) {
         // //     if spanned_directive.arg.has_restrictions() {

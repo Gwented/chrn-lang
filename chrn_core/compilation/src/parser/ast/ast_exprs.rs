@@ -22,6 +22,7 @@ pub enum AstExpr {
     Integer(InternedIdUTF8, IntegerNotation),
     Float(InternedIdUTF8, FloatNotation),
     Str(InternedIdUTF8),
+    /// `self` is a runtime supplied value
     Self_,
     /// Character type such as 'c'
     Char(char),

@@ -2190,8 +2190,7 @@ impl<'res> TypeResolver<'res> {
                             match ov_ctx.linked_kind {
                                 LinkedConfigOverrideMemberKind::Global => (),
                                 LinkedConfigOverrideMemberKind::Root(sym_id) => {
-                                    if let Some(ty_id) =
-                                        self.compiler.get_ty_id_from_sym_id(sym_id)
+                                    if let Some(ty_id) = self.compiler.get_ty_id_from_sym_id(sym_id)
                                     {
                                         should_warn = false;
                                         to_assign.push(ty_id);
@@ -2481,10 +2480,8 @@ impl<'res> TypeResolver<'res> {
                                         // with the current config member.
                                         let mut should_break = false;
 
-                                        let parent_memb_fmtted_ty = Type::to_classified(
-                                            &self.compiler.types,
-                                            parent_ty_id,
-                                        );
+                                        let parent_memb_fmtted_ty =
+                                            Type::to_classified(&self.compiler.types, parent_ty_id);
 
                                         //WARN: COMPLEX SPAN ROUTING FOR ALL OF THESE SO COULD NEED ALTERING
                                         let src_diag = match lookup_res {
@@ -2710,8 +2707,7 @@ impl<'res> TypeResolver<'res> {
                     // can be re-used where it left off.
                     seen_cfg_idents.truncate(seen_cfg_len);
                 }
-                let complex_meta =
-                    ConfigMemberComplexMetadata::new(ctx.memb_id, parent_ty_id_opt);
+                let complex_meta = ConfigMemberComplexMetadata::new(ctx.memb_id, parent_ty_id_opt);
                 ConfigMemberMetadataKind::Complex(complex_meta)
             }
             //NOTE: We don't really do anything with override namespaces themselves. We just want
@@ -3260,8 +3256,7 @@ impl<'res> TypeResolver<'res> {
                             current_ty_id,
                             expr.ty_id,
                         ) {
-                            let expected_kind =
-                                Type::to_kind(pending_env.compiler, current_ty_id);
+                            let expected_kind = Type::to_kind(pending_env.compiler, current_ty_id);
                             return Err(PresetErr::TypeMismatch {
                                 expected_kind: expected_kind.into(),
                                 sp_found_ty_id: SpannedContainer::new(
@@ -3975,9 +3970,7 @@ impl<'res> TypeResolver<'res> {
                 )?;
                 let (ty_id_opt, const_val_id) = match resolution {
                     BinaryResolution::Pending(ty_id_opt) => (ty_id_opt, None),
-                    BinaryResolution::Resolved(ty_id, const_val_id) => {
-                        (Some(ty_id), const_val_id)
-                    }
+                    BinaryResolution::Resolved(ty_id, const_val_id) => (Some(ty_id), const_val_id),
                 };
 
                 let val_info_id = self.compiler.val_infos.make_id();
@@ -4479,11 +4472,8 @@ impl<'res> TypeResolver<'res> {
                         && !self.compiler.check_unknown(expr.ty_id)
                     {
                         //TODO:
-                        if !typechecker::is_same_ty(
-                            &self.compiler.types,
-                            current_ty_id,
-                            expr.ty_id,
-                        ) {
+                        if !typechecker::is_same_ty(&self.compiler.types, current_ty_id, expr.ty_id)
+                        {
                             let expected_kind = Type::to_kind(self.compiler, current_ty_id);
                             mismatch_err_opt = Some(PresetErr::TypeMismatch {
                                 expected_kind: expected_kind.into(),

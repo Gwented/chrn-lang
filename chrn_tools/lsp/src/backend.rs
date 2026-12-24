@@ -83,6 +83,7 @@ use crate::text::{apply_text_change, edit_byte_range};
 
 // Semantic token support (keyword/string/number highlighting)
 use crate::state::SemanticEntity;
+use lang::keywords::Keyword;
 use lang::types::builtins::BuiltinTypeKind as ChBuiltinTypeKind;
 
 // Keep token indices and the advertised legend in the same declaration.
@@ -1830,11 +1831,11 @@ impl LanguageServer for Backend {
 
                 let token_type: u32 = match st.tok {
                     ScriptToken::Def | ScriptToken::End => SemanticTokenType::Macro.as_u32(),
+                    ScriptToken::Str(_)
+                    | ScriptToken::Char(_)
+                    | ScriptToken::BoolLiteral(_)
+                    | ScriptToken::Keyword(Keyword::Self_) => SemanticTokenType::String.as_u32(),
                     ScriptToken::Keyword(_) => SemanticTokenType::Keyword.as_u32(),
-                    ScriptToken::Str(_) | ScriptToken::Char(_) => {
-                        SemanticTokenType::String.as_u32()
-                    }
-                    ScriptToken::BoolLiteral(_) => SemanticTokenType::String.as_u32(),
                     ScriptToken::Integer(_) | ScriptToken::Float(_) => {
                         SemanticTokenType::Number.as_u32()
                     }

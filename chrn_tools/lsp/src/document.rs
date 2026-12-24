@@ -6,7 +6,7 @@
 //!
 //! | Constant              | Indexed by                  | Length |
 //! |-----------------------|-----------------------------|--------|
-//! | [`KEYWORD_DOCS`]      | `Keyword as usize`          | 16     |
+//! | [`KEYWORD_DOCS`]      | `Keyword as usize`          | 17     |
 //! | [`BUILTIN_TYPE_DOCS`] | `BuiltinTypeKind as usize`  | 27     |
 //! | [`FUNC_DOCS`]         | `BuiltinFuncKind as usize`  | 16     |
 //! | [`DIRECTIVE_DOCS`]    | preloaded [`InternedIdUTF8`]     | 3      |
@@ -25,7 +25,7 @@
 #[cfg(test)]
 use chrn_utils::{
     id_types::InternedId,
-    intern::{self, UTF8Tag},
+    intern::{self, Intern, UTF8Tag},
 };
 use chrn_utils::{
     id_types::InternedIdUTF8,
@@ -35,7 +35,7 @@ use chrn_utils::{
     },
 };
 use compilation::semantic::hir::hir_symbols::BuiltinFuncKind;
-use lang::keywords::Keyword;
+use lang::keywords::{KEYWORDS_ARRAY, Keyword};
 use lang::types::builtins::BuiltinTypeKind;
 
 /// Separator between a hover description and its supporting Markdown.
@@ -128,7 +128,7 @@ impl Document {
 /// Hover documentation for each Chern language keyword.
 ///
 /// Indexed by [`Keyword`] discriminant via [`Document::keyword_docs`].
-pub static KEYWORD_DOCS: [Document; 16] = [
+pub static KEYWORD_DOCS: [Document; KEYWORDS_ARRAY.len()] = [
     Document {
         key: "struct",
         description: "Declares a type with named fields in `nest->`",
@@ -629,6 +629,11 @@ import virtual "missing"
 If `missing` was not supplied in memory, chrn reports that it could not find the module in memory, even if a file with that name exists."#,
         ),
     },
+    Document {
+        key: "self",
+        description: "Refers to the implicit input of a condition, supplied at runtime",
+        example: None,
+    },
 ];
 
 // ── Builtin types ─────────────────────────────────────────────────────────────
@@ -1120,12 +1125,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_keyword_docs_len() {
-        assert_eq!(
-            KEYWORD_DOCS.len(),
-            16,
-            "KEYWORD_DOCS must have one entry per Keyword variant"
-        );
+    fn test_keyword_docs_match_keyword_spellings() {
+        let interner = Intern::init();
+        for name in KEYWORDS_ARRAY {
+            let id = interner.get_interned_id_from_str(name).unwrap();
+            let keyword = Keyword::try_from_interned_id(id).unwrap();
+            let key = Document::keyword_docs(keyword).key;
+            assert_eq!(key.trim_end_matches("->"), name);
+        }
     }
 
     #[test]

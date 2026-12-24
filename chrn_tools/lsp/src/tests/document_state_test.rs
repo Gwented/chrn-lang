@@ -17,7 +17,7 @@ use std::sync::Arc;
 use tower_lsp::lsp_types::{
     DocumentHighlight, DocumentHighlightKind, GotoDefinitionResponse, Location, OneOf, Position,
     Range, ReferenceContext, ReferenceParams, TextDocumentIdentifier, TextDocumentPositionParams,
-    TextEdit,
+    TextEdit, Url,
 };
 
 use tower_lsp::LanguageServer;
@@ -39,6 +39,51 @@ fn expected_highlights(text: &str, name: &str, occurrences: &[usize]) -> Vec<Doc
             }
         })
         .collect()
+}
+
+#[test]
+fn test_hover_on_self_describes_the_implicit_input() {
+    let text = "front->\n    count: i32 [self > 0]\n";
+    let prepared = resolve_memory_sources("entry", &[("entry", text)]);
+
+    let uri = Url::parse("file:///entry.chrn").unwrap();
+    let start = position_of(text, "self", 0);
+    let hover =
+        crate::hover::compute_hover(&uri, start, &prepared.state).expect("self has keyword hover");
+    assert_eq!(
+        hover.range,
+        Some(Range::new(
+            start,
+            Position::new(start.line, start.character + 4)
+        ))
+    );
+    let contents = hover_text(&hover);
+    assert!(contents.contains("implicit input"), "{contents}");
+    assert!(!contents.contains("self:"), "{contents}");
+    assert!(!contents.contains(" = "), "{contents}");
+}
+
+#[test]
+fn test_hover_reports_the_resolved_type_of_each_self_expression() {
+    let text =
+        "front->\n    count: i32 [self > 0]\nnest->\nstruct Item { weight: u8 [self > 0] }\n";
+    let mut prepared = resolve_memory_sources("entry", &[("entry", text)]);
+    prepared.state.ensure_analyzed(prepared.resolution);
+    assert!(prepared.state.parse_errors.diags.is_empty());
+    assert!(prepared.state.ty_errors.diags.is_empty());
+
+    let uri = Url::parse("file:///entry.chrn").unwrap();
+    for (occurrence, ty) in ["i32", "u8"].into_iter().enumerate() {
+        let start = position_of(text, "self", occurrence);
+        let hover = crate::hover::compute_hover(&uri, start, &prepared.state).unwrap();
+        let contents = hover_text(&hover);
+        assert!(
+            contents.starts_with(&format!("```chrn\nself: {ty}\n```")),
+            "{contents}"
+        );
+        assert!(contents.contains("implicit input"), "{contents}");
+        assert!(!contents.contains(" = "), "{contents}");
+    }
 }
 
 #[tokio::test(start_paused = true)]

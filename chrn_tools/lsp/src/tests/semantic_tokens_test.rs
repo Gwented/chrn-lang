@@ -46,6 +46,52 @@ fn test_semantic_token_type_indices_are_unique() {
     );
 }
 
+#[test]
+fn self_uses_the_same_semantic_token_type_as_booleans() {
+    Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let workspace = TempWorkspace::new("self_semantic_tokens");
+            let text = "front->\n    flag: bool [self == true]\n";
+            let uri = workspace.uri("main.chrn");
+            let mut session = Session::new().await;
+            let diagnostics = session.open(&uri, text).await;
+            assert!(diagnostics.is_empty(), "{diagnostics:?}");
+
+            let Some(SemanticTokensResult::Tokens(tokens)) = session.semantic_tokens(&uri).await
+            else {
+                panic!("the document produces full semantic tokens");
+            };
+            let lines: Vec<_> = text.lines().collect();
+            let mut line = 0;
+            let mut start = 0;
+            let mut classified = Vec::new();
+            for token in tokens.data {
+                if token.delta_line == 0 {
+                    start += token.delta_start;
+                } else {
+                    line += token.delta_line;
+                    start = token.delta_start;
+                }
+                let name = &lines[line as usize][start as usize..(start + token.length) as usize];
+                if matches!(name, "front" | "self" | "true") {
+                    classified.push((name, token.token_type));
+                }
+            }
+            assert_eq!(
+                classified,
+                [
+                    ("front", SemanticTokenType::Keyword.as_u32()),
+                    ("self", SemanticTokenType::String.as_u32()),
+                    ("true", SemanticTokenType::String.as_u32()),
+                ]
+            );
+        });
+}
+
 /// Semantic tokens are delta-encoded from the start of the *file*, not the start of the
 /// script region, so the first token of an embedded document carries the `@def` line.
 ///

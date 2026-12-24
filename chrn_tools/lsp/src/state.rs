@@ -75,6 +75,7 @@ use compilation::semantic::hir::hir_symbols::MemberSymbolKind;
 use compilation::semantic::hir::hir_symbols::SymbolKind;
 use compilation::semantic::hir::hir_symbols::SymbolOrigin;
 use compilation::semantic::hir::hir_symbols::VariableState;
+use lang::keywords::Keyword;
 use parking_lot::RwLock;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -199,6 +200,8 @@ pub struct DocumentState {
     /// `(span, entity)` pairs built after analysis, sorted by `span.start`; queried
     /// by offset through [`get_entity_at_offset`](DocumentState::get_entity_at_offset).
     pub symbol_map: Vec<(SourceSpan, SemanticEntity)>,
+    /// Resolved types of `self` expressions, keyed by region-relative token start.
+    pub(crate) self_types: HashMap<u32, TypeId>,
     /// Length of the longest span in `symbol_map`.  Bounds how far back
     /// `get_entity_at_offset` has to scan from its binary-search landing point.
     max_span_len: u32,
@@ -243,6 +246,7 @@ impl DocumentState {
             ty_errors: SourceDiagnosticSummary::default(),
             cn_errors: SourceDiagnosticSummary::default(),
             symbol_map: Vec::new(),
+            self_types: HashMap::new(),
             max_span_len: 0,
             version,
         }
@@ -561,6 +565,19 @@ impl DocumentState {
             }
             if let ExprHir::Var(sym_id) = expr.expr_hir {
                 map.push((meta.span, SemanticEntity::Symbol(sym_id)));
+            } else if matches!(expr.expr_hir, ExprHir::LiteralVal(_)) {
+                // `self` has a literal HIR node with no symbol. Its exact token
+                // span distinguishes it from other literal expressions.
+                let index = self
+                    .tokens
+                    .partition_point(|token| token.span.start < meta.span.start);
+                if let Some(token) = self.tokens.get(index)
+                    && token.span == meta.span
+                    && token.tok == ScriptToken::Keyword(Keyword::Self_)
+                    && !compiler.check_unknown(expr.ty_id)
+                {
+                    self.self_types.insert(meta.span.start, expr.ty_id);
+                }
             }
         }
 

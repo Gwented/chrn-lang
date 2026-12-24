@@ -51,6 +51,7 @@ use compilation::semantic::hir::hir_symbols::{
     MemberSymbolKind, SymbolKind, SymbolOrigin, VariableState,
 };
 use compilation::semantic::values::Value;
+use lang::keywords::Keyword;
 use lang::types::builtins::BuiltinTypeKind;
 use lang::types::externs::{
     CharacterEncoding, ExternPlatformType, ExternTypeRepresentation, Signedness, TypeWidth,
@@ -98,7 +99,18 @@ pub fn compute_hover(
             "**@end** — Ends a chrn config inside a data file\n\n{}\n\nEverything after `@end` is data. You may leave out `@def` when the config starts at the beginning of the file.\n\n**With `@def`:**\n```chrn\n@def\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```\n\n**Config at the start of the file:**\n```chrn\nfront->\n    value: i32\n@end\n{{ \"value\": 1 }}\n```",
             document::HOVER_DASHES
         ),
-        ScriptToken::Keyword(kw) => Document::keyword_docs(kw).compose(),
+        ScriptToken::Keyword(kw) => {
+            let doc = Document::keyword_docs(kw);
+            if kw == Keyword::Self_
+                && let Some(compiler) = &state.compiler
+                && let Some(&ty_id) = state.self_types.get(&token.span.start)
+            {
+                let ty = format_declared_type(compiler, &state.interner, ty_id);
+                doc.compose_with_signature(&format!("self: {ty}"))
+            } else {
+                doc.compose()
+            }
+        }
         ScriptToken::Id(ident) => {
             let id = ident.name_id;
             let index = state

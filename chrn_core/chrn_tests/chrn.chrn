@@ -3,15 +3,26 @@
 
 // `supports_self` "Supports self" 💀
 front->
-// Do we check if it's runtime which can't use `self` AT ty_res or cobstrasubt?
-ptr: u8 [abs(self)] // [(self + 2) == 4]
+// What do we even do here?
+// We already resolve the conditions, what are we looking at by walking the tree again?
+
+// Maybe we catch this or something!
+// This means we need to either just let this happen even though `self` cannot feasibly
+// be equal to -1, or check types but where? We need to do this ONLY for `self` though.
+// So does that mean we check `self` in condition? Doing it in other places doesn't seem right since
+// wait no we can check in the unary and binary. But arrays?
+//
+// The fact that there are arbitrary size rules and actual type assignment rules makes this
+// not concise. Should specifically check ONLY `self` so maybe `check_cond` is more like
+// `check_self_usuage` so we can ask does `self`: u8 have the ability to be eq to -1
+ptr: u8 [self == -1] // [(self + 2) == 4]
 // ptr: Runtime // [(self + 2) == 4]
 capacity: uptr
 len: uptr [/*self > 1*/] // What about #insert(alias_name)? no since  params exist
 nest->
 // It's taken as type `A`. I think that's a bad thing?
 // Also maybe remove the ability to even apply a condition outisde of typedefs.
-enum A{b: i32 [abs(self)]}
+// enum A{b: i32 [abs(self)]}
 // Worth questioning emptiness
 // struct A{} [self == 3]
 complex->
