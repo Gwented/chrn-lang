@@ -15,9 +15,9 @@ pub const END_CLAUSE_STR: &str = "@end";
 
 // To add a keyword, it must be added as a Keyword enum. The interner must intern it's identifier.
 /// All keywords for `chrn`
-pub static KEYWORDS_ARRAY: [&str; 16] = [
+pub static KEYWORDS_ARRAY: [&str; 17] = [
     "struct", "enum", "import", "export", "bind", "alias", "let", "change", "as", "in", "front",
-    "nest", "complex", "override", "for", "virtual",
+    "nest", "complex", "override", "for", "virtual", "self",
 ];
 
 /// `chrn` keywords
@@ -39,6 +39,7 @@ pub enum Keyword {
     In = 13,
     For = 14,
     Virtual = 15,
+    Self_,
 }
 
 impl Keyword {
@@ -61,6 +62,7 @@ impl Keyword {
             Keyword::In => intern::INTERNED_IN,
             Keyword::For => intern::INTERNED_FOR,
             Keyword::Virtual => intern::INTERNED_VIRTUAL,
+            Keyword::Self_ => intern::INTERNED_SELF,
         };
         id.into_tagged::<UTF8Tag>()
     }
@@ -97,6 +99,7 @@ impl Keyword {
             intern::INTERNED_IN => Some(Keyword::In),
             intern::INTERNED_FOR => Some(Keyword::For),
             intern::INTERNED_VIRTUAL => Some(Keyword::Virtual),
+            intern::INTERNED_SELF => Some(Keyword::Self_),
             _ => None,
         }
     }
@@ -129,6 +132,7 @@ impl ChrnClassifiable for Keyword {
             Keyword::In => ChrnClassified::In,
             Keyword::For => ChrnClassified::For,
             Keyword::Virtual => ChrnClassified::Virtual,
+            Keyword::Self_ => ChrnClassified::Self_,
         }
     }
 }

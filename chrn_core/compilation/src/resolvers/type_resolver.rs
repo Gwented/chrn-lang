@@ -34,6 +34,7 @@ use chrn_utils::utils::containers::{SpannedContainer, SpannedContainerRef};
 use lang::chrn_classified::ChrnClassified;
 use lang::types::builtins::BuiltinType;
 
+use crate::chrn_compiler::{self, ChrnCompiler, compiler_consts};
 use crate::chrn_config::ChrnConfig;
 use crate::chrn_config::chrn_perf::ChrnPerfStage;
 use crate::id_tag_decls::{
@@ -61,7 +62,6 @@ use crate::resolvers::type_resolver::cfg_context::{
 };
 use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
 use crate::resolvers::{USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED, typechecker};
-use crate::chrn_compiler::{self, ChrnCompiler, compiler_consts};
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, ArbitraryIntKind, NumericFloatParseError, NumericIntParseError,
 };
@@ -534,13 +534,16 @@ impl<'res> TypeResolver<'res> {
         let initial_scope = AssociatedScopeKind::Module(env.current_mod);
 
         let expr_id = match self.register_expr(
-            None,
             sp_ast_expr,
-            None,
-            initial_scope,
-            ScopeLookupPattern::NoRestrictions,
-            scope_ty,
-            env,
+            RegisterExprContext {
+                parent_sym_id_opt: None,
+                local_scope_id: None,
+                associated_scope: initial_scope,
+                lookup_pat: ScopeLookupPattern::NoRestrictions,
+                scope_type: scope_ty,
+                env,
+                flags: RegisterExprFlags::FLAG_DEFAULT,
+            },
         ) {
             Ok(id) => id,
             Err(preset_err) => {
@@ -592,13 +595,16 @@ impl<'res> TypeResolver<'res> {
         let mut args = Vec::with_capacity(abs_direct.sp_args.inner.len());
         for ast_expr in &abs_direct.sp_args.inner {
             let expr_id = match self.register_expr(
-                None,
                 &ast_expr,
-                None,
-                initial_scope,
-                ScopeLookupPattern::NoRestrictions,
-                scope_type,
-                env,
+                RegisterExprContext {
+                    parent_sym_id_opt: None,
+                    local_scope_id: None,
+                    associated_scope: initial_scope,
+                    lookup_pat: ScopeLookupPattern::NoRestrictions,
+                    scope_type,
+                    env,
+                    flags: RegisterExprFlags::FLAG_DEFAULT,
+                },
             ) {
                 Ok(id) => id,
                 Err(preset_err) => {
@@ -668,13 +674,16 @@ impl<'res> TypeResolver<'res> {
         //NOTE: Pipeline where expressions are always returned, just that some may have
         //unresolved parts, which are put into the queue, not the variable itself.
         let expr_id = match self.register_expr(
-            parent_sym_id.inner().into(),
             &abs_var.spanned_expr,
-            None,
-            associated_scope,
-            default_lookup_pat,
-            scope_type,
-            env,
+            RegisterExprContext {
+                parent_sym_id_opt: parent_sym_id.inner().into(),
+                local_scope_id: None,
+                associated_scope,
+                lookup_pat: default_lookup_pat,
+                scope_type,
+                env,
+                flags: RegisterExprFlags::FLAG_DEFAULT,
+            },
         ) {
             Ok(expr_id) => expr_id,
             Err(preset_err) => {
@@ -777,19 +786,23 @@ impl<'res> TypeResolver<'res> {
             }
         };
 
+        //TODO: Need local scope or something to just say `self` is allowed.
         let mut conds: Vec<ExprId> = Vec::with_capacity(abs_typedef.conds.len());
-        for spanned_expr in &abs_typedef.conds {
+        for sp_expr in &abs_typedef.conds {
             //FIX: Scope type is a little wrong here since it's a condition
             match self.register_expr(
-                parent_sym_id.inner().into(),
-                spanned_expr,
-                None,
-                associated_scope,
-                default_lookup_pat,
-                scope_type,
-                env,
+                sp_expr,
+                RegisterExprContext {
+                    parent_sym_id_opt: parent_sym_id.inner().into(),
+                    local_scope_id: None,
+                    associated_scope,
+                    lookup_pat: default_lookup_pat,
+                    scope_type,
+                    env,
+                    flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
+                },
             ) {
-                // For allowing for more diagnostics instead of just leaving the rest of the struct
+                // For allowing for more diagnostics instead of leaving the rest of the struct
                 // unfinished upon singular errors
                 Ok(c) => conds.push(c),
                 Err(preset_err) => {
@@ -805,7 +818,7 @@ impl<'res> TypeResolver<'res> {
             }
         }
 
-        let (directives, preset_errs) =
+        let (directs, preset_errs) =
             self.handle_unparameterized_directives(&abs_typedef.directives, env);
         preset_reporter::report_preset_return(
             &self.compiler,
@@ -822,11 +835,10 @@ impl<'res> TypeResolver<'res> {
         debug_assert_eq!(type_def.directives.len(), 0);
 
         // Assinging from `Unknown` to it's actual type if found
-        //TODO: Constraints should check if this is unknown
         type_def.type_id = type_id;
         type_def.conds = conds;
         // Maybe directives will stay defined here
-        type_def.directives = directives;
+        type_def.directives = directs;
     }
 
     fn resolve_struct(&mut self, parent_sym_id: TaggedId<SymbolId, StructTag>, env: &ResolverEnv) {
@@ -851,13 +863,16 @@ impl<'res> TypeResolver<'res> {
 
             for cond in &abs_field.conds {
                 match self.register_expr(
-                    parent_sym_id.inner().into(),
                     &cond,
-                    None,
-                    associated_scope,
-                    default_lookup_pat,
-                    scope_type,
-                    env,
+                    RegisterExprContext {
+                        parent_sym_id_opt: parent_sym_id.inner().into(),
+                        local_scope_id: None,
+                        associated_scope,
+                        lookup_pat: default_lookup_pat,
+                        scope_type,
+                        env,
+                        flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
+                    },
                 ) {
                     Ok(c) => conds.push(c),
                     Err(preset_err) => {
@@ -897,13 +912,16 @@ impl<'res> TypeResolver<'res> {
 
         for cond in &abs_struct.glob_conds {
             match self.register_expr(
-                parent_sym_id.inner().into(),
                 cond,
-                None,
-                associated_scope,
-                default_lookup_pat,
-                scope_type,
-                env,
+                RegisterExprContext {
+                    parent_sym_id_opt: parent_sym_id.inner().into(),
+                    local_scope_id: None,
+                    associated_scope,
+                    lookup_pat: default_lookup_pat,
+                    scope_type,
+                    env,
+                    flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
+                },
             ) {
                 Ok(c) => glob_conds.push(c),
                 Err(preset_err) => {
@@ -958,13 +976,16 @@ impl<'res> TypeResolver<'res> {
 
             for cond in &abs_variant.conds {
                 let cond_opt = match self.register_expr(
-                    parent_sym_id.inner().into(),
                     &cond,
-                    None,
-                    associated_scope,
-                    default_lookup_pat,
-                    scope_type,
-                    env,
+                    RegisterExprContext {
+                        parent_sym_id_opt: parent_sym_id.inner().into(),
+                        local_scope_id: None,
+                        associated_scope,
+                        lookup_pat: default_lookup_pat,
+                        scope_type,
+                        env,
+                        flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
+                    },
                 ) {
                     Ok(c) => Some(c),
                     Err(preset_err) => {
@@ -1008,13 +1029,16 @@ impl<'res> TypeResolver<'res> {
         let mut glob_conds: Vec<ExprId> = Vec::with_capacity(abs_enum.glob_conds.len());
         for cond in &abs_enum.glob_conds {
             let cond_opt = match self.register_expr(
-                parent_sym_id.inner().into(),
                 cond,
-                None,
-                associated_scope,
-                default_lookup_pat,
-                scope_type,
-                env,
+                RegisterExprContext {
+                    parent_sym_id_opt: parent_sym_id.inner().into(),
+                    local_scope_id: None,
+                    associated_scope,
+                    lookup_pat: default_lookup_pat,
+                    scope_type,
+                    env,
+                    flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
+                },
             ) {
                 Ok(c) => Some(c),
                 Err(preset_err) => {
@@ -1177,14 +1201,20 @@ impl<'res> TypeResolver<'res> {
         let mut conds: Vec<ExprId> = Vec::with_capacity(abs_alias.conds.len());
         for spanned_expr in &abs_alias.conds {
             let cond_opt = match self.register_expr(
-                Some(parent_sym_id.inner()),
                 spanned_expr,
-                Some(local_scope_id),
-                //NOTE: Could this change?
-                associated_scope,
-                default_lookup_pat,
-                scope_type,
-                env,
+                RegisterExprContext {
+                    parent_sym_id_opt: Some(parent_sym_id.inner()),
+                    local_scope_id: Some(local_scope_id),
+                    //NOTE: Could this change?
+                    associated_scope,
+                    lookup_pat: default_lookup_pat,
+                    scope_type,
+                    env,
+                    // Doesn't allow `self` because that would imply being able to do
+                    // `x: i32 [alias(self)]` where `alias(x: i32) = [x + self]` which is
+                    // a redundant capability. Nothing is gained from allowing it.
+                    flags: RegisterExprFlags::FLAG_DEFAULT,
+                },
             ) {
                 Ok(c) => Some(c),
                 Err(preset_err) => {
@@ -1406,13 +1436,16 @@ impl<'res> TypeResolver<'res> {
 
                     // Is this supposed to be starting at last scope??
                     let expr_id = match self.register_expr(
-                        None,
                         &opt.array_expr,
-                        None,
-                        initial_scope,
-                        ScopeLookupPattern::NoRestrictions,
-                        scope_type,
-                        env,
+                        RegisterExprContext {
+                            parent_sym_id_opt: None,
+                            local_scope_id: None,
+                            associated_scope: initial_scope,
+                            lookup_pat: ScopeLookupPattern::NoRestrictions,
+                            scope_type,
+                            env,
+                            flags: RegisterExprFlags::FLAG_DEFAULT,
+                        },
                     ) {
                         Ok(expr_id) => expr_id,
                         Err(preset_err) => {
@@ -2018,14 +2051,17 @@ impl<'res> TypeResolver<'res> {
                     seen_opt_idents.insert_or_store(sp_name_id);
 
                     let expr_id = match self.register_expr(
-                        None,
                         &abs_opt.array_expr,
-                        None,
-                        associated_scope,
-                        // This purposeful setting is done on purpose.
-                        ScopeLookupPattern::NoRestrictions,
-                        scope_type,
-                        env,
+                        RegisterExprContext {
+                            parent_sym_id_opt: None,
+                            local_scope_id: None,
+                            associated_scope,
+                            // This purposeful setting is done on purpose.
+                            lookup_pat: ScopeLookupPattern::NoRestrictions,
+                            scope_type,
+                            env,
+                            flags: RegisterExprFlags::FLAG_DEFAULT,
+                        },
                     ) {
                         Ok(expr_id) => expr_id,
                         Err(preset_err) => {
@@ -3521,28 +3557,16 @@ impl<'res> TypeResolver<'res> {
 
     /// On `Ok`, Creates a HIR expression type and returns the `ExprId` which is either going to be
     /// fully resolved, or marked as pending to be resolved later if possible.
-    // The innate `parent_sym_id` may be weird depending on the context
-    // Should it be replaced with VariableId?
     fn register_expr(
         &mut self,
-        // Is `Option` because not all expressions being registered are attached to variables.
-        // So, in "let x = y" we would want the `SymbolId` of `x` to check for cyclic deps, but if
-        // we were just typing "[x, y]" there are no cycles because there is no assignment
-        parent_sym_id_opt: Option<SymbolId>,
         spanned_expr: &SpannedContainer<AstExpr>,
-        // Only usable with something like, alias(x) where x is local, not section local overall
-        // like front->
-        local_scope_id: Option<ScopeId>,
-        associated_scope: AssociatedScopeKind,
-        lookup_pat: ScopeLookupPattern,
-        scope_type: ScopeType,
-        env: &ResolverEnv,
+        ctx: RegisterExprContext<'_, '_>,
     ) -> Result<ExprId, PresetErrReturn> {
         let lookup_pref =
             ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into());
         match &spanned_expr.inner {
             AstExpr::Var(name_id) => {
-                if let Some(scope_id) = local_scope_id {
+                if let Some(scope_id) = ctx.local_scope_id {
                     //TODO:
                     if let Some(local_sym_id) =
                         scopes::find_sym_id_local(self.compiler, scope_id, *name_id)
@@ -3590,12 +3614,12 @@ impl<'res> TypeResolver<'res> {
                 // Searching if the given identifier is within the current environment
                 if let Some(SymbolLookupOutput { found_sym_id, .. }) = scopes::find_sym_id(
                     self.compiler,
-                    associated_scope,
+                    ctx.associated_scope,
                     *name_id,
-                    scope_type,
+                    ctx.scope_type,
                     //TODO: Probably not.
                     // Should this be no restrictions?
-                    lookup_pat,
+                    ctx.lookup_pat,
                     lookup_pref,
                 ) {
                     //WARN: Constant iteration upon seeing any symbol instead of a single check
@@ -3603,8 +3627,8 @@ impl<'res> TypeResolver<'res> {
                     // Code duplication reduction
                     //
                     // If
-                    if let Some(parent_sym_id) = parent_sym_id_opt {
-                        self.check_cycle(parent_sym_id, found_sym_id, env)?;
+                    if let Some(parent_sym_id) = ctx.parent_sym_id_opt {
+                        self.check_cycle(parent_sym_id, found_sym_id, ctx.env)?;
                     }
 
                     let sym = &self.compiler.syms[found_sym_id];
@@ -3650,7 +3674,7 @@ impl<'res> TypeResolver<'res> {
                                         None,
                                         DiagnosticLevel::Error,
                                         core_msg,
-                                        env.region.src_id,
+                                        ctx.env.region.src_id,
                                     )
                                     .add_annotation(
                                         spanned_expr.span,
@@ -3679,7 +3703,7 @@ impl<'res> TypeResolver<'res> {
                                     if self.compiler.check_unknown(val_info.type_id)
                                         || val_info.const_val_id.is_none()
                                     {
-                                        let pending_kind = if let Some(id) = parent_sym_id_opt {
+                                        let pending_kind = if let Some(id) = ctx.parent_sym_id_opt {
                                             let parent_base =
                                                 ParentStateBase::new(id, ParentState::Unresolved);
                                             PendingExprKind::Parent(parent_base)
@@ -3689,7 +3713,7 @@ impl<'res> TypeResolver<'res> {
 
                                         let pending_expr = PendingExpr::new(
                                             expr_id,
-                                            env.region.src_id,
+                                            ctx.env.region.src_id,
                                             pending_kind,
                                         );
                                         self.ty_ctx.store_pending_expr(found_sym_id, pending_expr);
@@ -3711,7 +3735,7 @@ impl<'res> TypeResolver<'res> {
                                     let expr_id = self.compiler.exprs.make_id();
                                     let expr_hir = ExprHir::Var(found_sym_id);
 
-                                    let pending_kind = if let Some(id) = parent_sym_id_opt {
+                                    let pending_kind = if let Some(id) = ctx.parent_sym_id_opt {
                                         let parent_base =
                                             ParentStateBase::new(id, ParentState::Unresolved);
                                         PendingExprKind::Parent(parent_base)
@@ -3719,8 +3743,11 @@ impl<'res> TypeResolver<'res> {
                                         PendingExprKind::Standing(StandingExprState::Unresolved)
                                     };
 
-                                    let pending_expr =
-                                        PendingExpr::new(expr_id, env.region.src_id, pending_kind);
+                                    let pending_expr = PendingExpr::new(
+                                        expr_id,
+                                        ctx.env.region.src_id,
+                                        pending_kind,
+                                    );
 
                                     //NOTE: ONLY THIS POINT SHOULD STORE THE SYMBOL. This is how the
                                     //connection is made so that, y = x + 2, goes from x -> x + 2 -> None
@@ -3760,7 +3787,7 @@ impl<'res> TypeResolver<'res> {
                                 None,
                                 DiagnosticLevel::Error,
                                 core_msg,
-                                env.region.src_id,
+                                ctx.env.region.src_id,
                             )
                             .add_annotation(
                                 spanned_expr.span,
@@ -3784,10 +3811,10 @@ impl<'res> TypeResolver<'res> {
                 } else {
                     let ident = self.interner.extract_utf8_str(*name_id);
 
-                    let module = &self.compiler.mods[env.current_mod];
+                    let module = &self.compiler.mods[ctx.env.current_mod];
                     let mod_name = self.interner.extract_utf8_str(module.name_id);
 
-                    let and_local = if local_scope_id.is_some() {
+                    let and_local = if ctx.local_scope_id.is_some() {
                         " and local scopes"
                     } else {
                         ""
@@ -3799,7 +3826,7 @@ impl<'res> TypeResolver<'res> {
                         ErrorCode::ScopeErr.into(),
                         DiagnosticLevel::Error,
                         core_msg,
-                        env.region.src_id,
+                        ctx.env.region.src_id,
                     )
                     .add_annotation(
                         spanned_expr.span,
@@ -3911,25 +3938,9 @@ impl<'res> TypeResolver<'res> {
                 Ok(expr_id)
             }
             AstExpr::BinaryExpr { lhs, op, rhs } => {
-                let lhs_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &*lhs,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
+                let lhs_id = self.register_expr(&*lhs, ctx)?;
 
-                let rhs_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &*rhs,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
+                let rhs_id = self.register_expr(&*rhs, ctx)?;
 
                 let resolution = Self::resolve_binary(
                     self.compiler,
@@ -3965,7 +3976,7 @@ impl<'res> TypeResolver<'res> {
                 } else {
                     let type_id = self.compiler.types.make_id();
 
-                    let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
+                    let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
                     self.compiler.types.push(ty_info);
                     type_id
                 };
@@ -4038,15 +4049,7 @@ impl<'res> TypeResolver<'res> {
                 Ok(expr_id)
             }
             AstExpr::Unary(unary) => {
-                let operand_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &unary.sp_expr,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
+                let operand_id = self.register_expr(&unary.sp_expr, ctx)?;
 
                 let resolved = Self::resolve_unary(self.compiler, self.cfg, unary.op, operand_id)?;
 
@@ -4068,7 +4071,7 @@ impl<'res> TypeResolver<'res> {
                     // know have to be built-in, or can't be deferred, can use the known built-in.
                     // For example, if - wait why is this required built-in not pointing to unknown
                     // then?
-                    let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
+                    let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
                     (self.compiler.push_ty(ty_info), None)
                 };
 
@@ -4113,32 +4116,89 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
                 Ok(expr_id)
             }
+            //FIX: What do we doooooooooooooo
+            AstExpr::Self_ => {
+                //WARN: NOT FINAL NOT SURE IF THIS IS WHAT IT REALLY WANTS
+                //Maybe unknown because runtime would need to be interpreted the same as unknown
+                //since there is no concrete type which is literally just what unknown is
+                // let type_id = compiler_consts::CORE_RUNTIME;
+                //
+                //TODO:
+                // If we're not in a local scope that allows for `self` then we report self err
+                // Should be based off passed in `self`
+                // We currently don't need to check because all scenarios where a parent sym is
+                // attached implies
+                //
+                // Just to share error handling
+                // The `||` check is redundant because allows_self() guarantees there HAS to be a
+                // parent.
+                if ctx.parent_sym_id_opt.is_none() || !ctx.flags.allows_self() {
+                    let core_msg = "cannot use `self` outside of condition blocks";
+                    let builder = SourceDiagnostic::builder(
+                        None,
+                        DiagnosticLevel::Error,
+                        core_msg,
+                        ctx.env.region.src_id,
+                    )
+                    .add_annotation(
+                        spanned_expr.span,
+                        AnnotationKind::Primary,
+                        None,
+                    );
+                    return Err(PresetErr::General(builder).into());
+                };
+
+                let Some(parent_sym_id) = ctx.parent_sym_id_opt else {
+                    unreachable!()
+                };
+
+                // How do we track circulars how do we trakc circulars HOW DO WE EENVEN KNOW IF SELF
+                // IS ALLOWED OR NOT lets pass a boolean lets have context lets addd another
+                // parameter yup.
+                //
+                // This only returns `None` if it's an `ExternType` (impossible) or `Namespace`
+                // (A namespace symbol can't start register_expr as the parent. I think.)
+
+                // Expecting shape `x: i32 [self == 3]` where we need to get `i32` from symbol `x`
+                // since `self` is `x`
+                let type_id = self
+                    .compiler
+                    .get_type_id_from_sym_id(parent_sym_id)
+                    .expect(PROVEN_INVARIANT);
+
+                // The type will eventually be known because if it's used in a conditoin we'll know
+                // what `self` IS. But what do we do in the meantime?
+                // I think we should abandon the idea of doing any of this through variables, where
+                // we instead require the local context to have `self` through local scope id.
+                let final_expr_id = self.compiler.exprs.make_id();
+                let val_info_id = self.compiler.val_infos.make_id();
+                // Shouldn't be feasibly possible to have a const value since `self` fills in for
+                // for runtime
+                let val_info = ValueInfo::new(type_id, final_expr_id, None);
+
+                let expr_hir = ExprHir::LiteralVal(val_info_id);
+                let resolved_expr = ResolvedExpr::new(
+                    type_id,
+                    expr_hir,
+                    val_info_id,
+                    ResolvedExprMetadata::User(UserResolvedExprMetadata::new(spanned_expr.span)),
+                    vec![],
+                );
+
+                self.compiler.exprs.push(resolved_expr);
+                self.compiler.val_infos.push(val_info);
+                Ok(final_expr_id)
+            }
             AstExpr::Call {
                 caller,
                 args: arg_exprs,
             } => {
                 // May or may not be a callable type
-                let caller_id = self.register_expr(
-                    parent_sym_id_opt,
-                    caller,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
+                let caller_id = self.register_expr(caller, ctx)?;
                 let mut call_arg_ids: Vec<ExprId> = Vec::with_capacity(arg_exprs.len());
 
                 for sp_expr in arg_exprs {
-                    let arg = self.register_expr(
-                        parent_sym_id_opt,
-                        sp_expr,
-                        local_scope_id,
-                        associated_scope,
-                        lookup_pat,
-                        scope_type,
-                        env,
-                    )?;
+                    let arg = self.register_expr(sp_expr, ctx)?;
                     call_arg_ids.push(arg);
                 }
 
@@ -4146,7 +4206,7 @@ impl<'res> TypeResolver<'res> {
                 // `ExprHir::Call`
                 let type_id = self
                     .compiler
-                    .push_ty(TypeInfo::new(Type::Unknown, env.current_mod));
+                    .push_ty(TypeInfo::new(Type::Unknown, ctx.env.current_mod));
 
                 let final_expr_id = self.compiler.exprs.make_id();
 
@@ -4182,13 +4242,18 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
 
                 // Checks after so that the function can be re-used for `traverse_expr`
-                let (res, state) =
-                    Self::resolve_call(self.compiler, self.cfg, self.interner, env, final_expr_id)?;
+                let (res, state) = Self::resolve_call(
+                    self.compiler,
+                    self.cfg,
+                    self.interner,
+                    ctx.env,
+                    final_expr_id,
+                )?;
 
                 Self::handle_needs_const_eval_state(
                     &mut self.ty_ctx.needs_const_eval,
                     state,
-                    NeedsConstEval::new(final_expr_id, env.region.src_id),
+                    NeedsConstEval::new(final_expr_id, ctx.env.region.src_id),
                 );
 
                 if let ResolveCallSuccess::Info(type_id, val_id_opt) = res {
@@ -4209,30 +4274,14 @@ impl<'res> TypeResolver<'res> {
                 idx_expr,
                 bracket_span,
             } => {
-                let base_expr_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &*base,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
+                let base_expr_id = self.register_expr(&*base, ctx)?;
 
-                let idx_expr_id = self.register_expr(
-                    parent_sym_id_opt,
-                    &*idx_expr,
-                    local_scope_id,
-                    associated_scope,
-                    lookup_pat,
-                    scope_type,
-                    env,
-                )?;
+                let idx_expr_id = self.register_expr(&*idx_expr, ctx)?;
 
                 let resolved_idx_res =
                     Self::resolve_index(self.compiler, self.interner, base_expr_id, idx_expr_id)?;
                 let (type_id, const_val_id) = resolved_idx_res.unwrap_or_else(|| {
-                    let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
+                    let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
                     let type_id = self.compiler.push_ty(ty_info);
                     (type_id, None)
                 });
@@ -4269,12 +4318,12 @@ impl<'res> TypeResolver<'res> {
                 let info = resolution_helpers::resolve_static_access_ret_preset(
                     self.compiler,
                     spanned_segments,
-                    associated_scope,
-                    scope_type,
+                    ctx.associated_scope,
+                    ctx.scope_type,
                     lookup_pref,
                     StaticAccessOption::Val,
                     self.interner,
-                    env,
+                    ctx.env,
                 )?;
 
                 let last_seg = &spanned_segments[spanned_segments.len() - 1];
@@ -4295,7 +4344,7 @@ impl<'res> TypeResolver<'res> {
                             ErrorCode::GenericsErr.into(),
                             DiagnosticLevel::Error,
                             core_msg,
-                            env.region.src_id,
+                            ctx.env.region.src_id,
                         )
                         .add_annotation(
                             last_seg.span,
@@ -4308,27 +4357,18 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 self.register_expr(
-                    parent_sym_id_opt,
                     &inline_expr,
-                    local_scope_id,
-                    info.associated_scope,
-                    info.lookup_pat_found_in,
-                    scope_type,
-                    env,
+                    RegisterExprContext {
+                        associated_scope: info.associated_scope,
+                        lookup_pat: info.lookup_pat_found_in,
+                        ..ctx
+                    },
                 )
             }
             AstExpr::Tuple(elems) => {
                 let mut inputs = Vec::with_capacity(elems.len());
                 for sp_expr in elems {
-                    let expr_id = self.register_expr(
-                        parent_sym_id_opt,
-                        sp_expr,
-                        local_scope_id,
-                        associated_scope,
-                        lookup_pat,
-                        scope_type,
-                        env,
-                    )?;
+                    let expr_id = self.register_expr(sp_expr, ctx)?;
                     inputs.push(expr_id);
                 }
 
@@ -4339,7 +4379,7 @@ impl<'res> TypeResolver<'res> {
 
                 let type_id = self
                     .compiler
-                    .push_ty(TypeInfo::new(Type::Unknown, env.current_mod));
+                    .push_ty(TypeInfo::new(Type::Unknown, ctx.env.current_mod));
                 let val_info = ValueInfo::new(type_id, expr_id, None);
                 let val_info_id = self.compiler.val_infos.push(val_info);
                 let expr = ResolvedExpr::new(
@@ -4369,15 +4409,7 @@ impl<'res> TypeResolver<'res> {
                 // Compare element types structurally, including nested collections.
                 for sp_expr in &array_expr.elements {
                     // register as inputs?
-                    let expr_id = self.register_expr(
-                        parent_sym_id_opt,
-                        sp_expr,
-                        local_scope_id,
-                        associated_scope,
-                        lookup_pat,
-                        scope_type,
-                        env,
-                    )?;
+                    let expr_id = self.register_expr(sp_expr, ctx)?;
 
                     let expr = &self.compiler.exprs[expr_id];
                     //TODO: Typechecker?
@@ -4447,7 +4479,7 @@ impl<'res> TypeResolver<'res> {
                             None,
                             DiagnosticLevel::Error,
                             core_msg,
-                            env.region.src_id,
+                            ctx.env.region.src_id,
                         )
                         .add_annotation(
                             spanned_expr.span,
@@ -4457,7 +4489,7 @@ impl<'res> TypeResolver<'res> {
                         self.summary.push_diag(builder.build());
                     }
 
-                    let ty_info = TypeInfo::new(Type::Unknown, env.current_mod);
+                    let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
                     self.compiler.push_ty(ty_info)
                 };
 
@@ -4479,7 +4511,7 @@ impl<'res> TypeResolver<'res> {
                             self.compiler,
                             &mut self.summary,
                             err,
-                            env.region,
+                            ctx.env.region,
                             self.cfg,
                             self.interner,
                         );
@@ -5047,7 +5079,52 @@ impl<'res> TypeResolver<'res> {
     }
 }
 
-//TODO: How do we return this :(
+#[derive(Clone, Copy)]
+struct RegisterExprContext<'env, 'ast> {
+    // Is `Option` because not all expressions being registered are attached to variables.
+    // So, in "let x = y" we would want the `SymbolId` of `x` to check for cyclic deps, but if
+    // we were just typing "[x, y]" there are no cycles because there is no assignment
+    parent_sym_id_opt: Option<SymbolId>,
+    // Only usable with something like, alias(x: Integer) where x is local, not section local
+    // overall like front->
+    local_scope_id: Option<ScopeId>,
+    associated_scope: AssociatedScopeKind,
+    lookup_pat: ScopeLookupPattern,
+    scope_type: ScopeType,
+    env: &'env ResolverEnv<'ast>,
+    flags: RegisterExprFlags,
+}
+
+#[derive(Clone, Copy)]
+struct RegisterExprFlags {
+    flags: u32,
+}
+
+// maybe macro this construct
+impl RegisterExprFlags {
+    /// Default flag set
+    pub const FLAG_DEFAULT: RegisterExprFlags = Self::new(1 << 1);
+    /// If `self` usage is allowed
+    pub const FLAG_ALLOWS_SELF: RegisterExprFlags = Self::new(1 << 2);
+
+    pub const fn new(flags: u32) -> Self {
+        Self { flags }
+    }
+
+    pub const fn insert(&mut self, other: Self) {
+        self.flags |= other.flags;
+    }
+
+    pub const fn contains(&mut self, other: Self) -> bool {
+        (self.flags & other.flags) != 0
+    }
+
+    /// If `self` usage is allowed
+    pub const fn allows_self(self) -> bool {
+        (self.flags & Self::FLAG_ALLOWS_SELF.flags) != 0
+    }
+}
+
 enum ResolveCallSuccess {
     /// There exists at least 1 unknown type from either the caller or args so no level of
     /// inference is possible.

@@ -30,7 +30,7 @@ macro_rules! keyword_cases {
             expected_names.sort_unstable();
             assert_eq!(keyword_names, expected_names);
 
-            for name in ["self", "true", "false", "i32", "ordinary_identifier", "Virtual"] {
+            for name in ["true", "false", "i32", "ordinary_identifier", "Virtual"] {
                 assert_eq!(
                     Keyword::try_from_interned_id(interner.intern_str(name)),
                     None,
@@ -58,4 +58,5 @@ keyword_cases! {
     In => "in",
     For => "for",
     Virtual => "virtual",
+    Self_ => "self"
 }

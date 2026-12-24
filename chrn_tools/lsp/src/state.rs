@@ -2073,6 +2073,7 @@ impl RefCollector<'_> {
             AstExpr::Tuple(elements) => self.exprs_refs(elements),
             AstExpr::StaticAccess(segments) => self.static_access_refs(segments),
             AstExpr::Var(_)
+            | AstExpr::Self_
             | AstExpr::Bool(_)
             | AstExpr::Integer(..)
             | AstExpr::Float(..)

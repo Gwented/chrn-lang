@@ -1,8 +1,17 @@
-// Want to allow something like this where anything can depend on self without being IN the
-// condition block.
-// Sure
-x := self + 3
-front-> ptr: u8, capacity: uptr, len: uptr [/*self > 1*/]
+// Send err (missing parent_sym_id_opt)
+// static_assert(self + 3)
+
+// `supports_self` "Supports self" 💀
+// z := self + 3
+front->
+// Do we check if it's runtime which can't use `self` AT ty_res or cobstrasubt?
+ptr: Runtime
+capacity: uptr
+len: uptr [/*self > 1*/] // What about #insert(alias_name)? no since  params exist
+nest->
+// enum A{b: i32} [self == 3]
+// Worth questioning emptiness
+// struct A{} [self == 3]
 complex->
 for ptr { idents = ["_ptr", "__ptr"] }
 for capacity { idents = ["cap", "_cap", "_capacity"] }

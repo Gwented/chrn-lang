@@ -1624,9 +1624,12 @@ fn parse_primary(
                 span,
             ))
         }
+        Token::Keyword(Keyword::Self_) => {
+            let span = ctx.advance_span();
+            Ok(SpannedContainer::new(AstExpr::Self_, span))
+        }
         Token::Char(ch) => {
             let span = ctx.advance_span();
-
             Ok(SpannedContainer::new(AstExpr::Char(ch), span))
         }
         t if t.kind().is_terminator() => {
