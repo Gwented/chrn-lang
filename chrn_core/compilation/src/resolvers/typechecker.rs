@@ -13,10 +13,11 @@ use chrn_utils::{
 use lang::types::builtins::BuiltinType;
 
 use crate::{
+    chrn_compiler::ChrnCompiler,
     constraints,
     lookup::scopes::scopes_concepts::AssociatedScopeKind,
+    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     resolvers::typechecker::typechecker_concepts::{ExpectedKind, ExpectedKindType},
-    chrn_compiler::ChrnCompiler,
     semantic::{
         hir::{
             hir_concepts::{Type, TypeInfo, TypeKind},
@@ -211,11 +212,8 @@ pub fn check_val_aligns_with_ty_builtin(
                     return false;
                 };
                 // Need to at least return the val info failed at
-                if !check_val_aligns_with_ty(
-                    compiler,
-                    *new_required_ty_id,
-                    new_constrained_val_id,
-                ) {
+                if !check_val_aligns_with_ty(compiler, *new_required_ty_id, new_constrained_val_id)
+                {
                     return false;
                 }
             }
@@ -236,11 +234,8 @@ pub fn check_val_aligns_with_ty_builtin(
                 else {
                     return false;
                 };
-                if !check_val_aligns_with_ty(
-                    compiler,
-                    *new_required_ty_id,
-                    new_constrained_val_id,
-                ) {
+                if !check_val_aligns_with_ty(compiler, *new_required_ty_id, new_constrained_val_id)
+                {
                     return false;
                 }
             }
@@ -474,6 +469,158 @@ pub fn has_any_unknown(compiler: &ChrnCompiler, expr_id: ExprId) -> bool {
     has_unknown_expr(compiler, expr_id, false)
 }
 
+/// Checks whether a type can be used as either operand of a binary operator
+pub fn check_binary_op_aligns_with_ty(
+    compiler: &ChrnCompiler,
+    ty_id: TypeId,
+    op: BinaryOp,
+) -> bool {
+    let ty_id = Type::grind_type(&compiler.types, ty_id);
+    match &compiler.types[ty_id].ty {
+        Type::BuiltinTypeInfo(info) => check_binary_op_aligns_with_ty_builtin(&info.ty, op),
+        Type::Boundaries(flags) => op.boundaries().overlaps(*flags),
+        // From how calls are resolved we don't actually "apply" anything to the call's type itself.
+        // The `Call` just knows it HAS a function type. `-abs(2)` interacts with the output not the
+        // call's type.
+        Type::Struct(_) | Type::Enum(_) | Type::Func(_) | Type::Alias(_) | Type::Unknown => false,
+        Type::TypeDef(_) | Type::Deferred(_) => unreachable!(),
+    }
+}
+
+/// Checks whether a type can be used as either operand of a binary operator
+fn check_binary_op_aligns_with_ty_builtin(builtin: &BuiltinType, op: BinaryOp) -> bool {
+    match (builtin, op) {
+        (
+            BuiltinType::I8
+            | BuiltinType::U8
+            | BuiltinType::I16
+            | BuiltinType::U16
+            | BuiltinType::I32
+            | BuiltinType::U32
+            | BuiltinType::I64
+            | BuiltinType::U64
+            | BuiltinType::I128
+            | BuiltinType::U128
+            | BuiltinType::IPtr
+            | BuiltinType::UPtr
+            | BuiltinType::BigInt,
+            BinaryOp::Add
+            | BinaryOp::Sub
+            | BinaryOp::Mult
+            | BinaryOp::Div
+            | BinaryOp::Mod
+            | BinaryOp::Greater
+            | BinaryOp::Less
+            | BinaryOp::GreaterOrEq
+            | BinaryOp::LessOrEq
+            | BinaryOp::EqTo
+            | BinaryOp::NotEq
+            | BinaryOp::BitOr
+            | BinaryOp::BitAnd
+            | BinaryOp::BitRightShift
+            | BinaryOp::BitLeftShift
+            | BinaryOp::BitXor,
+        ) => true,
+        (
+            BuiltinType::F16
+            | BuiltinType::F32
+            | BuiltinType::F64
+            | BuiltinType::F128
+            | BuiltinType::BigFloat,
+            BinaryOp::Add
+            | BinaryOp::Sub
+            | BinaryOp::Mult
+            | BinaryOp::Div
+            | BinaryOp::Mod
+            | BinaryOp::Greater
+            | BinaryOp::Less
+            | BinaryOp::GreaterOrEq
+            | BinaryOp::LessOrEq
+            | BinaryOp::EqTo
+            | BinaryOp::NotEq,
+        ) => true,
+        (
+            BuiltinType::Str,
+            BinaryOp::Add
+            | BinaryOp::Greater
+            | BinaryOp::Less
+            | BinaryOp::GreaterOrEq
+            | BinaryOp::LessOrEq
+            | BinaryOp::EqTo
+            | BinaryOp::NotEq,
+        ) => true,
+        (
+            BuiltinType::Char,
+            BinaryOp::Greater
+            | BinaryOp::Less
+            | BinaryOp::GreaterOrEq
+            | BinaryOp::LessOrEq
+            | BinaryOp::EqTo
+            | BinaryOp::NotEq,
+        ) => true,
+        (
+            BuiltinType::Bool,
+            BinaryOp::And
+            | BinaryOp::Or
+            | BinaryOp::BitOr
+            | BinaryOp::BitAnd
+            | BinaryOp::EqTo
+            | BinaryOp::NotEq,
+        ) => true,
+        (BuiltinType::List(_) | BuiltinType::Tuple(_), BinaryOp::EqTo | BinaryOp::NotEq) => true,
+        _ => false,
+    }
+}
+
+/// Checks whether a type can be used as the operand of a unary operator.
+pub fn check_unary_op_aligns_with_ty(compiler: &ChrnCompiler, ty_id: TypeId, op: UnaryOp) -> bool {
+    let ty_id = Type::grind_type(&compiler.types, ty_id);
+    match &compiler.types[ty_id].ty {
+        Type::BuiltinTypeInfo(info) => check_unary_op_aligns_with_ty_builtin(&info.ty, op),
+        Type::Boundaries(flags) => op.boundaries_actual().overlaps(*flags),
+        // From how calls are resolved we don't actually "apply" anything to the call's type itself.
+        // The `Call` just knows it HAS a function type. `-abs(2)` interacts with the output not the
+        // call's type.
+        Type::Struct(_) | Type::Enum(_) | Type::Func(_) | Type::Alias(_) | Type::Unknown => false,
+        Type::TypeDef(_) | Type::Deferred(_) => unreachable!(),
+    }
+}
+
+/// Checks whether a type can be used as the operand of a unary operator.
+fn check_unary_op_aligns_with_ty_builtin(builtin: &BuiltinType, op: UnaryOp) -> bool {
+    match (builtin, op) {
+        (BuiltinType::Bool, UnaryOp::Not) => true,
+        (
+            BuiltinType::I8
+            | BuiltinType::I16
+            | BuiltinType::I32
+            | BuiltinType::I64
+            | BuiltinType::I128
+            | BuiltinType::IPtr
+            | BuiltinType::BigInt,
+            UnaryOp::Negate | UnaryOp::BitNot,
+        ) => true,
+        (
+            BuiltinType::U8
+            | BuiltinType::U16
+            | BuiltinType::U32
+            | BuiltinType::U64
+            | BuiltinType::U128
+            | BuiltinType::UPtr,
+            UnaryOp::BitNot,
+        ) => true,
+        (
+            BuiltinType::F16
+            | BuiltinType::F32
+            | BuiltinType::F64
+            | BuiltinType::F128
+            | BuiltinType::BigFloat,
+            UnaryOp::Negate,
+        ) => true,
+        _ => false,
+    }
+}
+
 fn has_unknown_expr(compiler: &ChrnCompiler, expr_id: ExprId, check_call_res: bool) -> bool {
     let expr = &compiler.exprs[expr_id];
     let has_unknown_input = |expr_id| has_unknown_expr(compiler, expr_id, true);
@@ -514,6 +661,11 @@ fn has_unknown_expr(compiler: &ChrnCompiler, expr_id: ExprId, check_call_res: bo
         }
         ExprHir::Array(expr_ids) | ExprHir::Tuple(expr_ids) => {
             type_is_unknown() || expr_ids.iter().copied().any(has_unknown_input)
+        }
+        // Should always be `false`. Maybe assert
+        ExprHir::Self_ => {
+            debug_assert!(!type_is_unknown());
+            false
         }
     }
 }

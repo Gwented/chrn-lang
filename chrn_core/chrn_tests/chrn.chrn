@@ -2,6 +2,7 @@
 // static_assert(self + 3)
 
 // `supports_self` "Supports self" 💀
+x := -abs(2)
 front->
 // What do we even do here?
 // We already resolve the conditions, what are we looking at by walking the tree again?
@@ -15,7 +16,8 @@ front->
 // The fact that there are arbitrary size rules and actual type assignment rules makes this
 // not concise. Should specifically check ONLY `self` so maybe `check_cond` is more like
 // `check_self_usuage` so we can ask does `self`: u8 have the ability to be eq to -1
-ptr: u8 [self == -1] // [(self + 2) == 4]
+ptr: bool [([1,2,3][-self]) == false] // [(self + 2) == 4]
+// ptr: u8 [!!!!self] // [(self + 2) == 4]
 // ptr: Runtime // [(self + 2) == 4]
 capacity: uptr
 len: uptr [/*self > 1*/] // What about #insert(alias_name)? no since  params exist

@@ -3357,6 +3357,8 @@ impl<'res> TypeResolver<'res> {
                     has_const_val = const_val_id.is_some();
                 }
             }
+            // Does not and should not use the dependency tracker
+            ExprHir::Self_ => unreachable!(),
         }
 
         // Traversing up tree
@@ -4219,7 +4221,7 @@ impl<'res> TypeResolver<'res> {
                 // for runtime
                 let val_info = ValueInfo::new(ty_id, final_expr_id, None);
 
-                let expr_hir = ExprHir::LiteralVal(val_info_id);
+                let expr_hir = ExprHir::Self_;
                 let resolved_expr = ResolvedExpr::new(
                     ty_id,
                     expr_hir,

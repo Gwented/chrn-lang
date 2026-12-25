@@ -28,13 +28,16 @@ use crate::{
         OptionAssignmentRootTag, StructTag, TypeDefTag, VarTag,
     },
     lookup::schema_lookup::{self, MismatchTarget, SchemaResult},
+    parser::ast::ast_concepts::UnaryOp,
     resolvers::{
         USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED,
         constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
-        resolver_state::CompilerStage,
+        resolver_state::CompilerStage, typechecker,
     },
     semantic::{
-        canonical_repre::{CanonicalRepreOptions, GeneralIdentOption, IdentOption},
+        canonical_repre::{
+            CanonicalRepreOptions, CanonicalTypeRepre, GeneralIdentOption, IdentOption,
+        },
         compilation_unit::CompilationUnit,
         config_schemas::{self, ConfigSchema, ConfigSchemaKind, OptionSchemaInputShape},
         hir::{
@@ -43,6 +46,7 @@ use crate::{
                 Directive, DirectiveClass, DirectivePreprocessExpectInput,
                 DirectivePreprocessSchema, DirectiveUnparameterized,
             },
+            hir_exprs::{DescendTreeDepth, DescendTreeReturn, ExprHir},
             hir_impls::{ConfigMember, ConfigMemberMetadataKind, ConfigRootKind},
             hir_symbols::{MemberSymbolKind, hir_funcs::FuncArgTypeConstraint},
         },
@@ -56,6 +60,7 @@ use crate::{
 
 const VARIANT_TYPE_EXPR_EXPECTED: &str = "Typed enum variant should have a type expression";
 
+// ConstraintChecker?
 /// This resolver is focused on ensuring correctness in the semantic information collected from
 /// previous stages.
 pub struct ConstraintResolver<'a> {
@@ -311,10 +316,7 @@ impl<'a> ConstraintResolver<'a> {
 
                     if let Err(preset_err) = self.check_opt(schema, opt_ctx, opt_root.expr_id, env)
                     {
-                        // Maybe return ONE more present? Just 2? A small slice?
-                        // A SLICE?
-                        // Yeah sure
-                        preset_reporter::report_preset(
+                        preset_reporter::report_preset_return(
                             &self.compiler,
                             &mut self.summary,
                             preset_err,
@@ -367,11 +369,7 @@ impl<'a> ConstraintResolver<'a> {
                                 if let Err(preset_err) =
                                     self.check_opt(schema, opt_ctx, opt_memb.expr_id, env)
                                 {
-                                    // Maybe return ONE more present? Just 2? A small slice?
-                                    // No
-                                    // Slice as in [Option<PresetErr>;2]
-                                    // Ok sure
-                                    preset_reporter::report_preset(
+                                    preset_reporter::report_preset_return(
                                         &self.compiler,
                                         &mut self.summary,
                                         preset_err,
@@ -397,8 +395,7 @@ impl<'a> ConstraintResolver<'a> {
     //
     // For certain errors like the same type as user one, it needs to point at the member or symbol
     // it's attached to
-    /// Convenience method that takes the required pieces of any option and forms `PresetErr` given
-    /// any errors.
+    /// Convenience method that checks the validity of `OptionAssignment(Root/Member)`
     fn check_opt(
         // We need the config details associated with the given option, but in pieces.
         &self,
@@ -408,7 +405,7 @@ impl<'a> ConstraintResolver<'a> {
         // the root option is a struct, there are none.
         expr_id: ExprId,
         env: &ResolverEnv,
-    ) -> Result<(), PresetErr> {
+    ) -> Result<(), PresetErrReturn> {
         //TODO: Help us
         //
         // Beep
@@ -696,7 +693,7 @@ impl<'a> ConstraintResolver<'a> {
                     }
                 };
 
-                Err(PresetErr::General(src_diag))
+                Err(PresetErr::General(src_diag).into())
             }
         }
     }
@@ -741,17 +738,15 @@ impl<'a> ConstraintResolver<'a> {
                 _ => (),
             }
 
-            if let Err(preset_errs) = self.check_cond(type_def.ty_id, ty_span, cond_expr_id) {
-                for err in preset_errs {
-                    preset_reporter::report_preset(
-                        &self.compiler,
-                        &mut self.summary,
-                        err,
-                        env.region,
-                        self.cfg,
-                        self.interner,
-                    );
-                }
+            if let Err(preset_err) = self.check_cond(type_def.ty_id, ty_span, cond_expr_id, env) {
+                preset_reporter::report_preset_return(
+                    &self.compiler,
+                    &mut self.summary,
+                    preset_err,
+                    env.region,
+                    self.cfg,
+                    self.interner,
+                );
             }
         }
 
@@ -937,17 +932,15 @@ impl<'a> ConstraintResolver<'a> {
         // emitted. But then if we have something that USES the alias, it also gets that error.
         let sym_span = env.ast_info.get_name_span(ast_id);
         for cond_expr_id in &alias_def.conds {
-            if let Err(preset_errs) = self.check_cond(alias_ty_id, sym_span, *cond_expr_id) {
-                for err in preset_errs {
-                    preset_reporter::report_preset(
-                        &self.compiler,
-                        &mut self.summary,
-                        err,
-                        env.region,
-                        self.cfg,
-                        self.interner,
-                    );
-                }
+            if let Err(preset_err) = self.check_cond(alias_ty_id, sym_span, *cond_expr_id, env) {
+                preset_reporter::report_preset_return(
+                    &self.compiler,
+                    &mut self.summary,
+                    preset_err,
+                    env.region,
+                    self.cfg,
+                    self.interner,
+                );
             }
         }
     }
@@ -1107,17 +1100,15 @@ impl<'a> ConstraintResolver<'a> {
             let ty_span = abs_struct.fields[i].sp_ty_expr.span;
 
             for cond_expr in &struct_def.glob_conds {
-                if let Err(preset_errs) = self.check_cond(field.ty_id, ty_span, *cond_expr) {
-                    for err in preset_errs {
-                        preset_reporter::report_preset(
-                            &self.compiler,
-                            &mut self.summary,
-                            err,
-                            env.region,
-                            self.cfg,
-                            self.interner,
-                        );
-                    }
+                if let Err(preset_err) = self.check_cond(field.ty_id, ty_span, *cond_expr, env) {
+                    preset_reporter::report_preset_return(
+                        &self.compiler,
+                        &mut self.summary,
+                        preset_err,
+                        env.region,
+                        self.cfg,
+                        self.interner,
+                    );
                 }
             }
         }
@@ -1128,17 +1119,15 @@ impl<'a> ConstraintResolver<'a> {
             let ty_span = abs_struct.fields[i].sp_ty_expr.span;
 
             for cond_expr in &field.conds {
-                if let Err(preset_errs) = self.check_cond(field.ty_id, ty_span, *cond_expr) {
-                    for err in preset_errs {
-                        preset_reporter::report_preset(
-                            &self.compiler,
-                            &mut self.summary,
-                            err,
-                            env.region,
-                            self.cfg,
-                            self.interner,
-                        );
-                    }
+                if let Err(preset_err) = self.check_cond(field.ty_id, ty_span, *cond_expr, env) {
+                    preset_reporter::report_preset_return(
+                        &self.compiler,
+                        &mut self.summary,
+                        preset_err,
+                        env.region,
+                        self.cfg,
+                        self.interner,
+                    );
                 }
             }
         }
@@ -1181,14 +1170,16 @@ impl<'a> ConstraintResolver<'a> {
             //WARN: Type spanning is not done yet
             let field_ty_span = &abs_struct.fields[i].sp_ty_expr.span;
 
-            for sp_directive in &field.directives {
-                let directive = &self.compiler.directives[sp_directive.inner];
+            for sp_direct in &field.directives {
+                let Directive::Unparameterized(direct) = &self.compiler.directives[sp_direct.inner]
+                else {
+                    unreachable!()
+                };
                 if let Err(preset_err) = self.check_directive(
                     field.ty_id,
                     abs_struct.name_span,
                     *field_ty_span,
-                    todo!(),
-                    // &SpannedContainerRef::new(&directive.clone().into(), sp_directive.span),
+                    &SpannedContainerRef::new(&direct, sp_direct.span),
                     &mut vec![],
                     env,
                 ) {
@@ -1223,17 +1214,15 @@ impl<'a> ConstraintResolver<'a> {
                     .span;
 
                 for cond_expr in &enum_def.glob_conds {
-                    if let Err(preset_errs) = self.check_cond(inner_id, ty_span, *cond_expr) {
-                        for err in preset_errs {
-                            preset_reporter::report_preset(
-                                &self.compiler,
-                                &mut self.summary,
-                                err,
-                                env.region,
-                                self.cfg,
-                                self.interner,
-                            );
-                        }
+                    if let Err(preset_err) = self.check_cond(inner_id, ty_span, *cond_expr, env) {
+                        preset_reporter::report_preset_return(
+                            &self.compiler,
+                            &mut self.summary,
+                            preset_err,
+                            env.region,
+                            self.cfg,
+                            self.interner,
+                        );
                     }
                 }
             }
@@ -1250,17 +1239,15 @@ impl<'a> ConstraintResolver<'a> {
                     .span;
 
                 for cond_expr in &variant.conds {
-                    if let Err(preset_errs) = self.check_cond(inner_id, ty_span, *cond_expr) {
-                        for err in preset_errs {
-                            preset_reporter::report_preset(
-                                &self.compiler,
-                                &mut self.summary,
-                                err,
-                                env.region,
-                                self.cfg,
-                                self.interner,
-                            );
-                        }
+                    if let Err(preset_err) = self.check_cond(inner_id, ty_span, *cond_expr, env) {
+                        preset_reporter::report_preset_return(
+                            &self.compiler,
+                            &mut self.summary,
+                            preset_err,
+                            env.region,
+                            self.cfg,
+                            self.interner,
+                        );
                     }
                 }
             }
@@ -1344,16 +1331,161 @@ impl<'a> ConstraintResolver<'a> {
     // - Every expr must evaluate to a boolean in the end
     // - `self` must be tracked for valid usage (Would this be innate snice it alread takes the
     // type?)
+    /// Attempts to deduce any errors with a condition that may be caught at compile-time related to
+    /// `self`, i.e., `self == -1` where `self: u8` is caught.
     fn check_cond(
         &self,
         parent_ty_id: TypeId,
         parent_span: SourceSpan,
         cond_expr_id: ExprId,
-    ) -> Result<(), Vec<PresetErr>> {
+        env: &ResolverEnv,
+    ) -> Result<(), PresetErrReturn> {
         // Will go down tree and check if all usage of `self` is valid
         let cond_expr = &self.compiler.exprs[cond_expr_id];
+        //
+        // match ExprHir::descend_tree(self.compiler, cond_expr_id, DescendTreeDepth::Fully, 0) {
+        //     DescendTreeReturn::One(expr_id) => todo!(),
+        //     DescendTreeReturn::Many(expr_ids) => {
+        //         dbg!(expr_ids.len());
+        //         panic!();
+        //     }
+        // };
+        //
+        // Maybe we do check these things at `TypeResolver`?
+        // typechecker::?
+        //
+        //maybe not
+        // TODO:
+        // - Give typechecker a function to check `self` validity.
+        // - Add other functions for
+        // general acts like checking if a unary operation outputs a negative or positive to examine
+        // something like is `---self` valid for a u8.
+        // - Add ExprHir function that returns deepest depth of expr_hir. If binary is encountered
+        // then return  enum of all split paths and their deepest.
+        // Could catch the deepest depth during typresolver at some point
+        //
+        // For now just traverse down and after one report terminate :(
 
-        Ok(())
+        // Need to walk down the tree for proper assesment since something like
+        // `x: bool [(self + 1) == 3]` is possible due to `self` + 1 being one level down.
+        match &cond_expr.expr_hir {
+            ExprHir::Unary { op, operand } => {
+                let operand_expr = &self.compiler.exprs[*operand];
+                if !operand_expr.expr_hir.is_self() {
+                    // Warn if a const val is present? Maybe not
+
+                    // Check if `self` is anywhere down tree
+                    return self.check_cond(parent_ty_id, parent_span, *operand, env);
+                }
+
+                if !typechecker::check_unary_op_aligns_with_ty(
+                    self.compiler,
+                    operand_expr.ty_id,
+                    *op,
+                ) {
+                    let opts = CanonicalRepreOptions::new(
+                        IdentOption::Inner,
+                        GeneralIdentOption::Internal,
+                    );
+                    let ty_repre = Type::canonical_repre_with_opts(
+                        self.compiler,
+                        self.interner,
+                        operand_expr.ty_id,
+                        opts,
+                    );
+                    let core_msg =
+                        format!("type `{ty_repre}` cannot apply `{}`", op.to_classified());
+                    let span = operand_expr.meta.expect_user().span;
+
+                    // Should use err code
+                    let builder = SourceDiagnostic::basic_builder(
+                        None,
+                        DiagnosticLevel::Error,
+                        core_msg,
+                        env.region.src_id,
+                        span,
+                    );
+                    let preset_err = PresetErr::General(builder);
+                    return Err(preset_err.into());
+                }
+
+                self.check_cond(parent_ty_id, parent_span, *operand, env)?;
+                Ok(())
+            }
+            ExprHir::BinaryExpr { lhs, op, rhs } => {
+                let lhs_expr = &self.compiler.exprs[*lhs];
+                let rhs_expr = &self.compiler.exprs[*rhs];
+
+                let lhs_is_self = lhs_expr.expr_hir.is_self();
+                let rhs_is_self = rhs_expr.expr_hir.is_self();
+
+                // Check if `self` is anywhere down tree
+                if !lhs_is_self && !rhs_is_self {
+                    self.check_cond(parent_ty_id, parent_span, *lhs, env)?;
+                    return self.check_cond(parent_ty_id, parent_span, *rhs, env);
+                }
+
+                let target_ty_id = if lhs_is_self {
+                    lhs_expr.ty_id
+                } else {
+                    rhs_expr.ty_id
+                };
+
+                let is_valid_self_usage =
+                    typechecker::check_binary_op_aligns_with_ty(self.compiler, target_ty_id, *op);
+
+                // You can't actually reach this! Maybe in unknown cases. That should be caught
+                // earlier and ignored here.
+                if !is_valid_self_usage {
+                    let opts = CanonicalRepreOptions::new(
+                        IdentOption::Inner,
+                        GeneralIdentOption::Internal,
+                    );
+                    let span = if lhs_is_self {
+                        let span = lhs_expr.meta.expect_user().span;
+                        span
+                    } else {
+                        let span = rhs_expr.meta.expect_user().span;
+                        span
+                    };
+                    let ty_repre = Type::canonical_repre_with_opts(
+                        self.compiler,
+                        self.interner,
+                        target_ty_id,
+                        opts,
+                    );
+                    let core_msg = format!(
+                        "type `{ty_repre}` cannot use operator `{}`",
+                        op.to_classified()
+                    );
+                    let builder = SourceDiagnostic::basic_builder(
+                        None,
+                        DiagnosticLevel::Error,
+                        core_msg,
+                        env.region.src_id,
+                        span,
+                    );
+                    let preset_err = PresetErr::General(builder);
+                    return Err(preset_err.into());
+                }
+
+                // Maybe we should just collect more errs
+                self.check_cond(parent_ty_id, parent_span, *lhs, env)?;
+                self.check_cond(parent_ty_id, parent_span, *rhs, env)?;
+                Ok(())
+            }
+            //TODO: Can check these as well
+            ExprHir::Call { .. }
+            | ExprHir::Array(_)
+            | ExprHir::Tuple(_)
+            | ExprHir::Index { .. }
+            // Check not needed for these since they either already sent an err at `TypeResolver` or
+            // cannot have a `self` related error
+            | ExprHir::Self_
+            | ExprHir::LiteralVal(_)
+            | ExprHir::Var(_) => Ok(()),
+        }
+
         // I think we do need to go inside the exp_hirs and check for self, unless we want to store
         // that as flags (store it as flags)
         // todo!()
@@ -1440,7 +1572,7 @@ impl<'a> ConstraintResolver<'a> {
         //                 //WARN: I think this is wrong
         //                 for inner_cond_expr_id in &alias_def.conds {
         //                     if let Err(mut preset_err) =
-        //                         self.check_cond(parent_ty_id, parent_span, *inner_cond_expr_id)
+        //                         self.check_cond(parent_ty_id, parent_span, *inner_cond_expr_id, env)
         //                     {
         //                         preset_errs.append(&mut preset_err);
         //                     }
@@ -1847,7 +1979,7 @@ impl<'a> ConstraintResolver<'a> {
         arg_constraints: &[FuncArgTypeConstraint],
         // Maybe a more explicit state of Recoverabilitiy as an enum of some sort would be better
         // eventually or at least a wrapper
-    ) -> Result<(), Vec<PresetErr>> {
+    ) -> Result<(), PresetErrReturn> {
         let mut preset_errs: Vec<PresetErr> = Vec::new();
         todo!();
         // for constraint in arg_constraints {

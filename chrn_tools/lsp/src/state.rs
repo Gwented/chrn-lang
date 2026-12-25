@@ -75,7 +75,6 @@ use compilation::semantic::hir::hir_symbols::MemberSymbolKind;
 use compilation::semantic::hir::hir_symbols::SymbolKind;
 use compilation::semantic::hir::hir_symbols::SymbolOrigin;
 use compilation::semantic::hir::hir_symbols::VariableState;
-use lang::keywords::Keyword;
 use parking_lot::RwLock;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -565,19 +564,8 @@ impl DocumentState {
             }
             if let ExprHir::Var(sym_id) = expr.expr_hir {
                 map.push((meta.span, SemanticEntity::Symbol(sym_id)));
-            } else if matches!(expr.expr_hir, ExprHir::LiteralVal(_)) {
-                // `self` has a literal HIR node with no symbol. Its exact token
-                // span distinguishes it from other literal expressions.
-                let index = self
-                    .tokens
-                    .partition_point(|token| token.span.start < meta.span.start);
-                if let Some(token) = self.tokens.get(index)
-                    && token.span == meta.span
-                    && token.tok == ScriptToken::Keyword(Keyword::Self_)
-                    && !compiler.check_unknown(expr.ty_id)
-                {
-                    self.self_types.insert(meta.span.start, expr.ty_id);
-                }
+            } else if expr.expr_hir.is_self() && !compiler.check_unknown(expr.ty_id) {
+                self.self_types.insert(meta.span.start, expr.ty_id);
             }
         }
 

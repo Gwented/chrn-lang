@@ -345,6 +345,26 @@ impl BinaryOp {
             | BinaryOp::Mod => false,
         }
     }
+    pub fn boundaries(self) -> TypeBoundaryFlags {
+        match self {
+            BinaryOp::Add => TypeBoundaryFlags::ADD,
+            BinaryOp::Sub => TypeBoundaryFlags::SUB,
+            BinaryOp::Mult => TypeBoundaryFlags::MULT,
+            BinaryOp::Div => TypeBoundaryFlags::DIV,
+            BinaryOp::Less | BinaryOp::GreaterOrEq | BinaryOp::Greater | BinaryOp::LessOrEq => {
+                TypeBoundaryFlags::NUMERIC
+            }
+            BinaryOp::EqTo | BinaryOp::NotEq => TypeBoundaryFlags::COMPARABLE,
+            BinaryOp::And | BinaryOp::Or => TypeBoundaryFlags::BOOL,
+            BinaryOp::BitOr | BinaryOp::BitAnd => {
+                TypeBoundaryFlags::BOOL | TypeBoundaryFlags::INTEGER
+            }
+            BinaryOp::Mod => TypeBoundaryFlags::NUMERIC,
+            BinaryOp::BitRightShift | BinaryOp::BitLeftShift | BinaryOp::BitXor => {
+                TypeBoundaryFlags::INTEGER
+            }
+        }
+    }
 }
 
 impl ChrnClassifiable for BinaryOp {
@@ -827,11 +847,22 @@ pub enum UnaryOp {
 }
 
 impl UnaryOp {
-    pub fn boundaries(&self) -> TypeBoundaryFlags {
+    /// Boundaries only for arbitrary types to use.
+    /// For example, `-x` where x: u64 is valid for arbitraries since they are meant convert
+    /// themselves implicitly.
+    pub fn boundaries_arbitrary(&self) -> TypeBoundaryFlags {
         match self {
             UnaryOp::Not => TypeBoundaryFlags::BOOL,
             UnaryOp::Negate => TypeBoundaryFlags::NUMERIC,
             UnaryOp::BitNot => TypeBoundaryFlags::INTEGER,
+        }
+    }
+
+    /// Boundaries only for actual type semantics, i.e., `-x` where x: u8 should be an error.
+    pub fn boundaries_actual(&self) -> TypeBoundaryFlags {
+        match self {
+            UnaryOp::Negate => TypeBoundaryFlags::SIGNED_INTEGER,
+            UnaryOp::Not | UnaryOp::BitNot => self.boundaries_arbitrary(),
         }
     }
 }

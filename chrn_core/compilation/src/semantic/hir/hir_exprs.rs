@@ -5,9 +5,9 @@ use chrn_utils::{
 };
 
 use crate::{
+    chrn_compiler::ChrnCompiler,
     lookup::scopes::scopes_concepts::ScopeType,
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
-    chrn_compiler::ChrnCompiler,
     semantic::hir::hir_symbols::SymbolOrigin,
 };
 
@@ -140,7 +140,7 @@ impl UserResolvedExprMetadata {
 /// Makes no implication of if the held `ExprId` or `ValueInfoId` contain a const value or not.
 #[derive(Debug, Clone)]
 pub enum ExprHir {
-    // I believe this is literal?
+    // Remove `ValueInfoId`? Already stored with `ResolvedExpr`
     /// Literal
     LiteralVal(ValueInfoId),
     /// Variable name
@@ -150,10 +150,10 @@ pub enum ExprHir {
     Call { caller: ExprId, args: Vec<ExprId> },
     /// Unary operation
     Unary { op: UnaryOp, operand: ExprId },
-    /// Spans over only `[2]` in `array[2]`
     Index {
         base: ExprId,
         idx: ExprId,
+        /// Spans over only `[2]` in `array[2]`
         bracket_span: SourceSpan,
     },
     /// Binary operation
@@ -167,4 +167,72 @@ pub enum ExprHir {
     Array(Vec<ExprId>),
     /// Tuple of elements, e.g., `(1, true)`
     Tuple(Vec<ExprId>),
+    /// `self`
+    Self_,
+}
+
+pub(crate) enum DescendTreeReturn {
+    One(ExprId),
+    Many(Vec<ExprId>),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum DescendTreeDepth {
+    Depth(u32),
+    Fully,
+}
+
+impl ExprHir {
+    // Maybe don't do this
+    /// Goes down tree to the extent `depth_opt` requests and returns all relevant expr ids.
+    /// For example, `2 + 3 + 4` will will return 3 expr ids since 2,3 and 4 represent the bottom of
+    /// the tree respectively.
+    pub(crate) fn descend_tree(
+        compiler: &ChrnCompiler,
+        expr_id: ExprId,
+        depth_opt: DescendTreeDepth,
+        depth: u32,
+    ) -> DescendTreeReturn {
+        let expr = &compiler.exprs[expr_id];
+
+        match &expr.expr_hir {
+            ExprHir::Array(_)
+            | ExprHir::Tuple(_)
+            | ExprHir::LiteralVal(_)
+            | ExprHir::Self_
+            // Maybe?
+            | ExprHir::Call { .. }
+            // Maybe?
+            | ExprHir::Index { .. }
+            | ExprHir::Var(_) => {
+                return DescendTreeReturn::One(expr_id);
+            }
+            ExprHir::Unary { operand, .. } => {
+                dbg!(&compiler.exprs[*operand], depth);
+                Self::descend_tree(compiler, *operand, depth_opt, depth + 1)
+            },
+            ExprHir::BinaryExpr { lhs, rhs, .. } => {
+                let l = Self::descend_tree(compiler, *lhs, depth_opt, depth + 1);
+                let r = Self::descend_tree(compiler, *rhs, depth_opt, depth + 1);
+                let mut many = Vec::with_capacity(2);
+                match l {
+                    DescendTreeReturn::One(expr_id) => many.push(expr_id),
+                    DescendTreeReturn::Many(mut expr_ids) => many.append(&mut expr_ids),
+                }
+                match r {
+                    DescendTreeReturn::One(expr_id) => many.push(expr_id),
+                    DescendTreeReturn::Many(mut expr_ids) => many.append(&mut expr_ids),
+                }
+                DescendTreeReturn::Many(many)
+            }
+        }
+    }
+
+    /// Returns `true` if `Self` == `ExprHir::Self_`
+    pub fn is_self(&self) -> bool {
+        match self {
+            ExprHir::Self_ => true,
+            _ => false,
+        }
+    }
 }
