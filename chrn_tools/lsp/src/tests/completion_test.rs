@@ -31,7 +31,7 @@ fn nested_config_without_a_member_type_still_offers_member_options() {
         ty_id: None,
         scope_id: None,
         is_root: false,
-        configured_options: vec![chrn_utils::intern::INTERNED_IDENTS.into_tagged::<UTF8Tag>()],
+        configured_options: vec![chrn_utils::intern::INTERNED_IDENTS],
         configured_members: Vec::new(),
     };
 

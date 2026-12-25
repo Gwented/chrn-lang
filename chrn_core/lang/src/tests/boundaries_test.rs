@@ -43,7 +43,7 @@ fn arithmetic_boundaries_use_dedicated_names() {
     ];
 
     for (boundary, domain_flag, name_id, classified, name, domain) in cases {
-        assert_eq!(boundary.name_id(), Some(name_id.into_tagged::<UTF8Tag>()));
+        assert_eq!(boundary.name_id(), Some(name_id));
         assert_eq!(boundary.domain(), domain, "{name}");
         assert_eq!(domain_flag.to_fmt(), classified);
         assert_eq!(classified.to_string(), name);

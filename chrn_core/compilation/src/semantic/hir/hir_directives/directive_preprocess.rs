@@ -191,7 +191,7 @@ impl DirectivePreprocessSchemaKind {
     pub const fn name_id(self) -> InternedIdUTF8 {
         match self {
             DirectivePreprocessSchemaKind::MaxNumericBits => {
-                intern::INTERNED_MAX_NUMERIC_BITS.into_tagged::<UTF8Tag>()
+                intern::INTERNED_MAX_NUMERIC_BITS
             }
         }
     }
@@ -235,7 +235,7 @@ impl DirectivePreprocessSchema {
     pub const fn try_from_interned_id(
         interned_id: InternedIdUTF8,
     ) -> Option<&'static DirectivePreprocessSchema> {
-        let schema = match interned_id.inner() {
+        let schema = match interned_id {
             intern::INTERNED_MAX_NUMERIC_BITS => &MAX_NUMERIC_BITS_SCHEMA,
             _ => return None,
         };
@@ -306,10 +306,9 @@ pub struct DirectivePreprocess {
 
 impl DirectivePreprocess {
     pub const fn name_id(&self) -> InternedIdUTF8 {
-        let id = match self.kind {
+        match self.kind {
             DirectivePreprocessKind::MaxNumericBits(_) => intern::INTERNED_MAX_NUMERIC_BITS,
-        };
-        id.into_tagged::<UTF8Tag>()
+        }
     }
     pub const fn new(kind: DirectivePreprocessKind) -> Self {
         let effect = DirectivePreprocessEffect::from_preprocess_kind(kind);
@@ -326,7 +325,7 @@ pub enum DirectivePreprocessKind {
 impl DirectivePreprocessKind {
     /// Returns `true` if the given identifier is an existing preprocessed directive.
     pub const fn exists(interned_id: InternedIdUTF8) -> bool {
-        match interned_id.inner() {
+        match interned_id {
             intern::INTERNED_MAX_NUMERIC_BITS => true,
             _ => false,
         }

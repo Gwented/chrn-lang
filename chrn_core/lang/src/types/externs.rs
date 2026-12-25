@@ -18,11 +18,10 @@ impl ExternPlatformType {
     /// Identifier of the platform of the current type.
     /// Returns in lower case, like "java", "rust", etsy.
     pub const fn platform_name(self) -> InternedIdUTF8 {
-        let id = match self {
+        match self {
             ExternPlatformType::Java(_) => intern::INTERNED_JAVA_LOWER,
             ExternPlatformType::Rust(_) => intern::INTERNED_RUST_LOWER,
-        };
-        id.into_tagged::<UTF8Tag>()
+        }
     }
 }
 

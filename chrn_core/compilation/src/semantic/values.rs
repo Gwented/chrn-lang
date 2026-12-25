@@ -153,7 +153,7 @@ impl Value {
             // WHO ARE YOU? DO YOU BELONG HERE?
             Value::Func(sym_id) => todo!(),
             Value::Nil => {
-                intern::index_interner_typed(intern::INTERNED_NIL.into_tagged::<UTF8Tag>())
+                intern::index_interner_typed(intern::INTERNED_NIL)
                     .to_string()
             }
         }

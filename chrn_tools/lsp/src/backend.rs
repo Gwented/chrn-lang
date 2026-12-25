@@ -1310,8 +1310,8 @@ fn override_root_completion_items(
         // materialized its intrinsic scope yet. These names are stable interner
         // preloads and are the roots core will install once the target parses.
         vec![
-            chrn_utils::intern::INTERNED_JAVA_UPPER.into_tagged::<UTF8Tag>(),
-            chrn_utils::intern::INTERNED_RUST_UPPER.into_tagged::<UTF8Tag>(),
+            chrn_utils::intern::INTERNED_JAVA_UPPER,
+            chrn_utils::intern::INTERNED_RUST_UPPER,
         ]
     };
 
@@ -1388,7 +1388,7 @@ pub(crate) fn config_completion_items(
         if configured_options.contains(&option.kind.name_id()) {
             continue;
         }
-        let name = state.interner.extract_utf8_str(option.kind.name_id());
+        let name = chrn_utils::intern::index_interner_typed(option.kind.name_id());
         if prefix.is_empty() || name.starts_with(prefix) {
             items.push(CompletionItem {
                 label: format!("{name} ="),
@@ -2088,7 +2088,6 @@ impl LanguageServer for Backend {
                     if !name.starts_with(directive_prefix) {
                         continue;
                     }
-                    let id = id.into_tagged::<UTF8Tag>();
                     if let Some(item) =
                         directive_completion_item(id, name, has_arguments, snippet_support)
                     {

@@ -321,11 +321,11 @@ fn ns_scope_of(compiler: &ChrnCompiler, ty_id: TypeId) -> ScopeId {
 #[test]
 fn scope_core_type_namespace_test() {
     let (compiler, _) = ns_resolve("let CONSTANT = 3");
-    let max_id = intern::INTERNED_MAX_UPPER.into_tagged::<UTF8Tag>();
-    let min_id = intern::INTERNED_MIN_UPPER.into_tagged::<UTF8Tag>();
-    let bits_id = intern::INTERNED_BITS_UPPER.into_tagged::<UTF8Tag>();
-    let bytes_id = intern::INTERNED_BYTES_UPPER.into_tagged::<UTF8Tag>();
-    let tab_id = intern::INTERNED_TAB_UPPER.into_tagged::<UTF8Tag>();
+    let max_id = intern::INTERNED_MAX_UPPER;
+    let min_id = intern::INTERNED_MIN_UPPER;
+    let bits_id = intern::INTERNED_BITS_UPPER;
+    let bytes_id = intern::INTERNED_BYTES_UPPER;
+    let tab_id = intern::INTERNED_TAB_UPPER;
 
     for (name, ty_id) in namespaced_builtins() {
         let scope_id = ns_scope_of(&compiler, ty_id);

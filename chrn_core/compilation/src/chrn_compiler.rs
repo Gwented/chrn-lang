@@ -868,7 +868,7 @@ impl ChrnCompiler {
             //
             // Phrases like "The type `Unknown`" sound wrong because it's not a type it's a state
             // NOTE: Mind this for now.
-            Type::Unknown => intern::INTERNED_UNKNOWN.into_tagged::<UTF8Tag>().into(),
+            Type::Unknown => intern::INTERNED_UNKNOWN.into(),
             Type::Deferred(_) => unreachable!(),
         }
     }
@@ -964,7 +964,7 @@ impl ChrnCompiler {
     /// Loads the core module
     fn load_core(&mut self) -> BuiltinIdRepository {
         //TODO: If namespace core exists as a module then should error earlier
-        let core_name_id = intern::INTERNED_CORE.into_tagged::<UTF8Tag>();
+        let core_name_id = intern::INTERNED_CORE;
         let core_mod_id = self.mods.make_id();
 
         let core_scope_id = self.scopes.make_id();
@@ -1323,7 +1323,7 @@ impl ChrnCompiler {
     /// Loads `core::math::*`
     fn load_core_math(&mut self, core_mod_id: ModuleId, core_scope_id: ScopeId) {
         let math_ns_base = InstantiationSymbolBase::new(
-            intern::INTERNED_MATH.into_tagged::<UTF8Tag>(),
+            intern::INTERNED_MATH,
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
             // There's nothing we can do. There's nothing we can do. There
@@ -1359,7 +1359,7 @@ impl ChrnCompiler {
     fn load_core_funcs(&mut self, core_mod_id: ModuleId, core_scope_id: ScopeId) {
         //TODO:
         let funcs_ns_base = InstantiationSymbolBase::new(
-            intern::INTERNED_FUNCS.into_tagged::<UTF8Tag>(),
+            intern::INTERNED_FUNCS,
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
             Some(InstantiationNamespace::new(&core_helpers::FUNCS_NAMESPACE)),
@@ -1395,7 +1395,7 @@ impl ChrnCompiler {
         core_scope_id: ScopeId,
     ) -> BuiltinIdRepository {
         let types_ns_base = InstantiationSymbolBase::new(
-            intern::INTERNED_TYPES_LOWER.into_tagged::<UTF8Tag>(),
+            intern::INTERNED_TYPES_LOWER,
             InstantiationSymbolOrigin::Core,
             ScopeType::Core,
             Some(InstantiationNamespace::new(&core_helpers::TYPES_NAMESPACE)),

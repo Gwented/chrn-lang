@@ -1,8 +1,8 @@
 use crate::types::externs::{
     CharacterEncoding, ExternTypeMetadata, ExternTypeRepresentation, Signedness, TypeWidth,
 };
-use chrn_utils::id_types::InternedId;
-use chrn_utils::intern::{self, UTF8Tag};
+use chrn_utils::id_types::InternedIdUTF8;
+use chrn_utils::intern;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum RustTypeKind {
@@ -64,14 +64,14 @@ impl RustTypeKind {
         };
 
         ExternTypeMetadata {
-            name_id: self.name_id().into_tagged::<UTF8Tag>(),
+            name_id: self.name_id(),
             representation,
         }
     }
 }
 
 impl RustTypeKind {
-    const fn name_id(self) -> InternedId {
+    const fn name_id(self) -> InternedIdUTF8 {
         match self {
             Self::U8 => intern::INTERNED_U8,
             Self::I8 => intern::INTERNED_I8,

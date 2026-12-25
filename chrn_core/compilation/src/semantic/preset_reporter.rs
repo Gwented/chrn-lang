@@ -4,12 +4,12 @@ mod engine_concepts;
 pub mod preset_err;
 mod static_enricher;
 
+use crate::chrn_compiler::ChrnCompiler;
 use crate::chrn_config::ChrnConfig;
 use crate::lookup::member_lookup::MemberLookupResult;
 use crate::lookup::scopes::scopes_concepts::AssociatedScopeKind;
 use crate::resolvers::resolver_env::ResolverEnv;
 use crate::resolvers::typechecker::typechecker_concepts::ExpectedKindType;
-use crate::chrn_compiler::ChrnCompiler;
 use crate::semantic::algo;
 use crate::semantic::hir::hir_concepts::{Type, TypeKind};
 use crate::semantic::hir::hir_directives::DirectivePreprocessSchemaKind;
@@ -520,7 +520,11 @@ pub(crate) fn create_diag_builder_preset(
                     region.src_id,
                 )
                 .add_annotation(sp_operand.span, AnnotationKind::Primary, None);
-                static_enricher::enrich_unary_op(builder, op, sp_operand.inner)
+                if let TypeKind::BuiltinType(operand) = sp_operand.inner {
+                    static_enricher::enrich_unary_op(builder, op, operand)
+                } else {
+                    builder
+                }
             }
             MathError::DivideByZero { lhs_span, rhs_span } => {
                 let core_msg = format!("cannot divide by zero");

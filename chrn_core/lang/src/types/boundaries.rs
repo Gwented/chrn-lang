@@ -179,7 +179,7 @@ impl TypeBoundaryFlags {
             TypeBoundaryFlags::DIV => intern::INTERNED_DIV,
             _ => unreachable!("`i_am_a_bug`"),
         };
-        Some(id.into_tagged::<UTF8Tag>())
+        Some(id)
     }
 
     /// Expand these constraints into the set of concrete built-in types that

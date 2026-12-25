@@ -1356,20 +1356,6 @@ impl<'a> ConstraintResolver<'a> {
                 self.check_cond_inner(parent_ty_id, parent_span, *operand, env, preset_errs, false);
             }
             ExprHir::BinaryExpr { lhs, op, rhs } => {
-                // has_valid_root &= matches!(
-                //     op,
-                //     BinaryOp::Greater
-                //         | BinaryOp::GreaterOrEq
-                //         | BinaryOp::Less
-                //         | BinaryOp::LessOrEq
-                //         | BinaryOp::EqTo
-                //         | BinaryOp::NotEq
-                //         | BinaryOp::Or
-                //         | BinaryOp::And
-                //         | BinaryOp::BitAnd
-                //         | BinaryOp::BitOr
-                // );
-
                 let lhs_expr = &self.compiler.exprs[*lhs];
                 let rhs_expr = &self.compiler.exprs[*rhs];
 

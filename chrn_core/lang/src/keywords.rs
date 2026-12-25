@@ -45,7 +45,7 @@ pub enum Keyword {
 impl Keyword {
     /// Returns the `InternedIdUTF8` associated with `Self`
     pub const fn name_id(self) -> InternedIdUTF8 {
-        let id = match self {
+        match self {
             Keyword::Struct => intern::INTERNED_STRUCT,
             Keyword::Enum => intern::INTERNED_ENUM,
             Keyword::Import => intern::INTERNED_IMPORT,
@@ -63,8 +63,7 @@ impl Keyword {
             Keyword::For => intern::INTERNED_FOR,
             Keyword::Virtual => intern::INTERNED_VIRTUAL,
             Keyword::Self_ => intern::INTERNED_SELF,
-        };
-        id.into_tagged::<UTF8Tag>()
+        }
     }
 
     /// `name_id()` returned as `&'static str`
@@ -81,7 +80,7 @@ impl Keyword {
 
     /// Returns Some keyword that matches the given id or None
     pub fn try_from_interned_id(interned_id: InternedIdUTF8) -> Option<Keyword> {
-        match interned_id.inner() {
+        match interned_id {
             // Using literal because scared of if
             intern::INTERNED_STRUCT => Some(Keyword::Struct),
             intern::INTERNED_ENUM => Some(Keyword::Enum),

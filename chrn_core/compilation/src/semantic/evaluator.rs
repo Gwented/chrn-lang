@@ -37,7 +37,7 @@ impl UnaryOpResult {
     /// Expects `Self` to be `UnaryOpResult::Invalid`
     pub(crate) fn to_unary_op_mismatch(
         &self,
-        sp_operand: SpannedContainer<ValueKind>,
+        sp_operand: SpannedContainer<TypeKind>,
         operand_ty_id: TypeId,
         op: UnaryOp,
     ) -> MathError {

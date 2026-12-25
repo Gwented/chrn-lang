@@ -217,10 +217,10 @@ fn resolve_generic(
 
                 let (interned_id, ty) = if kind == BuiltinTypeKind::List {
                     let ty = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::List(inner)));
-                    (intern::INTERNED_LIST.into_tagged::<UTF8Tag>(), ty)
+                    (intern::INTERNED_LIST, ty)
                 } else {
                     let ty = Type::BuiltinTypeInfo(BuiltinTypeInfo::new(BuiltinType::Set(inner)));
-                    (intern::INTERNED_SET.into_tagged::<UTF8Tag>(), ty)
+                    (intern::INTERNED_SET, ty)
                 };
 
                 //WARN: Definitely not sure about this setup
@@ -264,7 +264,7 @@ fn resolve_generic(
 
                 //WARN: Definitely not sure about this setup
                 let sym = Symbol::new(
-                    intern::INTERNED_TUPLE.into_tagged::<UTF8Tag>(),
+                    intern::INTERNED_TUPLE,
                     sym_id,
                     None,
                     SymbolOrigin::Module(env.current_mod),
@@ -320,7 +320,7 @@ fn resolve_generic(
                 let ty_id = compiler.types.make_id();
 
                 let sym = Symbol::new(
-                    intern::INTERNED_MAP.into_tagged::<UTF8Tag>(),
+                    intern::INTERNED_MAP,
                     sym_id,
                     None,
                     SymbolOrigin::Module(env.current_mod),

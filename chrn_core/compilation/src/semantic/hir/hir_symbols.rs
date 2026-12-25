@@ -651,7 +651,7 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::StaticAssert => intern::INTERNED_STATIC_ASSERT,
             BuiltinFuncKind::Assert => intern::INTERNED_ASSERT,
         };
-        id.into_tagged::<UTF8Tag>()
+        id
     }
 
     pub fn ret_ty_behavior(self) -> RetTypeBehavior {

@@ -706,7 +706,7 @@ pub fn ensure_not_reserved(
     name_id: InternedIdUTF8,
     src_id: SourceId,
 ) -> Result<(), SourceDiagnosticBuilder> {
-    if name_id.inner() == intern::INTERNED_CORE {
+    if name_id == intern::INTERNED_CORE {
         let core_msg = "`core` is a reserved module identifier";
         return Err(SourceDiagnostic::builder(
             ErrorCode::CompilerInternals.into(),

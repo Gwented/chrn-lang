@@ -4628,7 +4628,8 @@ impl<'res> TypeResolver<'res> {
                 Err(res.to_numeric_limit_exceeded(operand_span, max_bits).into())
             }
             res @ UnaryOpResult::Invalid => {
-                let sp_operand = SpannedContainer::new(const_val.kind(), operand_span);
+                let operand_kind = Type::to_kind(compiler, ty_id);
+                let sp_operand = SpannedContainer::new(operand_kind, operand_span);
                 let err = res.to_unary_op_mismatch(sp_operand, ty_id, op);
                 Err(PresetErr::from(err).into())
             }
@@ -4669,6 +4670,13 @@ impl<'res> TypeResolver<'res> {
 
         let (Some(lhs_const_val_id), Some(rhs_const_val_id)) = (lhs_const_val_id, rhs_const_val_id)
         else {
+            //TODO: Just ret ty eventually pleasee with the error thank you
+            //Err(Option<TypeId>, PresetErrReturn)
+            //Idk I dont like how it looks.
+            //"I don't like the word "all""
+            let ty_id =
+                inference::infer_type_from_binary_op(lhs_ty_id, rhs_ty_id, false, op, false)
+                    .expect(PROVEN_INVARIANT);
             if !typechecker::check_binary_op_aligns_with_ty(compiler, lhs_ty_id, op, rhs_ty_id) {
                 let lhs_kind = Type::to_kind(compiler, lhs_ty_id);
                 let rhs_kind = Type::to_kind(compiler, rhs_ty_id);
@@ -4682,11 +4690,6 @@ impl<'res> TypeResolver<'res> {
                 return Err(PresetErr::Math(math_err).into());
             }
 
-            //TODO: Just ret ty eventually pleasee with the error thank you
-            //Err(Option<TypeId>, PresetErrReturn)
-            let ty_id =
-                inference::infer_type_from_binary_op(lhs_ty_id, rhs_ty_id, false, op, false)
-                    .expect(PROVEN_INVARIANT);
             return Ok(BinaryResolution::Resolved(ty_id, None));
         };
 

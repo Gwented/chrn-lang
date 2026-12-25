@@ -207,7 +207,7 @@ pub enum MathError {
     },
     /// Incompatible unary operation, e.g., `-"hi"`
     UnaryOpMismatch {
-        sp_operand: SpannedContainer<ValueKind>,
+        sp_operand: SpannedContainer<TypeKind>,
         operand_ty_id: TypeId,
         op: UnaryOp,
     },

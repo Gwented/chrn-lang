@@ -14,15 +14,15 @@ use crate::{
 pub static UNPARAMETERIZED_DIRECTIVES_DATASET: [(InternedIdUTF8, DirectiveUnparameterized);
     compiler_consts::DIRECTIVE_PRELOAD_LEN] = [
     (
-        intern::INTERNED_WARN.into_tagged::<UTF8Tag>(),
+        intern::INTERNED_WARN,
         DirectiveUnparameterized::Warn,
     ),
     (
-        intern::INTERNED_IGNORE.into_tagged::<UTF8Tag>(),
+        intern::INTERNED_IGNORE,
         DirectiveUnparameterized::Ignore,
     ),
     (
-        intern::INTERNED_IGNORE_IDENT.into_tagged::<UTF8Tag>(),
+        intern::INTERNED_IGNORE_IDENT,
         DirectiveUnparameterized::IgnoreIdent,
     ),
 ];

@@ -60,13 +60,12 @@ pub enum OptionSchemaKind {
 
 impl OptionSchemaKind {
     pub const fn name_id(self) -> InternedIdUTF8 {
-        let id = match self {
+        match self {
             OptionSchemaKind::Cases => intern::INTERNED_CASES,
             OptionSchemaKind::SerializeAs => intern::INTERNED_SERIALIZE_AS,
             OptionSchemaKind::DefaultVal => intern::INTERNED_DEFAULT_VAL,
             OptionSchemaKind::Idents => intern::INTERNED_IDENTS,
-        };
-        InternedIdUTF8::new(id)
+        }
     }
 }
 
@@ -198,23 +197,23 @@ static SERIALIZE_AS_VALS: [OptionSchemaRestrictedValue; 5] = [
     //Will probably need to make a struct where it holds this value, but it also has an `Option`
     //constraint itself which is likely to be `TypeBoundaryFlags`.
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_OCTAL.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_OCTAL),
         Some(TypeBoundaryFlags::INTEGER),
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_HEX.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_HEX),
         Some(TypeBoundaryFlags::INTEGER),
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_BIN.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_BIN),
         Some(TypeBoundaryFlags::INTEGER),
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_SCIENT.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_SCIENT),
         Some(TypeBoundaryFlags::FLOAT),
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_UNICODE.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_UNICODE),
         Some(TypeBoundaryFlags::CHARACTER_MAPPABLE),
     ),
 ];
@@ -247,19 +246,19 @@ const OPT_IDENTS: OptionSchema = OptionSchema::new(
 
 static CASES_VALS: [OptionSchemaRestrictedValue; 4] = [
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_CAMEL_CASE.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_CAMEL_CASE),
         None,
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE),
         None,
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_SNAKE_CASE),
         None,
     ),
     OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE.into_tagged::<UTF8Tag>()),
+        Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE),
         None,
     ),
 ];

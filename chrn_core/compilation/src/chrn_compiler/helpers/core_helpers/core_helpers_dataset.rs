@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use chrn_utils::{
-    id_types::InternedId,
-    intern::{self, UTF8Tag},
+    id_types::InternedIdUTF8,
+    intern,
 };
 use dashu_int::IBig;
 use lang::types::{
@@ -45,11 +45,11 @@ pub(super) const CORE_IS_PRIV: bool = false;
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
 const fn new_core_namespace(
-    name_id: InternedId,
+    name_id: InternedIdUTF8,
     syms: &'static [InstantiationSymbolBase],
 ) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        name_id.into_tagged::<UTF8Tag>(),
+        name_id,
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
         Some(InstantiationNamespace::new(syms)),
@@ -60,12 +60,12 @@ const fn new_core_namespace(
 
 /// Domain-specific constructor helper for `InstantiationSymbolBase`
 const fn new_core_type(
-    name_id: InternedId,
+    name_id: InternedIdUTF8,
     kind: InstantiationTypeKind,
     ns: Option<InstantiationNamespace>,
 ) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        name_id.into_tagged::<UTF8Tag>(),
+        name_id,
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
         ns,
@@ -1195,7 +1195,7 @@ pub fn core_instantiation_reservations() -> InstantiationReservations {
 }
 
 const fn new_core_func(
-    name_id: InternedId,
+    name_id: InternedIdUTF8,
     kind: BuiltinFuncKind,
     flags: FuncDefFlags,
     arg_layout: InstantiationFuncArgLayout,
@@ -1204,7 +1204,7 @@ const fn new_core_func(
     new_core_type(name_id, InstantiationTypeKind::Func(func), None)
 }
 const fn new_core_math_func(
-    name_id: InternedId,
+    name_id: InternedIdUTF8,
     kind: BuiltinFuncKind,
     args: &'static [InstantiationFuncArg],
 ) -> InstantiationSymbolBase {
@@ -1411,9 +1411,9 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 3] = [
     ),
 ];
 
-const fn new_const(id: InternedId, var: InstantiationVar) -> InstantiationSymbolBase {
+const fn new_const(id: InternedIdUTF8, var: InstantiationVar) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        id.into_tagged::<UTF8Tag>(),
+        id,
         // More like core_sym_origin
         CORE_SYM_ORIGIN,
         CORE_SCOPE_TYPE,
@@ -1486,7 +1486,7 @@ const fn new_mantissa_digits(mantissa_digits: u64) -> InstantiationSymbolBase {
     )
 }
 
-const fn new_char_const(name: InternedId, value: char) -> InstantiationSymbolBase {
+const fn new_char_const(name: InternedIdUTF8, value: char) -> InstantiationSymbolBase {
     new_const(
         name,
         InstantiationVar::new(
@@ -1495,16 +1495,16 @@ const fn new_char_const(name: InternedId, value: char) -> InstantiationSymbolBas
         ),
     )
 }
-const fn new_str_const(name: InternedId, value: InternedId) -> InstantiationSymbolBase {
+const fn new_str_const(name: InternedIdUTF8, value: InternedIdUTF8) -> InstantiationSymbolBase {
     new_const(
         name,
         InstantiationVar::new(
             InstantiationTypeKind::BuiltinType(BuiltinType::Str),
-            InstantiationValueKind::Str(value.into_tagged::<UTF8Tag>()),
+            InstantiationValueKind::Str(value),
         ),
     )
 }
-const fn new_i64_metadata(name: InternedId, value: i64) -> InstantiationSymbolBase {
+const fn new_i64_metadata(name: InternedIdUTF8, value: i64) -> InstantiationSymbolBase {
     new_const(
         name,
         InstantiationVar::new(

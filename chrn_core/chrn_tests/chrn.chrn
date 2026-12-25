@@ -34,7 +34,7 @@ capacity: uptr
 // The shift should be picked up as an error if lhs or rhs is negative.
 // Report int == bool in resolver
 // len: uptr [(self >> -1) == true] // What about #insert(alias_name)? no since  params exist
-a: bool [(self + 1) == 3]
+a: bool [(-self + 1) == 3]
 nest->
 // It's taken as type `A`. I think that's a bad thing?
 // Also maybe remove the ability to even apply a condition outisde of typedefs.

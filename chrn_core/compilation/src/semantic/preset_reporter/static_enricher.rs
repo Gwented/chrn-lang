@@ -10,10 +10,7 @@ use chrn_utils::source_utils::source_diagnostic::SourceDiagnosticBuilder;
 
 use lang::types::builtins::BuiltinTypeKind;
 
-use crate::{
-    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
-    semantic::values::ValueKind,
-};
+use crate::parser::ast::ast_concepts::{BinaryOp, UnaryOp};
 
 // These seem a bit intrunsive..
 // Agent or not one could easily infer that not being applied is only usable for bool, along with
@@ -42,10 +39,10 @@ pub(super) fn enrich_binary_op(
 pub(super) fn enrich_unary_op(
     builder: SourceDiagnosticBuilder,
     op: UnaryOp,
-    operand: ValueKind,
+    operand: BuiltinTypeKind,
 ) -> SourceDiagnosticBuilder {
     match (op, operand) {
-        (UnaryOp::Not, ValueKind::I64 | ValueKind::U64 | ValueKind::BigInt) => {
+        (UnaryOp::Not, operand) if operand.is_int() => {
             builder.add_note("if this was intended to be `BITNOT` use `~` 🦀")
         }
         _ => builder,

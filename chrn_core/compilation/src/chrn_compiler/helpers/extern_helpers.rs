@@ -1,5 +1,5 @@
 //! Holds `ExternType` instantiation helpers
-use chrn_utils::{id_types::InternedId, intern::UTF8Tag};
+use chrn_utils::id_types::InternedIdUTF8;
 pub mod java_helpers;
 pub mod rust_helpers;
 use lang::types::externs::ExternPlatformType;
@@ -28,11 +28,11 @@ const EXTERN_IS_PRIV: bool = true;
 
 /// Constructor helper for `InstantiationSymbolBase` namespaces in an extern type context
 const fn new_extern_namespace(
-    name_id: InternedId,
+    name_id: InternedIdUTF8,
     syms: &'static [InstantiationSymbolBase],
 ) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        name_id.into_tagged::<UTF8Tag>(),
+        name_id,
         EXTERN_SYM_ORIGIN,
         EXTERN_SCOPE_TYPE,
         Some(InstantiationNamespace::new(syms)),
@@ -43,11 +43,11 @@ const fn new_extern_namespace(
 
 /// Constructor helper for `InstantiationSymbolBase` extern types
 const fn new_extern_sym(
-    name_id: InternedId,
+    name_id: InternedIdUTF8,
     extern_ty: ExternPlatformType,
 ) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(
-        name_id.into_tagged::<UTF8Tag>(),
+        name_id,
         EXTERN_SYM_ORIGIN,
         EXTERN_SCOPE_TYPE,
         None,

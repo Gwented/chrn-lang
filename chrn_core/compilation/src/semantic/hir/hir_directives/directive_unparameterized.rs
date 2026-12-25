@@ -60,7 +60,7 @@ impl DirectiveUnparameterized {
     pub const fn try_from_interned_str(
         interned_id: InternedIdUTF8,
     ) -> Option<DirectiveUnparameterized> {
-        match interned_id.inner() {
+        match interned_id {
             intern::INTERNED_WARN => Some(DirectiveUnparameterized::Warn),
             intern::INTERNED_IGNORE => Some(DirectiveUnparameterized::Ignore),
             intern::INTERNED_IGNORE_IDENT => Some(DirectiveUnparameterized::IgnoreIdent),

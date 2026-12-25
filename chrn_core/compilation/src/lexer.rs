@@ -588,7 +588,7 @@ impl Lexer<'_> {
         //WARN: USES END WITHOUT - 1
         let span = SourceSpan::new(self.current_region_id, span_start, end as u32);
 
-        let tok = match interned_id.inner() {
+        let tok = match interned_id {
             intern::INTERNED_TRUE if !is_escaped => Token::BoolLiteral(true),
             intern::INTERNED_FALSE if !is_escaped => Token::BoolLiteral(false),
             _ => match Keyword::try_from_interned_id(interned_id) {
