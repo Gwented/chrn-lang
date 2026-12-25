@@ -12,6 +12,7 @@ use crate::{
     resolvers::typechecker::typechecker_concepts::{ExpectedKind, ExpectedKindType},
     semantic::{
         hir::{
+            hir_concepts::TypeKind,
             hir_directives::{
                 Directive, DirectivePreprocessSchemaKind, DirectiveUnparameterized,
                 directive_preprocess_args::DirectivePreprocessConstraintErrorKind,
@@ -198,9 +199,9 @@ impl From<IndexError> for PresetErr {
 pub enum MathError {
     /// Incompatible binary operation, e.g., `2 + "hi"`
     BinaryOpMismatch {
-        sp_lhs: SpannedContainer<ValueKind>,
+        sp_lhs: SpannedContainer<TypeKind>,
         lhs_ty_id: TypeId,
-        sp_rhs: SpannedContainer<ValueKind>,
+        sp_rhs: SpannedContainer<TypeKind>,
         rhs_ty_id: TypeId,
         op: BinaryOp,
     },

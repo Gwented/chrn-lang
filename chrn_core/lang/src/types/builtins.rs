@@ -542,7 +542,7 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub const fn is_integer(&self) -> bool {
+    pub const fn is_int(&self) -> bool {
         self.is_signed_integer() || self.is_unsigned_integer()
     }
 
@@ -642,8 +642,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::F32
             | BuiltinTypeKind::F64
             | BuiltinTypeKind::F128
-            | BuiltinTypeKind::BigFloat
-            | BuiltinTypeKind::Runtime => true,
+            | BuiltinTypeKind::BigFloat => true,
             _ => false,
         }
     }

@@ -1,5 +1,6 @@
 // TODO: Code is based off of old interpretation, looks bad now
 // Static access help messages
+// THIS CODE IS SO BAD OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOH my :
 use chrn_utils::{
     err_codes::ErrorCode,
     id_types::InternedIdUTF8,
@@ -835,7 +836,6 @@ impl<'a> ParserContext<'a> {
     //FIX: I don't like these defaults
     //
     pub(super) fn peek_behind(&self, dest: usize) -> TokenInfo {
-        // The caller must establish that the requested token precedes the current position.
         debug_assert!(dest <= self.cursor.pos(), "cursor position underflow");
         self.cursor
             .peek_behind_owned_checked(dest)

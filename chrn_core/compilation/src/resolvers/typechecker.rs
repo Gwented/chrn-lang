@@ -469,15 +469,17 @@ pub fn has_any_unknown(compiler: &ChrnCompiler, expr_id: ExprId) -> bool {
     has_unknown_expr(compiler, expr_id, false)
 }
 
-/// Checks whether a type can be used as either operand of a binary operator
-pub fn check_binary_op_aligns_with_ty(
+/// Checks whether a single type can be used as either operand of a binary operator
+pub fn check_binary_op_aligns_with_single_ty(
     compiler: &ChrnCompiler,
     ty_id: TypeId,
     op: BinaryOp,
 ) -> bool {
     let ty_id = Type::grind_type(&compiler.types, ty_id);
     match &compiler.types[ty_id].ty {
-        Type::BuiltinTypeInfo(info) => check_binary_op_aligns_with_ty_builtin(&info.ty, op),
+        Type::BuiltinTypeInfo(info) => {
+            check_binary_op_aligns_with_ty_builtin(&info.ty, op, &info.ty)
+        }
         Type::Boundaries(flags) => op.boundaries().overlaps(*flags),
         // From how calls are resolved we don't actually "apply" anything to the call's type itself.
         // The `Call` just knows it HAS a function type. `-abs(2)` interacts with the output not the
@@ -487,88 +489,80 @@ pub fn check_binary_op_aligns_with_ty(
     }
 }
 
-/// Checks whether a type can be used as either operand of a binary operator
-fn check_binary_op_aligns_with_ty_builtin(builtin: &BuiltinType, op: BinaryOp) -> bool {
-    match (builtin, op) {
-        (
-            BuiltinType::I8
-            | BuiltinType::U8
-            | BuiltinType::I16
-            | BuiltinType::U16
-            | BuiltinType::I32
-            | BuiltinType::U32
-            | BuiltinType::I64
-            | BuiltinType::U64
-            | BuiltinType::I128
-            | BuiltinType::U128
-            | BuiltinType::IPtr
-            | BuiltinType::UPtr
-            | BuiltinType::BigInt,
-            BinaryOp::Add
-            | BinaryOp::Sub
-            | BinaryOp::Mult
-            | BinaryOp::Div
-            | BinaryOp::Mod
-            | BinaryOp::Greater
-            | BinaryOp::Less
-            | BinaryOp::GreaterOrEq
-            | BinaryOp::LessOrEq
-            | BinaryOp::EqTo
-            | BinaryOp::NotEq
-            | BinaryOp::BitOr
-            | BinaryOp::BitAnd
-            | BinaryOp::BitRightShift
-            | BinaryOp::BitLeftShift
-            | BinaryOp::BitXor,
-        ) => true,
-        (
-            BuiltinType::F16
-            | BuiltinType::F32
-            | BuiltinType::F64
-            | BuiltinType::F128
-            | BuiltinType::BigFloat,
-            BinaryOp::Add
-            | BinaryOp::Sub
-            | BinaryOp::Mult
-            | BinaryOp::Div
-            | BinaryOp::Mod
-            | BinaryOp::Greater
-            | BinaryOp::Less
-            | BinaryOp::GreaterOrEq
-            | BinaryOp::LessOrEq
-            | BinaryOp::EqTo
-            | BinaryOp::NotEq,
-        ) => true,
-        (
-            BuiltinType::Str,
-            BinaryOp::Add
-            | BinaryOp::Greater
-            | BinaryOp::Less
-            | BinaryOp::GreaterOrEq
-            | BinaryOp::LessOrEq
-            | BinaryOp::EqTo
-            | BinaryOp::NotEq,
-        ) => true,
-        (
-            BuiltinType::Char,
-            BinaryOp::Greater
-            | BinaryOp::Less
-            | BinaryOp::GreaterOrEq
-            | BinaryOp::LessOrEq
-            | BinaryOp::EqTo
-            | BinaryOp::NotEq,
-        ) => true,
-        (
-            BuiltinType::Bool,
-            BinaryOp::And
-            | BinaryOp::Or
-            | BinaryOp::BitOr
-            | BinaryOp::BitAnd
-            | BinaryOp::EqTo
-            | BinaryOp::NotEq,
-        ) => true,
-        (BuiltinType::List(_) | BuiltinType::Tuple(_), BinaryOp::EqTo | BinaryOp::NotEq) => true,
-        _ => false,
+/// Checks whether two types are compatible with the given binary operator
+pub fn check_binary_op_aligns_with_ty(
+    compiler: &ChrnCompiler,
+    lhs_ty_id: TypeId,
+    op: BinaryOp,
+    rhs_ty_id: TypeId,
+) -> bool {
+    let lhs_ty_id = Type::grind_type(&compiler.types, lhs_ty_id);
+    let rhs_ty_id = Type::grind_type(&compiler.types, rhs_ty_id);
+    match (&compiler.types[lhs_ty_id].ty, &compiler.types[rhs_ty_id].ty) {
+        (Type::BuiltinTypeInfo(lhs_info), Type::BuiltinTypeInfo(rhs_info)) => {
+            check_binary_op_aligns_with_ty_builtin(&lhs_info.ty, op, &rhs_info.ty)
+        }
+        (Type::Boundaries(lhs_flags), Type::Boundaries(rhs_flags)) => {
+            op.boundaries().overlaps(*lhs_flags) && op.boundaries().overlaps(*rhs_flags)
+        }
+        (Type::Boundaries(flags), Type::BuiltinTypeInfo(info))
+        | (Type::BuiltinTypeInfo(info), Type::Boundaries(flags)) => {
+            op.boundaries().overlaps(*flags)
+                && check_binary_op_aligns_with_ty_builtin(&info.ty, op, &info.ty)
+        }
+        (Type::Struct(_) | Type::Enum(_) | Type::Func(_) | Type::Alias(_) | Type::Unknown, _)
+        | (_, Type::Struct(_) | Type::Enum(_) | Type::Func(_) | Type::Alias(_) | Type::Unknown) => {
+            false
+        }
+        (Type::TypeDef(_) | Type::Deferred(_), _) | (_, Type::TypeDef(_) | Type::Deferred(_)) => {
+            unreachable!()
+        }
+    }
+}
+
+/// Checks whether two builtin types are compatible with the given binary operator
+fn check_binary_op_aligns_with_ty_builtin(
+    lhs: &BuiltinType,
+    op: BinaryOp,
+    rhs: &BuiltinType,
+) -> bool {
+    let lhs_kind = lhs.kind();
+    let rhs_kind = rhs.kind();
+    let both_int = lhs_kind.is_int() && rhs_kind.is_int();
+    let both_float = lhs_kind.is_float() && rhs_kind.is_float();
+
+    match op {
+        BinaryOp::Add => {
+            both_int || both_float || matches!((lhs, rhs), (BuiltinType::Str, BuiltinType::Str))
+        }
+        BinaryOp::Sub | BinaryOp::Mult | BinaryOp::Div | BinaryOp::Mod => both_int || both_float,
+        BinaryOp::Greater | BinaryOp::Less | BinaryOp::GreaterOrEq | BinaryOp::LessOrEq => {
+            both_int
+                || both_float
+                || matches!(
+                    (lhs, rhs),
+                    (BuiltinType::Char, BuiltinType::Char) | (BuiltinType::Str, BuiltinType::Str)
+                )
+        }
+        BinaryOp::And | BinaryOp::Or => {
+            matches!((lhs, rhs), (BuiltinType::Bool, BuiltinType::Bool))
+        }
+        BinaryOp::EqTo | BinaryOp::NotEq => {
+            both_int
+                || both_float
+                || matches!(
+                    (lhs, rhs),
+                    (BuiltinType::Bool, BuiltinType::Bool)
+                        | (BuiltinType::Char, BuiltinType::Char)
+                        | (BuiltinType::Str, BuiltinType::Str)
+                        | (BuiltinType::List(_), BuiltinType::List(_))
+                        | (BuiltinType::Tuple(_), BuiltinType::Tuple(_))
+                )
+        }
+        BinaryOp::BitOr | BinaryOp::BitAnd => {
+            both_int || matches!((lhs, rhs), (BuiltinType::Bool, BuiltinType::Bool))
+        }
+        BinaryOp::BitRightShift | BinaryOp::BitLeftShift | BinaryOp::BitXor => both_int,
     }
 }
 

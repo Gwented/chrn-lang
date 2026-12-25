@@ -860,7 +860,7 @@ fn check_cond_valid_self_usages_emit_no_constraint_errors() {
 
 #[test]
 fn check_cond_invalid_self_usages_emit_errors_for_each_expr_kind() {
-    let invalid_cases = [
+    let constraint_cases = [
         (
             "unary on bool",
             "front->\n    a: bool [-self == 0]\n",
@@ -871,44 +871,65 @@ fn check_cond_invalid_self_usages_emit_errors_for_each_expr_kind() {
             "front->\n    a: u8 [-self == 0]\n",
             "type `u8` cannot apply `-`",
         ),
-        (
-            "binary on bool",
-            "front->\n    a: bool [(self + 1) == 3]\n",
-            "type `bool` cannot use operator `+`",
-        ),
-        (
-            "call arg",
-            "front->\n    a: bool [assert((self + 1) == 2)]\n",
-            "type `bool` cannot use operator `+`",
-        ),
-        (
-            "array elem",
-            "front->\n    a: bool [[false, self + 1][0]]\n",
-            "type `bool` cannot use operator `+`",
-        ),
-        (
-            "tuple elem",
-            "front->\n    a: bool [(false, self + 1) == (false, 2)]\n",
-            "type `bool` cannot use operator `+`",
-        ),
-        (
-            "index base",
-            "front->\n    a: bool [[self + 1][0] == 1]\n",
-            "type `bool` cannot use operator `+`",
-        ),
-        (
-            "index idx",
-            "front->\n    a: bool [[1, 2, 3][self + 1] == 1]\n",
-            "type `bool` cannot use operator `+`",
-        ),
     ];
 
-    for (label, text, expected_msg) in invalid_cases {
+    for (label, text, expected_msg) in constraint_cases {
         let errors = check_cond_error_slices(text);
         assert_eq!(
             errors,
             vec![(expected_msg.to_string(), "self".to_string())],
             "case `{label}` produced unexpected constraint diagnostics"
+        );
+    }
+
+    let type_cases = [
+        ("binary on bool", "front->\n    a: bool [(self + 1) == 3]\n"),
+        (
+            "call arg",
+            "front->\n    a: bool [assert((self + 1) == 2)]\n",
+        ),
+        (
+            "array elem",
+            "front->\n    a: bool [[false, self + 1][0]]\n",
+        ),
+        (
+            "tuple elem",
+            "front->\n    a: bool [(false, self + 1) == (false, 2)]\n",
+        ),
+        (
+            "index base",
+            "front->\n    a: bool [[self + 1][0] == 1]\n",
+        ),
+        (
+            "index idx",
+            "front->\n    a: bool [[1, 2, 3][self + 1] == 1]\n",
+        ),
+    ];
+
+    for (label, text) in type_cases {
+        let resolution = resolve_single_module(text, Stage::Constraint);
+        let ty_errors: Vec<(String, String)> = resolution
+            .ty
+            .diags
+            .iter()
+            .map(|diag| {
+                let span = diag.annotations[0].span;
+                let slice = text[span.range_exclusive_usize()].to_string();
+                (diag.core_msg.clone(), slice)
+            })
+            .collect();
+        assert_eq!(
+            ty_errors,
+            vec![(
+                "type `bool` cannot apply `+` to type `ArbitraryInt`".to_string(),
+                "self".to_string(),
+            )],
+            "case `{label}` produced unexpected type diagnostics"
+        );
+        assert!(
+            resolution.cn.diags.is_empty(),
+            "case `{label}` unexpectedly emitted constraint diagnostics: {:?}",
+            resolution.cn.diags
         );
     }
 }
@@ -918,18 +939,17 @@ fn check_cond_collects_multiple_self_errors_in_single_condition() {
     let cases = [
         (
             "binary branches",
-            "front->\n    a: bool [((self + 1) == 2) && (-self == 0)]\n",
+            "front->\n    a: bool [(-self == 0) && (-self == 1)]\n",
             vec![
-                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
                 ("type `bool` cannot apply `-`", "self"),
             ],
         ),
         (
             "binary lhs self still checks rhs",
-            "front->\n    a: bool [self + (-self)]\n",
+            "front->\n    a: u8 [self + (-self)]\n",
             vec![
-                ("type `bool` cannot use operator `+`", "self"),
-                ("type `bool` cannot apply `-`", "self"),
+                ("type `u8` cannot apply `-`", "self"),
                 (
                     "conditions must evaluate to `bool`, found `ArbitraryInt`",
                     "self + (-self)",
@@ -938,25 +958,25 @@ fn check_cond_collects_multiple_self_errors_in_single_condition() {
         ),
         (
             "tuple elements",
-            "front->\n    a: bool [(self + 1, -self) == (1, 0)]\n",
+            "front->\n    a: bool [(-self, -self) == (1, 0)]\n",
             vec![
-                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
                 ("type `bool` cannot apply `-`", "self"),
             ],
         ),
         (
             "array elements",
-            "front->\n    a: bool [[self + 1, -self][0] == 1]\n",
+            "front->\n    a: bool [[-self, -self][0] == 1]\n",
             vec![
-                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
                 ("type `bool` cannot apply `-`", "self"),
             ],
         ),
         (
             "index base and idx",
-            "front->\n    a: bool [[self + 1][-self] == 1]\n",
+            "front->\n    a: bool [[-self][-self] == 1]\n",
             vec![
-                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
                 ("type `bool` cannot apply `-`", "self"),
             ],
         ),

@@ -85,7 +85,7 @@ impl FuncSpecificType {
     ) -> Option<Self> {
         let kind = ty.kind();
         let ty = match ty {
-            _ if kind.is_integer() => FuncSpecificType::Integer,
+            _ if kind.is_int() => FuncSpecificType::Integer,
             _ if kind.is_float() => FuncSpecificType::Float,
             BuiltinType::Str => FuncSpecificType::Str,
             BuiltinType::Char => FuncSpecificType::Char,

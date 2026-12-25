@@ -1201,38 +1201,66 @@ fn parse_expr_static_access() {
 }
 
 #[test]
-fn parse_expr_static_access_with_generics() {
-    let text = "let x = ns::List<i32>";
-    let (ast, interner) = parse_text(text);
+fn parse_expr_static_access_before_shift() {
+    let text = "x := u64::MAX << -1";
+    let (ast, diags, interner) = parse_text_with_diags(text);
+    assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
 
     let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
     match &var.spanned_expr.inner {
-        AstExpr::StaticAccess(path) => {
-            assert_eq!(path.len(), 2);
-            // First segment: "ns"
-            match &path[0].inner {
-                PathSegment::Ident(id) => {
-                    assert_eq!(interner.extract_utf8_str(*id), "ns")
-                }
-                other => panic!("expected Ident(ns), got {other:?}"),
-            }
-            // Second segment: List<i32>
-            match &path[1].inner {
-                PathSegment::Generic(g) => {
-                    assert_eq!(interner.extract_utf8_str(g.base), "List");
-                    assert_eq!(g.inputs.len(), 1);
-                    match &g.inputs[0].inner {
-                        TypeExpr::Var(id) => {
-                            assert_eq!(interner.extract_utf8_str(*id), "i32")
+        AstExpr::BinaryExpr {
+            op: BinaryOp::BitLeftShift,
+            lhs,
+            rhs,
+        } => {
+            match &lhs.inner {
+                AstExpr::StaticAccess(path) => {
+                    assert_eq!(path.len(), 2);
+                    match &path[0].inner {
+                        PathSegment::Ident(id) => {
+                            assert_eq!(interner.extract_utf8_str(*id), "u64")
                         }
-                        other => panic!("expected Var(i32), got {other:?}"),
+                        other => panic!("expected Ident(u64), got {other:?}"),
+                    }
+                    match &path[1].inner {
+                        PathSegment::Ident(id) => {
+                            assert_eq!(interner.extract_utf8_str(*id), "MAX")
+                        }
+                        other => panic!("expected Ident(MAX), got {other:?}"),
                     }
                 }
-                other => panic!("expected Generic, got {other:?}"),
+                other => panic!("expected StaticAccess, got {other:?}"),
+            }
+            match &rhs.inner {
+                AstExpr::Unary(unary) => {
+                    assert_eq!(unary.op, UnaryOp::Negate);
+                    match &unary.sp_expr.inner {
+                        AstExpr::Integer(id, IntegerNotation::Decimal) => {
+                            assert_eq!(interner.extract_utf8_str(*id), "1")
+                        }
+                        other => panic!("expected Integer(1), got {other:?}"),
+                    }
+                }
+                other => panic!("expected Unary(Negate), got {other:?}"),
             }
         }
-        other => panic!("expected StaticAccess, got {other:?}"),
+        other => panic!("expected BinaryExpr(BitLeftShift), got {other:?}"),
     }
+}
+
+#[test]
+fn parse_expr_static_access_with_generics() {
+    let text = "let x = ns::List<i32>";
+    let (ast, diags, _interner) = parse_text_with_diags(text);
+
+    assert!(
+        !diags.is_empty(),
+        "expected parse error for generic static access in expression position"
+    );
+    assert!(
+        section_items(&ast, SectionKind::Neutral).is_empty(),
+        "expected no variable item to be produced"
+    );
 }
 
 #[test]

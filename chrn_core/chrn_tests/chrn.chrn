@@ -1,6 +1,9 @@
-// Send err (missing parent_sym_id_opt)
-// static_assert(self + 3)
-
+// Sees u64::MAX, but since the parse static access is general purpose it picks up
+// `u64::MAX<..>`. Maybe when in expr we should disable picking up generic?
+// For now will keep as is
+// INFER ME STILL STOP TERMINATING
+// x := u64::MAX << -1
+// x := (u64::MAX) << -1
 front->
 // What do we even do here?
 // We already resolve the conditions, what are we looking at by walking the tree again?
@@ -15,13 +18,23 @@ front->
 // not concise. Should specifically check ONLY `self` so maybe `check_cond` is more like
 // `check_self_usuage` so we can ask does `self`: u8 have the ability to be eq to -1
 
+
 ptr: u8 [] // [(self + 2) == 4]
 // ptr: Runtime // [(self + 2) == 4]
 capacity: uptr
 // Warn on this? Redundant comparison? Really feels like we should warn on comptime comparison
 // failures at least
 // len: uptr [self > -1]
-len: uptr [self > -1] // What about #insert(alias_name)? no since  params exist
+//
+// We can tell this is wrong we clearly see that int is being compared to a boolean which is
+// invalid.
+// We need a binary-op derived type-only check of if two types can be compared.
+// is_compatible_unary/binary should use this instead of the `ValueKind` comparison.
+//
+// The shift should be picked up as an error if lhs or rhs is negative.
+// Report int == bool in resolver
+// len: uptr [(self >> -1) == true] // What about #insert(alias_name)? no since  params exist
+a: bool [(self + 1) == 3]
 nest->
 // It's taken as type `A`. I think that's a bad thing?
 // Also maybe remove the ability to even apply a condition outisde of typedefs.

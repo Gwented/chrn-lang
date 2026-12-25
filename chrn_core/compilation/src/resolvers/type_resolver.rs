@@ -87,7 +87,7 @@ use crate::semantic::hir::hir_symbols::{
     Symbol, SymbolKind, SymbolKindFlat, SymbolOrigin, VarDef, VariableMetadata, VariableState,
 };
 use crate::semantic::preset_reporter::preset_err::{
-    FuncError, IndexError, LookupError, NumericLimitSpans, PresetErr, PresetErrReturn,
+    FuncError, IndexError, LookupError, MathError, NumericLimitSpans, PresetErr, PresetErrReturn,
 };
 use crate::semantic::resolution::resolution_concepts::{ResolveFuncResult, StaticAccessOption};
 use crate::semantic::resolution::resolution_helpers;
@@ -121,6 +121,8 @@ pub struct TypeResolver<'a> {
     ty_ctx: TypeContext,
     summary: SourceDiagnosticSummary,
 }
+//
+// TODO: Make me less terminal I want to infer and I want to give no matter the scenario.
 
 //TODO: Apply either rule to rest of cod-duplicated stuffies
 //
@@ -3490,7 +3492,7 @@ impl<'res> TypeResolver<'res> {
             }
         };
 
-        if !matches!(idx_ty, Type::BuiltinTypeInfo(info) if info.ty.kind().is_integer()) {
+        if !matches!(idx_ty, Type::BuiltinTypeInfo(info) if info.ty.kind().is_int()) {
             let found = SpannedContainer::new(
                 idx_resolved_expr.ty_id,
                 idx_resolved_expr.meta.expect_user().span,
@@ -4066,7 +4068,7 @@ impl<'res> TypeResolver<'res> {
             AstExpr::Unary(unary) => {
                 let operand_id = self.register_expr(&unary.sp_expr, ctx)?;
 
-                let resolved = Self::resolve_unary(self.compiler, self.cfg, unary.op, operand_id)?;
+                let res = Self::resolve_unary(self.compiler, self.cfg, unary.op, operand_id)?;
 
                 let val_info_id = self.compiler.val_infos.make_id();
                 let unary_expr_id = self.compiler.exprs.make_id();
@@ -4077,7 +4079,7 @@ impl<'res> TypeResolver<'res> {
                 };
 
                 //NOTE: Defer location
-                let (ty_id, const_val_id) = if let Some((ty_id, Some(val_id))) = resolved {
+                let (ty_id, const_val_id) = if let Some((ty_id, Some(val_id))) = res {
                     (ty_id, Some(val_id))
                 } else {
                     let inferred_ty = inference::infer_type_from_unary_op(unary.op);
@@ -4606,6 +4608,10 @@ impl<'res> TypeResolver<'res> {
             return Ok(None);
         }
 
+        // Unary resolution doesn't naturally hit this because unaries always infer a type on the
+        // first instance, which means everytime `resolve_unary` is called and there does not exist
+        // `const_val_id` it's just getting the same type each time. Still keeping this here since
+        // theoretically if that were to change this would be of value.
         let Some(const_val_id) = operand_expr.const_val_id(compiler) else {
             return Ok(Some((ty_id, None)));
         };
@@ -4629,6 +4635,7 @@ impl<'res> TypeResolver<'res> {
         }
     }
 
+    //TODO: Destroying inference upon err, dont do that
     fn resolve_binary(
         compiler: &mut ChrnCompiler,
         cfg: &ChrnConfig,
@@ -4657,8 +4664,26 @@ impl<'res> TypeResolver<'res> {
 
         let lhs_const_val_id = lhs_expr.const_val_id(compiler);
         let rhs_const_val_id = rhs_expr.const_val_id(compiler);
+        let lhs_span = lhs_expr.meta.expect_user().span;
+        let rhs_span = rhs_expr.meta.expect_user().span;
+
         let (Some(lhs_const_val_id), Some(rhs_const_val_id)) = (lhs_const_val_id, rhs_const_val_id)
         else {
+            if !typechecker::check_binary_op_aligns_with_ty(compiler, lhs_ty_id, op, rhs_ty_id) {
+                let lhs_kind = Type::to_kind(compiler, lhs_ty_id);
+                let rhs_kind = Type::to_kind(compiler, rhs_ty_id);
+                let math_err = MathError::BinaryOpMismatch {
+                    sp_lhs: SpannedContainer::new(lhs_kind, lhs_span),
+                    lhs_ty_id,
+                    sp_rhs: SpannedContainer::new(rhs_kind, rhs_span),
+                    rhs_ty_id,
+                    op,
+                };
+                return Err(PresetErr::Math(math_err).into());
+            }
+
+            //TODO: Just ret ty eventually pleasee with the error thank you
+            //Err(Option<TypeId>, PresetErrReturn)
             let ty_id =
                 inference::infer_type_from_binary_op(lhs_ty_id, rhs_ty_id, false, op, false)
                     .expect(PROVEN_INVARIANT);
@@ -4669,8 +4694,6 @@ impl<'res> TypeResolver<'res> {
         let rhs_const_val = &compiler.vals[rhs_const_val_id];
         //TODO: Considering a span vector so that they dont need to be duplicated or
         //computed by going inside items anymore.
-        let lhs_span = lhs_expr.meta.expect_user().span;
-        let rhs_span = rhs_expr.meta.expect_user().span;
         let max_bits = cfg.max_numeric_bits();
         match evaluator::apply_binary_op_with_limit(
             compiler,
@@ -4697,8 +4720,10 @@ impl<'res> TypeResolver<'res> {
                 .to_numeric_limit_exceeded(lhs_span, rhs_span, max_bits)
                 .into()),
             res @ BinaryOpResult::Invalid => {
-                let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
-                let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
+                let lhs_kind = Type::to_kind(compiler, lhs_ty_id);
+                let rhs_kind = Type::to_kind(compiler, rhs_ty_id);
+                let sp_lhs = SpannedContainer::new(lhs_kind, lhs_span);
+                let sp_rhs = SpannedContainer::new(rhs_kind, rhs_span);
                 let err = res.to_binary_op_mismatch(sp_lhs, lhs_ty_id, sp_rhs, rhs_ty_id, op);
                 Err(PresetErr::from(err).into())
             }

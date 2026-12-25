@@ -1045,7 +1045,7 @@ fn parse_ambiguous_expr(
         return Ok(sp_path_seg);
     }
 
-    parse_static_path(ctx, budget, interner)
+    parse_static_path(ctx, budget, interner, false)
 }
 
 /// Helper for handling metadata for the different semantic versions of a config.
@@ -1591,7 +1591,7 @@ fn parse_primary(
         }
         Token::Id(_) if ctx.peek_ahead(1).tok == Token::StaticAccess => {
             let start = ctx.peek_span().start;
-            let access_path = parse_static_path(ctx, budget, interner)?;
+            let access_path = parse_static_path(ctx, budget, interner, true)?;
             let end = ctx.peek_behind(1).span.end;
 
             let static_span = SourceSpan::new(ctx.region.self_id, start, end);
@@ -1776,7 +1776,7 @@ fn parse_type_expr(
                 ctx.advance_tok();
 
                 let mut ty_path = vec![SpannedContainer::new(PathSegment::Generic(generic), span)];
-                let mut rest = parse_static_path(ctx, budget, interner)?;
+                let mut rest = parse_static_path(ctx, budget, interner, false)?;
 
                 ty_path.append(&mut rest);
 
@@ -1793,7 +1793,7 @@ fn parse_type_expr(
         }
         Token::Id(_) if ctx.peek_ahead(1).tok == Token::StaticAccess => {
             let start = ctx.peek_span().start;
-            let ty_path = parse_static_path(ctx, budget, interner)?;
+            let ty_path = parse_static_path(ctx, budget, interner, false)?;
             let end = ctx.peek_behind(1).span.end;
 
             let span = SourceSpan::new(ctx.region.self_id, start, end);
@@ -1930,6 +1930,9 @@ fn parse_static_path(
     ctx: &mut ParserContext,
     budget: &ParserBudget,
     interner: &Intern,
+    // Prevents cases like `u64::MAX << 2` from causing an error without `(u64::MAX) << 2`
+    // by not parsing with types in mind.
+    using_expr_rules: bool,
 ) -> Result<Vec<SpannedContainer<PathSegment>>, Token> {
     // let speculated = ctx
     //     .toks
@@ -1945,7 +1948,7 @@ fn parse_static_path(
         let is_generic = ctx.peek_ahead(1).tok == Token::OAngleBracket;
         let is_static_access = ctx.peek_ahead(1).tok == Token::StaticAccess;
 
-        if is_generic {
+        if !using_expr_rules && is_generic {
             let start = ctx.peek_span().start;
             let base_id = ctx.expect_id_verbose(
                 TokenKind::Id,

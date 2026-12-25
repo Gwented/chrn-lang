@@ -8,6 +8,7 @@ use crate::{
     chrn_compiler::ChrnCompiler,
     semantic::{
         arbitraries::{ArbitraryFloatKind, NumericIntError},
+        hir::hir_concepts::TypeKind,
         preset_reporter::preset_err::{MathError, NumericLimitSpans, PresetErr},
         values::{CONST_VALUE_EXPECTED, Value, ValueKind},
     },
@@ -91,9 +92,9 @@ impl BinaryOpResult {
     /// Expects `Self` to be `BinaryOpResult::Invalid`
     pub(crate) fn to_binary_op_mismatch(
         &self,
-        sp_lhs: SpannedContainer<ValueKind>,
+        sp_lhs: SpannedContainer<TypeKind>,
         lhs_ty_id: TypeId,
-        sp_rhs: SpannedContainer<ValueKind>,
+        sp_rhs: SpannedContainer<TypeKind>,
         rhs_ty_id: TypeId,
         op: BinaryOp,
     ) -> MathError {

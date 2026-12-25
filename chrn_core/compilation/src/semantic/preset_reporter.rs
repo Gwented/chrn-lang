@@ -494,7 +494,13 @@ pub(crate) fn create_diag_builder_preset(
                 .add_annotation(sp_lhs.span, AnnotationKind::Primary, None)
                 .add_annotation(sp_rhs.span, AnnotationKind::Primary, None);
 
-                static_enricher::enrich_binary_op(builder, sp_lhs.inner, op, sp_rhs.inner)
+                if let (TypeKind::BuiltinType(lhs), TypeKind::BuiltinType(rhs)) =
+                    (sp_lhs.inner, sp_rhs.inner)
+                {
+                    static_enricher::enrich_binary_op(builder, lhs, op, rhs)
+                } else {
+                    builder
+                }
             }
             MathError::UnaryOpMismatch {
                 sp_operand,

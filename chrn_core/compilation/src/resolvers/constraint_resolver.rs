@@ -1096,7 +1096,6 @@ impl<'a> ConstraintResolver<'a> {
                 }
             }
         }
-
         // Variant conds
         for (i, memb_id) in enum_def.variants.iter().enumerate() {
             let variant = self.compiler.get_variant(*memb_id);
@@ -1201,7 +1200,7 @@ impl<'a> ConstraintResolver<'a> {
     // - `self` must be tracked for valid usage (Would this be innate snice it alread takes the
     // type?)
     /// Attempts to deduce any errors with a condition that may be caught at compile-time related to
-    /// `self`, i.e., `self == -1` where `self: u8` is caught.
+    /// `self`, i.e., `self == -1` where `self: u8` is caught, along with several other cases.
     fn check_cond(
         &self,
         parent_ty_id: TypeId,
@@ -1377,6 +1376,18 @@ impl<'a> ConstraintResolver<'a> {
                 let lhs_is_self = lhs_expr.expr_hir.is_self();
                 let rhs_is_self = rhs_expr.expr_hir.is_self();
 
+                // BUG:
+                // Should we do this in TypeResolver for all checks regardless of if both have values?
+                // Constraint picking this up doesn't seem to make too much sense since we KNOW the
+                // type of `self`, we just need to check. How do we best cache it though so we don't
+                // just keep doing it? It's not expensive tbf
+                // dbg!(typechecker::check_binary_op_aligns_with_ty(
+                //     self.compiler,
+                //     lhs_expr.ty_id,
+                //     *op,
+                //     rhs_expr.ty_id
+                // ));
+
                 // Check if `self` is anywhere down tree
                 if !lhs_is_self && !rhs_is_self {
                     self.check_cond_inner(parent_ty_id, parent_span, *lhs, env, preset_errs, false);
@@ -1390,8 +1401,11 @@ impl<'a> ConstraintResolver<'a> {
                     rhs_expr.ty_id
                 };
 
-                let is_valid_self_usage =
-                    typechecker::check_binary_op_aligns_with_ty(self.compiler, target_ty_id, *op);
+                let is_valid_self_usage = typechecker::check_binary_op_aligns_with_single_ty(
+                    self.compiler,
+                    target_ty_id,
+                    *op,
+                );
 
                 // You can't actually reach this! Maybe in unknown cases. That should be caught
                 // earlier and ignored here.
@@ -1705,7 +1719,7 @@ impl<'a> ConstraintResolver<'a> {
 }
 
 enum CheckCondResult {
-    /// What it evaluated to instead of the expected `bool`
+    /// What it evaluated to instead of the expected `bool` output of a condition
     InvalidRoot(TypeId),
     Valid,
 }

@@ -512,8 +512,10 @@ pub fn resolve_func(
             ) {
                 BinaryOpResult::Output(val) => return ResolveFuncResult::Val(val),
                 res @ BinaryOpResult::Invalid => {
-                    let sp_lhs = SpannedContainer::new(lhs_const_val.kind(), lhs_span);
-                    let sp_rhs = SpannedContainer::new(rhs_const_val.kind(), rhs_span);
+                    let lhs_kind = Type::to_kind(compiler, lhs_expr.ty_id);
+                    let rhs_kind = Type::to_kind(compiler, rhs_expr.ty_id);
+                    let sp_lhs = SpannedContainer::new(lhs_kind, lhs_span);
+                    let sp_rhs = SpannedContainer::new(rhs_kind, rhs_span);
                     res.to_binary_op_mismatch(
                         sp_lhs,
                         lhs_expr.ty_id,

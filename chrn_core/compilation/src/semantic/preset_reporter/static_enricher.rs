@@ -8,6 +8,8 @@
 
 use chrn_utils::source_utils::source_diagnostic::SourceDiagnosticBuilder;
 
+use lang::types::builtins::BuiltinTypeKind;
+
 use crate::{
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     semantic::values::ValueKind,
@@ -19,23 +21,18 @@ use crate::{
 
 pub(super) fn enrich_binary_op(
     builder: SourceDiagnosticBuilder,
-    lhs: ValueKind,
+    lhs: BuiltinTypeKind,
     op: BinaryOp,
-    rhs: ValueKind,
+    rhs: BuiltinTypeKind,
 ) -> SourceDiagnosticBuilder {
     match (lhs, op, rhs) {
-        (
-            ValueKind::InternedStr,
-            BinaryOp::Mult,
-            // is_integer
-            ValueKind::U64 | ValueKind::I64 | ValueKind::BigInt,
-        )
-        | (
-            ValueKind::U64 | ValueKind::I64 | ValueKind::BigInt,
-            BinaryOp::Mult,
-            ValueKind::InternedStr,
-        ) => builder.add_note("string repetition is not supported"),
-        (ValueKind::Bool, _, _) | (_, _, ValueKind::Bool) if op.is_arithmetic_op() => {
+        (BuiltinTypeKind::Str, BinaryOp::Mult, rhs)
+        | (rhs, BinaryOp::Mult, BuiltinTypeKind::Str)
+            if rhs.is_int() =>
+        {
+            builder.add_note("string repetition is not supported")
+        }
+        (BuiltinTypeKind::Bool, _, _) | (_, _, BuiltinTypeKind::Bool) if op.is_arithmetic_op() => {
             builder.add_note("`bool` is not an integer internally")
         }
         _ => builder,
