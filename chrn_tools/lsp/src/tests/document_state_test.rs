@@ -78,7 +78,7 @@ fn test_hover_reports_the_resolved_type_of_each_self_expression() {
         let hover = crate::hover::compute_hover(&uri, start, &prepared.state).unwrap();
         let contents = hover_text(&hover);
         assert!(
-            contents.starts_with(&format!("```chrn\nself: {ty}\n```")),
+            contents.starts_with(&format!("**self**: {ty}\n\n")),
             "{contents}"
         );
         assert!(contents.contains("implicit input"), "{contents}");

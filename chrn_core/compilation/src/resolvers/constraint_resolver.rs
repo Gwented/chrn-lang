@@ -28,7 +28,7 @@ use crate::{
         OptionAssignmentRootTag, StructTag, TypeDefTag, VarTag,
     },
     lookup::schema_lookup::{self, MismatchTarget, SchemaResult},
-    parser::ast::ast_concepts::UnaryOp,
+    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     resolvers::{
         USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED,
         constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
@@ -945,137 +945,6 @@ impl<'a> ConstraintResolver<'a> {
         }
     }
 
-    // // Not quite sure what to do with this yet since it's only used for alias, if it were used for
-    // // more than alias then a recursive check would be needed. But currently, not muc helse needs
-    // // to be done with this since most is unerachable
-    // fn infer_type_constraint_from_expr(
-    //     &self,
-    //     expr_id: ExprId,
-    //     // Should this be sym_id?
-    //     // Can't really do that right now because expressions aren't symbols, but x usage
-    //     // represents the x symbol in the local scope
-    //     param_name_id: InternedIdUTF8,
-    //     param_span: SourceSpan,
-    // ) -> Option<TypeBoundaryFlags> {
-    //     let expr = &self.compiler.exprs[expr_id ];
-    //     match &expr.expr_hir {
-    //         ExprHir::Val(val_info_id) => {
-    //             panic!("Val id");
-    //         }
-    //         ExprHir::Var(sym_id) => {
-    //             let symbol = &self.compiler.symbols[sym_id ];
-    //
-    //             match &self.compiler.symbols[sym_id ].kind {
-    //                 SymbolKind::Type(ty_id) => match &self.compiler.types[ty_id ].ty
-    //                 {
-    //                     Type::BuiltinType(builtin_ty) => {
-    //                         // If we go from symbol -> Type, that means the previous symbol can be
-    //                         // checked for same identifier/symbol id since we are looking at
-    //                         // something that looks like, x: SomeType, rather than Func(x) where
-    //                         // the symbol represents the function, not the inner x.
-    //                         //
-    //                         // Not final in how this works.
-    //                         if symbol.name_id != param_name_id {
-    //                             return None;
-    //                         }
-    //
-    //                         Some(builtin_ty.kind().type_constraints())
-    //                     }
-    //                     // rec check
-    //                     Type::Struct(struct_def) => todo!(),
-    //                     Type::Enum(enum_def) => todo!(),
-    //                     Type::Func(func_def) => {
-    //                         if func_def.is_callable {
-    //                             Some(func_def.type_constraints)
-    //                         } else {
-    //                             None
-    //                         }
-    //                     }
-    //                     Type::Alias(alias_def) => todo!(),
-    //                     Type::TypeDef(type_def) => todo!(),
-    //                     Type::Unknown => todo!("Unknown"),
-    //                     Type::Constrained(constraint) => {
-    //                         if symbol.name_id != param_name_id {
-    //                             return None;
-    //                         }
-    //
-    //                         Some(*constraint)
-    //                     }
-    //                 },
-    //                 SymbolKind::Val(_) => {
-    //                     // Need a function to get this
-    //                     let symbol = &self.compiler.symbols[sym_id ];
-    //                     if param_name_id == symbol.name_id {
-    //                         let ty_id = self.compiler.exprs[expr_id ].ty_id;
-    //                         return constraints::get_type_constraints(
-    //                             self.compiler,
-    //                             ty_id,
-    //                             param_span,
-    //                             false,
-    //                         );
-    //                     }
-    //
-    //                     None
-    //                 }
-    //                 SymbolKind::Module(mod_id) => todo!("I'm a module"),
-    //                 SymbolKind::Unknown => todo!("Unknown"),
-    //             }
-    //         }
-    //         ExprHir::Default(sym_expr_id, expr_id) => {
-    //             todo!()
-    //         }
-    //         ExprHir::Call { caller: callee_id, args: arg_ids } => {
-    //             let mut has_param_name = false;
-    //
-    //             for arg_expr_id in arg_ids {
-    //                 let expr_hir = &self.compiler.exprs[arg_expr_id ].expr_hir;
-    //                 if let ExprHir::Var(sym_id) = expr_hir {
-    //                     let sym = &self.compiler.symbols[sym_id ];
-    //                     if sym.name_id == param_name_id {
-    //                         has_param_name = true;
-    //                     }
-    //                 }
-    //             }
-    //
-    //             if has_param_name {
-    //                 return self.infer_type_constraint_from_expr(
-    //                     *callee_id,
-    //                     param_name_id,
-    //                     param_span,
-    //                 );
-    //             }
-    //
-    //             None
-    //         }
-    //         // Maybe operators also need to carry constraints since that does
-    //         //TODO: Not quite sure what this should do yet
-    //         ExprHir::Unary { op, operand } => {
-    //             self.infer_type_constraint_from_expr(*operand, param_name_id, param_span)
-    //         }
-    //         ExprHir::BinaryExpr { lhs, op, rhs } => {
-    //             let ty = &self.compiler.types[expr.ty_id ].ty;
-    //             match ty {
-    //                 Type::BuiltinType(builtin_ty) => Some(builtin_ty.kind().type_constraints()),
-    //                 Type::Struct(struct_def) => todo!(),
-    //                 Type::Enum(enum_def) => todo!(),
-    //                 Type::Func(func_def) => todo!(),
-    //                 Type::Alias(alias_def) => todo!(),
-    //                 Type::TypeDef(type_def) => todo!(),
-    //                 Type::Constrained(constraint) => Some(*constraint),
-    //                 Type::Unknown => todo!(),
-    //             }
-    //         }
-    //     }
-    // }
-    //
-    // fn infer_type_constraint_from_arg(
-    //     &self,
-    //     sp_directive: &SpannedInnerArgs,
-    //     param_span: SourceSpan,
-    // ) -> Result<Option<TypeBoundary>, SemanticError> {
-    //     todo!()
-    // }
-
     // //NOTE: The reason this would need to look at the struct again would be because it is iterating
     // // through items despite there already being a known struct id, which could be prevented if the
     // // struct id itself was passed, but then the loop would iterate over everything by default
@@ -1340,8 +1209,74 @@ impl<'a> ConstraintResolver<'a> {
         cond_expr_id: ExprId,
         env: &ResolverEnv,
     ) -> Result<(), PresetErrReturn> {
+        let mut preset_errs = Vec::new();
+        let res = self.check_cond_inner(
+            parent_ty_id,
+            parent_span,
+            cond_expr_id,
+            env,
+            &mut preset_errs,
+            true,
+        );
+
+        if let CheckCondResult::InvalidRoot(ty_id) = res {
+            let span = self.compiler.exprs[cond_expr_id].meta.expect_user().span;
+            let opts = CanonicalRepreOptions::only_general_ident_opt(GeneralIdentOption::General);
+            let ty_repre =
+                Type::canonical_repre_with_opts(self.compiler, self.interner, ty_id, opts);
+            let core_msg = format!("conditions must evaluate to `bool`, found `{ty_repre}`");
+            // err code
+            let builder = SourceDiagnostic::builder(
+                None,
+                DiagnosticLevel::Error,
+                core_msg,
+                env.region.src_id,
+            )
+            .add_annotation(span, AnnotationKind::Primary, None)
+            .add_note("only the final output must be `bool`");
+            preset_errs.push(PresetErr::General(builder));
+        }
+
+        if preset_errs.is_empty() {
+            Ok(())
+        } else {
+            Err(preset_errs.into())
+        }
+    }
+
+    fn check_cond_inner(
+        &self,
+        parent_ty_id: TypeId,
+        parent_span: SourceSpan,
+        cond_expr_id: ExprId,
+        env: &ResolverEnv,
+        preset_errs: &mut Vec<PresetErr>,
+        is_root: bool,
+    ) -> CheckCondResult {
+        // To make sure it evals to bool maybe pass in is_root then if root it'll check inside the
+        // expr_hir check if the thing it's with eval tobool
+
         // Will go down tree and check if all usage of `self` is valid
         let cond_expr = &self.compiler.exprs[cond_expr_id];
+        // Conditions must evaluate to a boolean in the end
+        let mut has_valid_root = is_root;
+
+        let cond_ty = &self.compiler.types[cond_expr.ty_id].ty;
+        // Is it possible for something valid to NOT have their typ eavailable here? I don't think
+        // so since ONLY `self` can be valid and be considered a "runtime" value, everything else
+        // needs to be compiled IN AND OUT IT NEEDS TO BE COMPILED, out :).
+        if let Type::BuiltinTypeInfo(info) = cond_ty {
+            has_valid_root &= matches!(info.ty, BuiltinType::Bool);
+        } else {
+            has_valid_root = false;
+        }
+
+        let res = if has_valid_root {
+            CheckCondResult::Valid
+        } else {
+            CheckCondResult::InvalidRoot(cond_expr.ty_id)
+        };
+
         //
         // match ExprHir::descend_tree(self.compiler, cond_expr_id, DescendTreeDepth::Fully, 0) {
         //     DescendTreeReturn::One(expr_id) => todo!(),
@@ -1364,18 +1299,29 @@ impl<'a> ConstraintResolver<'a> {
         // then return  enum of all split paths and their deepest.
         // Could catch the deepest depth during typresolver at some point
         //
-        // For now just traverse down and after one report terminate :(
+        // Could theoretically just
 
         // Need to walk down the tree for proper assesment since something like
-        // `x: bool [(self + 1) == 3]` is possible due to `self` + 1 being one level down.
+        // `x: bool [(self + 1) == 3]` would be missed unless the lhs was traversed which would
+        // expose the invalid `self + 1`
         match &cond_expr.expr_hir {
             ExprHir::Unary { op, operand } => {
+                // has_valid_root &= matches!(op, UnaryOp::Not);
+
                 let operand_expr = &self.compiler.exprs[*operand];
                 if !operand_expr.expr_hir.is_self() {
                     // Warn if a const val is present? Maybe not
 
                     // Check if `self` is anywhere down tree
-                    return self.check_cond(parent_ty_id, parent_span, *operand, env);
+                    self.check_cond_inner(
+                        parent_ty_id,
+                        parent_span,
+                        *operand,
+                        env,
+                        preset_errs,
+                        false,
+                    );
+                    return res;
                 }
 
                 if !typechecker::check_unary_op_aligns_with_ty(
@@ -1405,14 +1351,26 @@ impl<'a> ConstraintResolver<'a> {
                         env.region.src_id,
                         span,
                     );
-                    let preset_err = PresetErr::General(builder);
-                    return Err(preset_err.into());
+                    preset_errs.push(PresetErr::General(builder));
                 }
 
-                self.check_cond(parent_ty_id, parent_span, *operand, env)?;
-                Ok(())
+                self.check_cond_inner(parent_ty_id, parent_span, *operand, env, preset_errs, false);
             }
             ExprHir::BinaryExpr { lhs, op, rhs } => {
+                // has_valid_root &= matches!(
+                //     op,
+                //     BinaryOp::Greater
+                //         | BinaryOp::GreaterOrEq
+                //         | BinaryOp::Less
+                //         | BinaryOp::LessOrEq
+                //         | BinaryOp::EqTo
+                //         | BinaryOp::NotEq
+                //         | BinaryOp::Or
+                //         | BinaryOp::And
+                //         | BinaryOp::BitAnd
+                //         | BinaryOp::BitOr
+                // );
+
                 let lhs_expr = &self.compiler.exprs[*lhs];
                 let rhs_expr = &self.compiler.exprs[*rhs];
 
@@ -1421,8 +1379,9 @@ impl<'a> ConstraintResolver<'a> {
 
                 // Check if `self` is anywhere down tree
                 if !lhs_is_self && !rhs_is_self {
-                    self.check_cond(parent_ty_id, parent_span, *lhs, env)?;
-                    return self.check_cond(parent_ty_id, parent_span, *rhs, env);
+                    self.check_cond_inner(parent_ty_id, parent_span, *lhs, env, preset_errs, false);
+                    self.check_cond_inner(parent_ty_id, parent_span, *rhs, env, preset_errs, false);
+                    return res;
                 }
 
                 let target_ty_id = if lhs_is_self {
@@ -1465,257 +1424,42 @@ impl<'a> ConstraintResolver<'a> {
                         env.region.src_id,
                         span,
                     );
-                    let preset_err = PresetErr::General(builder);
-                    return Err(preset_err.into());
+                    preset_errs.push(PresetErr::General(builder));
                 }
 
-                // Maybe we should just collect more errs
-                self.check_cond(parent_ty_id, parent_span, *lhs, env)?;
-                self.check_cond(parent_ty_id, parent_span, *rhs, env)?;
-                Ok(())
+                self.check_cond_inner(parent_ty_id, parent_span, *lhs, env, preset_errs, false);
+                self.check_cond_inner(parent_ty_id, parent_span, *rhs, env, preset_errs, false);
             }
-            //TODO: Can check these as well
-            ExprHir::Call { .. }
-            | ExprHir::Array(_)
-            | ExprHir::Tuple(_)
-            | ExprHir::Index { .. }
+            ExprHir::Call { caller: _, args } => {
+                for arg in args {
+                    self.check_cond_inner(parent_ty_id, parent_span, *arg, env, preset_errs, false);
+                }
+            }
+            ExprHir::Array(elems) | ExprHir::Tuple(elems) => {
+                for elem in elems {
+                    self.check_cond_inner(
+                        parent_ty_id,
+                        parent_span,
+                        *elem,
+                        env,
+                        preset_errs,
+                        false,
+                    );
+                }
+            }
+            ExprHir::Index {
+                base,
+                idx,
+                bracket_span: _,
+            } => {
+                self.check_cond_inner(parent_ty_id, parent_span, *base, env, preset_errs, false);
+                self.check_cond_inner(parent_ty_id, parent_span, *idx, env, preset_errs, false);
+            }
             // Check not needed for these since they either already sent an err at `TypeResolver` or
             // cannot have a `self` related error
-            | ExprHir::Self_
-            | ExprHir::LiteralVal(_)
-            | ExprHir::Var(_) => Ok(()),
+            ExprHir::Self_ | ExprHir::LiteralVal(_) | ExprHir::Var(_) => {}
         }
-
-        // I think we do need to go inside the exp_hirs and check for self, unless we want to store
-        // that as flags (store it as flags)
-        // todo!()
-        //
-        // // if visited.contains(&field.ty_id) {
-        // //     if spanned_directive.arg.has_restrictions() {
-        // //         let name = self.interner.extract_utf8_str(symbol.name_id );
-        // //
-        // //         let msg = format!(
-        // //             "The type `{name}` cannot have `#{}` applied due to recursively relying on itself satisfying the argument",
-        // //             spanned_directive.arg
-        // //         );
-        // //
-        // //         return Err(SemanticError::General(
-        // //             msg,
-        // //             vec![spanned_directive.span, active_span],
-        // //         ));
-        // //     }
-        // match &cond_expr.expr_hir {
-        //     ExprHir::Call { caller: callee_expr_id, args: arg_expr_ids } => {
-        //         let callee = &self.compiler.exprs[callee_expr_id ];
-        //         let ty = &self.compiler.types[callee.ty_id ].ty;
-        //
-        //         match ty {
-        //             Type::Func(func_def) => {
-        //                 if !func_def.is_callable {
-        //                     let msg = "Predicate keywords cannot use parameters".to_string();
-        //                     return Err(vec![SemanticError::General(msg, vec![cond_expr.span])]);
-        //                 }
-        //
-        //                 // Top level functions or predicates used within type constraints must
-        //                 // evaluate to a boolean
-        //                 let ret_type = &self.compiler.types[func_def.ret_type ].ty;
-        //
-        //                 if let Type::BuiltinType(BuiltinType::Bool) = ret_type {
-        //                     // Maybbe tturrnrn in tot a fucntinson
-        //                     if let Err(preset_err) = self.check_arg_constraints(
-        //                         parent_ty_id,
-        //                         parent_span,
-        //                         cond_expr_id,
-        //                         arg_expr_ids,
-        //                         &func_def.arg_constraints,
-        //                     ) {
-        //                         return Err(preset_err);
-        //                     };
-        //
-        //                     match constraints::check_type_constraint(
-        //                         self.compiler,
-        //                         parent_ty_id,
-        //                         parent_span,
-        //                         cond_expr.span,
-        //                         &mut Vec::new(),
-        //                         func_def.type_constraints,
-        //                     ) {
-        //                         Ok(_) => Ok(()),
-        //                         Err(preset_err) => return Err(vec![preset_err]),
-        //                     }
-        //                 } else {
-        //                     let msg = "Top level functions or predicates used within type constraint blocks must evaluate to a boolean"
-        //                         .to_string();
-        //                     Err(vec![SemanticError::General(msg, vec![cond_expr.span])])
-        //                 }
-        //             }
-        //             Type::Alias(alias_def) => {
-        //                 let mut preset_errs: Vec<SemanticError> = Vec::new();
-        //
-        //                 // Checking the arguments given in the call against the arg constraints of
-        //                 // the alias
-        //                 if let Err(preset_err) = self.check_arg_constraints(
-        //                     parent_ty_id,
-        //                     parent_span,
-        //                     cond_expr_id,
-        //                     arg_expr_ids,
-        //                     &alias_def.arg_constraints,
-        //                 ) {
-        //                     return Err(preset_err);
-        //                 };
-        //
-        //                 // Checking if say, ch: char, aligns with each condition given. Where, is
-        //                 // is_empty was used it would not be a `Collection` type, but if
-        //                 // `is_whitespace` was used it would be fine
-        //                 // for inner_cond_expr_id in &alias_def.conds {
-        //
-        //                 //WARN: I think this is wrong
-        //                 for inner_cond_expr_id in &alias_def.conds {
-        //                     if let Err(mut preset_err) =
-        //                         self.check_cond(parent_ty_id, parent_span, *inner_cond_expr_id, env)
-        //                     {
-        //                         preset_errs.append(&mut preset_err);
-        //                     }
-        //                 }
-        //
-        //                 // Checking the parameter's type constraints, if present, against the
-        //                 // corresponding argument
-        //                 for (i, param) in alias_def.params.iter().enumerate() {
-        //                     let constraint_flags =
-        //                         match self.compiler.types[param.ty_id ].ty {
-        //                             Type::Constrained(constraint) => constraint,
-        //                             // Type::BuiltinType(builtin_type) => todo!(),
-        //                             // Type::Struct(struct_def) => todo!(),
-        //                             // Type::Enum(enum_def) => todo!(),
-        //                             // Type::Func(func_def) => todo!(),
-        //                             // Type::Alias(alias_def) => todo!(),
-        //                             // Type::TypeDef(type_def) => todo!(),
-        //                             // Type::Unknown => todo!(),
-        //                             _ => unimplemented!("not yet"),
-        //                         };
-        //
-        //                     let arg_expr_id = arg_expr_ids[i];
-        //                     let arg_ty_id = &self.compiler.exprs[arg_expr_id ].ty_id;
-        //
-        //                     dbg!(&self.compiler.types[arg_ty_id ]);
-        //                     panic!();
-        //
-        //                     if let Err(preset_err) = constraints::check_type_constraint(
-        //                         self.compiler,
-        //                         *arg_ty_id,
-        //                         parent_span,
-        //                         cond_expr.span,
-        //                         &mut Vec::new(),
-        //                         constraint_flags,
-        //                     ) {
-        //                         preset_errs.push(preset_err);
-        //                     }
-        //                 }
-        //
-        //                 if !preset_errs.is_empty() {
-        //                     return Err(preset_errs);
-        //                 }
-        //
-        //                 Ok(())
-        //             }
-        //             Type::BuiltinType(builtin_type) => todo!(),
-        //             Type::Struct(struct_def) => todo!(),
-        //             Type::Enum(enum_def) => todo!(),
-        //             Type::TypeDef(type_def) => todo!(),
-        //             Type::Unknown => todo!(),
-        //             Type::Constrained(type_constraint) => todo!(),
-        //         }
-        //     }
-        //     // Ok
-        //     ExprHir::Var(sym_id) => {
-        //         let sym = &self.compiler.symbols[sym_id ];
-        //         match sym.kind {
-        //             SymbolKind::Type(ty_id) => match &self.compiler.types[ty_id ].ty
-        //             {
-        //                 Type::Func(func_def) => {
-        //                     // Anything used in a condition must return a boolean
-        //                     let ret_type = &self.compiler.types[func_def.ret_type ].ty;
-        //
-        //                     if let Type::BuiltinType(BuiltinType::Bool) = ret_type {
-        //                         // self.check_arg_constraints(
-        //                         //     cond_expr_id,
-        //                         //     &[],
-        //                         //     &func_def.arg_constraints,
-        //                         //     func_def.kind,
-        //                         // )?;
-        //
-        //                         match constraints::check_type_constraint(
-        //                             self.compiler,
-        //                             parent_ty_id,
-        //                             parent_span,
-        //                             cond_expr.span,
-        //                             &mut Vec::new(),
-        //                             func_def.type_constraints,
-        //                         ) {
-        //                             Ok(_) => Ok(()),
-        //                             Err(preset_err) => Err(vec![preset_err]),
-        //                         }
-        //                     } else {
-        //                         let msg =
-        //                             "Every value within a condition must be a boolean".to_string();
-        //                         Err(vec![SemanticError::General(msg, vec![cond_expr.span])])
-        //                     }
-        //
-        //                     // We need to know if it matches the type given, but only if we are
-        //                     // matching against something that isn't an alias or another function
-        //                     // since that of course wouldn't match.
-        //                 }
-        //                 Type::BuiltinType(builtin_type) => todo!(),
-        //                 Type::Struct(struct_def) => todo!(),
-        //                 Type::Unknown => todo!(),
-        //                 Type::Enum(enum_def) => todo!(),
-        //                 Type::Alias(alias_def) => todo!(),
-        //                 Type::TypeDef(type_def) => unreachable!("Not syntactically possible"),
-        //                 Type::Constrained(type_constraint) => todo!(),
-        //             },
-        //             SymbolKind::Val(_) | SymbolKind::Unknown => {
-        //                 let ty_id = &self.compiler.val_infos[cond_expr.val_info_id].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(BuiltinType::Bool) = ty {
-        //                     Ok(())
-        //                 } else {
-        //                     // Confusing?
-        //                     let msg = "Top level values used within type constraint blocks must evaluate to a boolean"
-        //                         .to_string();
-        //                     Err(vec![SemanticError::General(msg, vec![cond_expr.span])])
-        //                 }
-        //             }
-        //             SymbolKind::Module(module_id) => {}
-        //         }
-        //     }
-        //     // Only `BinaryExpr` can actually evaluate to a boolean here, just re-using the logic
-        //     ExprHir::BinaryExpr { .. } | ExprHir::Unary { .. } | ExprHir::Default(..) => {
-        //         let ty_id = &self.compiler.val_infos[cond_expr.val_info_id].ty_id;
-        //         let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //         if let Type::BuiltinType(BuiltinType::Bool) = ty {
-        //             Ok(())
-        //         } else {
-        //             Err(vec![SemanticError::General(
-        //                 "Top level expressions used within type constraint blocks must evaluate to a boolean".to_string(),
-        //                 vec![cond_expr.span],
-        //             )])
-        //         }
-        //     }
-        //     ExprHir::Val(_) => {
-        //         let ty_id = &self.compiler.val_infos[cond_expr.val_info_id].ty_id;
-        //         let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //         if let Type::BuiltinType(BuiltinType::Bool) = ty {
-        //             Ok(())
-        //         } else {
-        //             let msg =
-        //                 "Top level values used within type constraint blocks must evaluate to a boolean".to_string();
-        //             Err(vec![SemanticError::General(msg, vec![cond_expr.span])])
-        //         }
-        //     }
-        // }
+        res
     }
 
     // This should really send signals
@@ -1958,269 +1702,10 @@ impl<'a> ConstraintResolver<'a> {
             }
         }
     }
-    // Maybe alias specific method not needed since alias is just a wrapper for calling multiple
-    // functions
-    // Maybe we should have continue on success so that the cconstraint can immediately be reported
-    // rather than inlined same code
+}
 
-    /// Returns a tuple with the collected errors, and a boolean to decide error reporting
-    /// continuation on `Err`
-    // TODO: Can be simplified eventually
-    // Need to redo this so that it accounts for the constraints, not just builtin types
-    //
-    // Wow. This code is horrible. I don't think a model could come up with something this bad it's
-    // almost beautiful. Amazing.
-    fn check_arg_constraints(
-        &self,
-        parent_ty_id: TypeId,
-        parent_span: SourceSpan,
-        cond_expr_id: ExprId,
-        expr_id_args: &[ExprId],
-        arg_constraints: &[FuncArgTypeConstraint],
-        // Maybe a more explicit state of Recoverabilitiy as an enum of some sort would be better
-        // eventually or at least a wrapper
-    ) -> Result<(), PresetErrReturn> {
-        let mut preset_errs: Vec<PresetErr> = Vec::new();
-        todo!();
-        // for constraint in arg_constraints {
-        //     match constraint {
-        //         ArgConstraint::ArgCount(arg_count_constraint) => {
-        //             let found_arg_count = expr_id_args.len() as u32;
-        //
-        //             if found_arg_count != *arg_count_constraint {
-        //                 let mut spans: Vec<SourceSpan> = expr_id_args
-        //
-        //                     .iter()
-        //                     .map(|ex_id| self.compiler.exprs[ex_id ].span)
-        //                     .collect();
-        //
-        //                 if spans.is_empty() {
-        //                     let cond_span = &self.compiler.exprs[cond_expr_id ].span;
-        //                     spans.push(*cond_span);
-        //                 }
-        //
-        //                 preset_errs.push(SemanticError::ArgCountMismatch(
-        //                     *constraint,
-        //                     found_arg_count,
-        //                     spans,
-        //                 ));
-        //
-        //                 // Going further would likely lead to misleading errors
-        //                 return Err(preset_errs);
-        //             }
-        //         }
-        //         ArgConstraint::MatchingArgumentTypes => {
-        //             // If no arguments then it innately succeeds
-        //             let req_expr_id = match expr_id_args.first() {
-        //                 Some(id) => id,
-        //                 None => continue,
-        //             };
-        //
-        //             let req_ty_id = self.compiler.exprs[req_expr_id ].ty_id;
-        //
-        //             for expr_id in expr_id_args.iter().skip(1) {
-        //                 let other_ty_id = self.compiler.exprs[expr_id ].ty_id;
-        //
-        //                 if !crate::resolvers::typechecker::is_same_ty(
-        //                     &self.compiler.types,
-        //                     req_ty_id,
-        //                     other_ty_id,
-        //                 ) {
-        //                     let req_span = self.compiler.exprs[req_expr_id ].span;
-        //                     let other_span = self.compiler.exprs[expr_id ].span;
-        //
-        //                     let ty = &self.compiler.types[req_ty_id ].ty;
-        //
-        //                     preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                         *constraint,
-        //                         ty.to_fmt(),
-        //                         vec![req_span, other_span],
-        //                     ));
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::Numeric => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(builtin_ty) = ty {
-        //                     if !builtin_ty.kind().is_numeric() {
-        //                         let span = self.compiler.exprs[expr_id ].span;
-        //
-        //                         preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                             *constraint,
-        //                             ty.to_fmt(),
-        //                             vec![span],
-        //                         ));
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::Integer => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(builtin_ty) = ty {
-        //                     if !builtin_ty.kind().is_integer() {
-        //                         let span = self.compiler.exprs[expr_id ].span;
-        //
-        //                         preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                             *constraint,
-        //                             ty.to_fmt(),
-        //                             vec![span],
-        //                         ));
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::Float => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(builtin_ty) = ty {
-        //                     if !builtin_ty.kind().is_float() {
-        //                         let span = self.compiler.exprs[expr_id ].span;
-        //
-        //                         preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                             *constraint,
-        //                             ty.to_fmt(),
-        //                             vec![span],
-        //                         ));
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::Str => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(builtin_ty) = ty {
-        //                     if builtin_ty.kind() != BuiltinTypeKind::Str {
-        //                         let span = self.compiler.exprs[expr_id ].span;
-        //
-        //                         preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                             *constraint,
-        //                             ty.to_fmt(),
-        //                             vec![span],
-        //                         ));
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::CharacterMappable => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(builtin_ty) = ty {
-        //                     if !builtin_ty.kind().is_character_mappable() {
-        //                         let span = self.compiler.exprs[expr_id ].span;
-        //
-        //                         preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                             *constraint,
-        //                             ty.to_fmt(),
-        //                             vec![span],
-        //                         ));
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::Bool => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 if let Type::BuiltinType(builtin_ty) = ty {
-        //                     if builtin_ty.kind() != BuiltinTypeKind::Bool {
-        //                         let span = self.compiler.exprs[expr_id ].span;
-        //
-        //                         preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                             *constraint,
-        //                             ty.to_fmt(),
-        //                             vec![span],
-        //                         ));
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //         ArgConstraint::Variadic | ArgConstraint::DynType => (),
-        //         ArgConstraint::Comparable => {
-        //             for expr_id in expr_id_args {
-        //                 let ty_id = &self.compiler.exprs[expr_id ].ty_id;
-        //                 // let ty = &self.compiler.types[ty_id ].ty;
-        //
-        //                 let expr_span = self.compiler.exprs[expr_id ].span;
-        //                 let cond_span = self.compiler.exprs[cond_expr_id ].span;
-        //
-        //                 if let Err(preset_err) = constraints::check_type_constraint(
-        //                     self.compiler,
-        //                     *ty_id,
-        //                     expr_span,
-        //                     cond_span,
-        //                     &mut Vec::new(),
-        //                     TypeBoundaryFlags::new(TypeBoundary::Comparable.to_u64()),
-        //                 ) {
-        //                     preset_errs.push(preset_err);
-        //                 };
-        //                 todo!("TOdol");
-        //
-        //                 // dbg!(ty);
-        //                 // match ty {
-        //                 //     Type::BuiltinType(builtin_ty) => {
-        //                 //         if !builtin_ty.kind().is_comparable() {
-        //                 //             let span = self.compiler.exprs[expr_id ].span;
-        //                 //
-        //                 //             preset_errs.push(SemanticError::FuncConstraintMismatch(
-        //                 //                 *constraint,
-        //                 //                 ty.to_fmt(),
-        //                 //                 vec![span],
-        //                 //             ));
-        //                 //         }
-        //                 //     }
-        //                 //     Type::Struct(struct_def) => todo!(),
-        //                 //     Type::Enum(enum_def) => todo!(),
-        //                 //     Type::Func(func_def) => todo!(),
-        //                 //     Type::Alias(alias_def) => todo!(),
-        //                 //     Type::TypeDef(type_def) => todo!(),
-        //                 //     Type::Constrained(type_constraint_flags) => todo!(),
-        //                 //     Type::Unknown => todo!(),
-        //                 // }
-        //             }
-        //         }
-        //         // Should be more constrsaint based
-        //         ArgConstraint::SameTypeAsSelf => {
-        //             let parent_ty = &self.compiler.types[parent_ty_id ];
-        //             for expr_id in expr_id_args.iter().skip(1) {
-        //                 let other_ty_id = self.compiler.exprs[expr_id ].ty_id;
-        //                 let types = &self.compiler.types;
-        //                 let ty = &types[parent_ty_id ];
-        //                 dbg!(ty);
-        //
-        //                 panic!();
-        //                 if !crate::resolvers::typechecker::is_same_ty(
-        //                     types,
-        //                     parent_ty_id,
-        //                     other_ty_id,
-        //                 ) {
-        //                     let other_span = self.compiler.exprs[expr_id ].span;
-        //                     let msg = "Must be the same type as `self`".to_string();
-        //
-        //                     preset_errs
-        //                         .push(SemanticError::General(msg, vec![parent_span, other_span]));
-        //                 }
-        //             }
-        //         }
-        //     }
-        // }
-        //
-        // if !preset_errs.is_empty() {
-        //     return Err(preset_errs);
-        // }
-        //
-        // Ok(())
-    }
+enum CheckCondResult {
+    /// What it evaluated to instead of the expected `bool`
+    InvalidRoot(TypeId),
+    Valid,
 }

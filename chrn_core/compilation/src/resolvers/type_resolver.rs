@@ -3817,12 +3817,9 @@ impl<'res> TypeResolver<'res> {
 
                             return Err(PresetErr::General(src_diag).into());
                         }
-                        // NOTE: Symbols can't resolve to an extern type, it's something built-in
-                        // to.
-                        SymbolKind::ExternType(_) => {
-                            // Ok buddy
-                            unreachable!()
-                        }
+                        // NOTE: Symbols can't resolve to an extern type, it's
+                        // something built-in to.
+                        SymbolKind::ExternType(_) => unreachable!(),
                     };
 
                     self.compiler.exprs.push(resolved_expr);
@@ -4083,13 +4080,17 @@ impl<'res> TypeResolver<'res> {
                 let (ty_id, const_val_id) = if let Some((ty_id, Some(val_id))) = resolved {
                     (ty_id, Some(val_id))
                 } else {
+                    let inferred_ty = inference::infer_type_from_unary_op(unary.op);
+                    let info = BuiltinTypeInfo::new(inferred_ty);
+                    // This was what was supposed to be true when first creating the deferred system
+                    // but assignment doesn't EXACTLY work like this ALL the time which is why it's
+                    // not always true. Need to specify when and why.
                     //FIX:
-                    // Need to have this explanation somewhere general, but the reason this makes a
-                    // new unknown type instead of pointing to CORE_UNKNOWN is that only types we
-                    // know have to be built-in, or can't be deferred, can use the known built-in.
-                    // For example, if - wait why is this required built-in not pointing to unknown
-                    // then?
-                    let ty_info = TypeInfo::new(Type::Unknown, ctx.env.current_mod);
+                    // Pushes instead of pointing to a known `TypeId` like `CORE_UNKNOWN` because
+                    // depending on if more type info is found the actual type id location will be
+                    // mutated. We don't want to mutate the reserved builtin locations hence we are
+                    // allocating.
+                    let ty_info = TypeInfo::new(Type::BuiltinTypeInfo(info), ctx.env.current_mod);
                     (self.compiler.push_ty(ty_info), None)
                 };
 

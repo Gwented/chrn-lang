@@ -2,8 +2,8 @@ use chrn_utils::id_types::{TypeId, ValueId};
 use lang::types::builtins::BuiltinType;
 
 use crate::{
-    parser::ast::ast_concepts::BinaryOp,
     chrn_compiler::{ChrnCompiler, compiler_consts},
+    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     semantic::{
         hir::hir_concepts::{BuiltinTypeInfo, Type, TypeInfo},
         values::{CONST_VALUE_EXPECTED, Value},
@@ -121,5 +121,12 @@ pub(crate) fn infer_type_from_binary_op(
         BinaryOp::BitRightShift | BinaryOp::BitLeftShift | BinaryOp::BitXor => {
             Some(compiler_consts::CORE_I64)
         }
+    }
+}
+
+pub(crate) fn infer_type_from_unary_op(op: UnaryOp) -> BuiltinType {
+    match op {
+        UnaryOp::Not => BuiltinType::Bool,
+        UnaryOp::Negate | UnaryOp::BitNot => BuiltinType::I64,
     }
 }

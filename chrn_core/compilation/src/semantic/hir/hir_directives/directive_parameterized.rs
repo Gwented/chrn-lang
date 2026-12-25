@@ -28,7 +28,7 @@ pub struct DirectiveParameterizedHir {
     // Is spanned so that it at least captures the "()" if there are no args for err reporting
     /// Arguments in this directive
     pub sp_args: SpannedContainer<Vec<ExprId>>,
-    /// Is `Option` to denote being resolved as an actual directive or just an invalid identifier.
+    /// `None` after `TypeResolver` implies an invalid directive
     pub class: Option<DirectiveClass>,
 }
 

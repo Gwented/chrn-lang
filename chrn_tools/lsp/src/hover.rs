@@ -106,7 +106,7 @@ pub fn compute_hover(
                 && let Some(&ty_id) = state.self_types.get(&token.span.start)
             {
                 let ty = format_declared_type(compiler, &state.interner, ty_id);
-                doc.compose_with_signature(&format!("self: {ty}"))
+                format!("**self**: {ty}\n\n{}", doc.compose_description())
             } else {
                 doc.compose()
             }

@@ -1,6 +1,6 @@
 use super::helpers::*;
-use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::chrn_compiler::helpers::core_helpers::core_helpers_dataset::core_instantiation_reservations;
+use crate::parser::ast::ast_concepts::BinaryOp;
 use crate::semantic::arbitraries::{
     ArbitraryFloatKind, float_from_f64, int_from_i32, int_from_u32,
 };
@@ -519,11 +519,7 @@ fn deferred_arithmetic_errors_label_both_operands() {
         assert_eq!(diagnostic.annotations.len(), operands.len());
         for (annotation, operand) in diagnostic.annotations.iter().zip(operands) {
             let start = src.find(operand).unwrap() as u32;
-            let span = SourceSpan::new(
-                SourceRegionId::new(0),
-                start,
-                start + operand.len() as u32,
-            );
+            let span = SourceSpan::new(SourceRegionId::new(0), start, start + operand.len() as u32);
             assert_eq!(annotation.kind, AnnotationKind::Primary);
             assert_eq!(annotation.span, span, "{src}: {operand}");
         }
@@ -789,4 +785,192 @@ fn arbitrary_ops_cross_tier_pipeline_test() {
         eval("let X = 9223372036854775807 + 1"),
         Value::ArbitraryInt(ArbitraryIntKind::U64(value)) if value == 1u64 << 63
     ));
+}
+
+fn check_cond_error_slices(text: &str) -> Vec<(String, String)> {
+    let resolution = resolve_single_module(text, Stage::Constraint);
+    resolution
+        .cn
+        .diags
+        .iter()
+        .map(|diag| {
+            let span = diag.annotations[0].span;
+            let slice = text[span.range_exclusive_usize()].to_string();
+            (diag.core_msg.clone(), slice)
+        })
+        .collect()
+}
+
+#[test]
+fn check_cond_valid_self_usages_emit_no_constraint_errors() {
+    let valid_cases = [
+        ("unary not on bool", "front->\n    a: bool [!self]\n"),
+        ("unary negate on i32", "front->\n    a: i32 [-self == 1]\n"),
+        ("unary bitnot on u8", "front->\n    a: u8 [~self == 0]\n"),
+        (
+            "binary arithmetic on i32",
+            "front->\n    a: i32 [(self + 1) == 3]\n",
+        ),
+        (
+            "binary eq on bool",
+            "front->\n    a: bool [self == false]\n",
+        ),
+        ("call arg", "front->\n    a: bool [assert(self == true)]\n"),
+        (
+            "array elem",
+            "front->\n    a: bool [[self == true, false][0]]\n",
+        ),
+        (
+            "tuple elem",
+            "front->\n    a: bool [(self, false) == (true, false)]\n",
+        ),
+        (
+            "index base",
+            "front->\n    a: i32 [[self + 1, 2][0] == 2]\n",
+        ),
+        (
+            "index idx",
+            "front->\n    a: i32 [[1, 2, 3][self + 1] == 2]\n",
+        ),
+    ];
+
+    for (label, text) in valid_cases {
+        let resolution = resolve_single_module(text, Stage::Constraint);
+        assert!(
+            resolution.ns.diags.is_empty()
+                && resolution.member.diags.is_empty()
+                && resolution.ty.diags.is_empty(),
+            "case `{label}` failed before constraint resolution: ns={:?}, member={:?}, ty={:?}",
+            resolution.ns.diags,
+            resolution.member.diags,
+            resolution.ty.diags
+        );
+        let msgs: Vec<&str> = resolution
+            .cn
+            .diags
+            .iter()
+            .map(|diag| diag.core_msg.as_str())
+            .collect();
+        assert!(
+            msgs.is_empty(),
+            "case `{label}` unexpectedly emitted constraint diagnostics: {msgs:?}"
+        );
+    }
+}
+
+#[test]
+fn check_cond_invalid_self_usages_emit_errors_for_each_expr_kind() {
+    let invalid_cases = [
+        (
+            "unary on bool",
+            "front->\n    a: bool [-self == 0]\n",
+            "type `bool` cannot apply `-`",
+        ),
+        (
+            "unary negate on u8",
+            "front->\n    a: u8 [-self == 0]\n",
+            "type `u8` cannot apply `-`",
+        ),
+        (
+            "binary on bool",
+            "front->\n    a: bool [(self + 1) == 3]\n",
+            "type `bool` cannot use operator `+`",
+        ),
+        (
+            "call arg",
+            "front->\n    a: bool [assert((self + 1) == 2)]\n",
+            "type `bool` cannot use operator `+`",
+        ),
+        (
+            "array elem",
+            "front->\n    a: bool [[false, self + 1][0]]\n",
+            "type `bool` cannot use operator `+`",
+        ),
+        (
+            "tuple elem",
+            "front->\n    a: bool [(false, self + 1) == (false, 2)]\n",
+            "type `bool` cannot use operator `+`",
+        ),
+        (
+            "index base",
+            "front->\n    a: bool [[self + 1][0] == 1]\n",
+            "type `bool` cannot use operator `+`",
+        ),
+        (
+            "index idx",
+            "front->\n    a: bool [[1, 2, 3][self + 1] == 1]\n",
+            "type `bool` cannot use operator `+`",
+        ),
+    ];
+
+    for (label, text, expected_msg) in invalid_cases {
+        let errors = check_cond_error_slices(text);
+        assert_eq!(
+            errors,
+            vec![(expected_msg.to_string(), "self".to_string())],
+            "case `{label}` produced unexpected constraint diagnostics"
+        );
+    }
+}
+
+#[test]
+fn check_cond_collects_multiple_self_errors_in_single_condition() {
+    let cases = [
+        (
+            "binary branches",
+            "front->\n    a: bool [((self + 1) == 2) && (-self == 0)]\n",
+            vec![
+                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
+            ],
+        ),
+        (
+            "binary lhs self still checks rhs",
+            "front->\n    a: bool [self + (-self)]\n",
+            vec![
+                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
+                (
+                    "conditions must evaluate to `bool`, found `ArbitraryInt`",
+                    "self + (-self)",
+                ),
+            ],
+        ),
+        (
+            "tuple elements",
+            "front->\n    a: bool [(self + 1, -self) == (1, 0)]\n",
+            vec![
+                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
+            ],
+        ),
+        (
+            "array elements",
+            "front->\n    a: bool [[self + 1, -self][0] == 1]\n",
+            vec![
+                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
+            ],
+        ),
+        (
+            "index base and idx",
+            "front->\n    a: bool [[self + 1][-self] == 1]\n",
+            vec![
+                ("type `bool` cannot use operator `+`", "self"),
+                ("type `bool` cannot apply `-`", "self"),
+            ],
+        ),
+    ];
+
+    for (label, text, expected) in cases {
+        let errors = check_cond_error_slices(text);
+        let expected: Vec<(String, String)> = expected
+            .into_iter()
+            .map(|(msg, slice)| (msg.to_string(), slice.to_string()))
+            .collect();
+        assert_eq!(
+            errors, expected,
+            "case `{label}` produced unexpected constraint diagnostics"
+        );
+    }
 }

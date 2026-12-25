@@ -323,7 +323,7 @@ impl BinaryOp {
         }
     }
 
-    pub fn is_bool_op(&self) -> bool {
+    pub fn can_be_bool_op(&self) -> bool {
         match self {
             BinaryOp::Less
             | BinaryOp::GreaterOrEq
@@ -331,13 +331,13 @@ impl BinaryOp {
             | BinaryOp::And
             | BinaryOp::Or
             | BinaryOp::EqTo
+            | BinaryOp::BitAnd
             | BinaryOp::NotEq => true,
             BinaryOp::Add
             | BinaryOp::Sub
             | BinaryOp::Mult
             | BinaryOp::Div
             | BinaryOp::BitOr
-            | BinaryOp::BitAnd
             | BinaryOp::BitRightShift
             | BinaryOp::BitLeftShift
             | BinaryOp::BitXor

@@ -1552,8 +1552,9 @@ fn parse_primary(
             let start = ctx.advance_span().start;
             let expr = parse_expr(ctx, 0, budget, interner)?;
 
-            //TODO: Should point to rest of beginning group in diagnostic. General parsing err msg issue.
-            let (expr, tuple_or_group_str) = if ctx.peek_tok() == Token::Comma {
+            // Is `mut` due to minor spanning err being present otherwise such as missing the
+            // closing paren
+            let (mut expr, tuple_or_group_str) = if ctx.peek_tok() == Token::Comma {
                 let mut elems = vec![expr];
                 while ctx.peek_tok() == Token::Comma {
                     ctx.advance_tok();
@@ -1582,6 +1583,9 @@ fn parse_primary(
                 ),
                 interner,
             )?;
+
+            let end = ctx.peek_behind(1).span.end;
+            expr.span = SourceSpan::new(ctx.region.self_id, start, end);
 
             Ok(expr)
         }
