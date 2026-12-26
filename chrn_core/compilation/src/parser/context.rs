@@ -418,7 +418,12 @@ impl<'a> ParserContext<'a> {
                 _ => changed = false,
             },
             SemanticSituation::UnexpectedToken => changed = false,
-            SemanticSituation::TypeBinding => changed = false,
+            SemanticSituation::TypeBinding => match evidence.found.tok {
+                Token::Keyword(Keyword::Self_) => {
+                    builder = builder.add_help("`self` must be used in condition blocks");
+                }
+                _ => changed = false,
+            },
             SemanticSituation::ValueBinding => changed = false,
             SemanticSituation::DirectiveParsing => match evidence.found.tok {
                 Token::Id(TokenIdent { name_id: id, .. }) => {

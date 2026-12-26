@@ -1362,18 +1362,6 @@ impl<'a> ConstraintResolver<'a> {
                 let lhs_is_self = lhs_expr.expr_hir.is_self();
                 let rhs_is_self = rhs_expr.expr_hir.is_self();
 
-                // BUG:
-                // Should we do this in TypeResolver for all checks regardless of if both have values?
-                // Constraint picking this up doesn't seem to make too much sense since we KNOW the
-                // type of `self`, we just need to check. How do we best cache it though so we don't
-                // just keep doing it? It's not expensive tbf
-                // dbg!(typechecker::check_binary_op_aligns_with_ty(
-                //     self.compiler,
-                //     lhs_expr.ty_id,
-                //     *op,
-                //     rhs_expr.ty_id
-                // ));
-
                 // Check if `self` is anywhere down tree
                 if !lhs_is_self && !rhs_is_self {
                     self.check_cond_inner(parent_ty_id, parent_span, *lhs, env, preset_errs, false);

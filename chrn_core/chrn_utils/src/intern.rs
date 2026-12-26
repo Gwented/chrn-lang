@@ -11,6 +11,8 @@ use crate::{
 // Needs to be moved but fine here for now
 tag_decl!(UTF8Tag, MaybeUTF8Tag,);
 
+// I don't think this should be `InternedIdUTF8` by default. We KNOW each of these ARE utf8 tagged
+// anyways so are we gaining that much from then forcing another tag?
 pub const INTERNED_SELF: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(0));
 pub const INTERNED_STRUCT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(1));
 pub const INTERNED_ENUM: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(2));
@@ -138,20 +140,25 @@ pub const INTERNED_SQRT_3: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(
 pub const INTERNED_SIGN_BITS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(124));
 pub const INTERNED_EXPONENT_BITS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(125));
 pub const INTERNED_SIGNIFICAND_BITS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(126));
-pub const INTERNED_STORED_SIGNIFICAND_BITS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(127));
+pub const INTERNED_STORED_SIGNIFICAND_BITS: InternedIdUTF8 =
+    InternedIdUTF8::new(InternedId::new(127));
 pub const INTERNED_EXPONENT_BIAS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(128));
 pub const INTERNED_MIN_NORMAL_EXPONENT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(129));
 pub const INTERNED_MAX_NORMAL_EXPONENT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(130));
-pub const INTERNED_MIN_SUBNORMAL_EXPONENT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(131));
+pub const INTERNED_MIN_SUBNORMAL_EXPONENT: InternedIdUTF8 =
+    InternedIdUTF8::new(InternedId::new(131));
 pub const INTERNED_NUL: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(132));
 pub const INTERNED_SPACE_UPPER: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(133));
 pub const INTERNED_TAB_UPPER: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(134));
 pub const INTERNED_NEWLINE_UPPER: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(135));
-pub const INTERNED_CARRIAGE_RETURN_UPPER: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(136));
-pub const INTERNED_REPLACEMENT_CHARACTER_UPPER: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(137));
+pub const INTERNED_CARRIAGE_RETURN_UPPER: InternedIdUTF8 =
+    InternedIdUTF8::new(InternedId::new(136));
+pub const INTERNED_REPLACEMENT_CHARACTER_UPPER: InternedIdUTF8 =
+    InternedIdUTF8::new(InternedId::new(137));
 pub const INTERNED_TAB_VALUE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(138));
 pub const INTERNED_NEWLINE_VALUE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(139));
-pub const INTERNED_CARRIAGE_RETURN_VALUE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(140));
+pub const INTERNED_CARRIAGE_RETURN_VALUE: InternedIdUTF8 =
+    InternedIdUTF8::new(InternedId::new(140));
 pub const INTERNED_UTF8_MAX_BYTES: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(141));
 pub const INTERNED_UTF8_MIN_BYTES: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(142));
 pub const INTERNED_UTF8_MAX_BITS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(143));

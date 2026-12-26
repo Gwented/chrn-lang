@@ -1848,9 +1848,6 @@ fn parse_type_expr(
         t => {
             ctx.advance_tok();
 
-            //TODO: Maybe it should return a boolean instead since, if the token is not known, it gets
-            // `{}` around it anyways, so it's more so, the caller may or may not care about it
-            // having an identifier, not that it can't format it
             let fmt_tok = parse_fmt::fmt_tok(t, interner);
 
             ctx.report_template(

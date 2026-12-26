@@ -4663,12 +4663,13 @@ impl<'res> TypeResolver<'res> {
             return Ok(BinaryResolution::Pending(ty_id_opt));
         }
 
-        let lhs_const_val_id = lhs_expr.const_val_id(compiler);
-        let rhs_const_val_id = rhs_expr.const_val_id(compiler);
+        let lhs_const_val_id_opt = lhs_expr.const_val_id(compiler);
+        let rhs_const_val_id_opt = rhs_expr.const_val_id(compiler);
         let lhs_span = lhs_expr.meta.expect_user().span;
         let rhs_span = rhs_expr.meta.expect_user().span;
 
-        let (Some(lhs_const_val_id), Some(rhs_const_val_id)) = (lhs_const_val_id, rhs_const_val_id)
+        let (Some(lhs_const_val_id), Some(rhs_const_val_id)) =
+            (lhs_const_val_id_opt, rhs_const_val_id_opt)
         else {
             //TODO: Just ret ty eventually pleasee with the error thank you
             //Err(Option<TypeId>, PresetErrReturn)
@@ -4688,6 +4689,18 @@ impl<'res> TypeResolver<'res> {
                     op,
                 };
                 return Err(PresetErr::Math(math_err).into());
+            }
+
+            // Should probably delegate to a set of functions where it just encapsulates these extra
+            // checks.
+            if let Some(rhs_const_val_id) = rhs_const_val_id_opt
+                && matches!(op, BinaryOp::BitLeftShift | BinaryOp::BitRightShift)
+            {
+                let rhs_const_val = &compiler.vals[rhs_const_val_id];
+                if !typechecker::is_valid_bitwise_rhs(rhs_const_val) {
+                    let math_err = MathError::InvalidShift { lhs_span, rhs_span };
+                    return Err(PresetErr::Math(math_err).into());
+                }
             }
 
             return Ok(BinaryResolution::Resolved(ty_id, None));

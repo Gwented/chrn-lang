@@ -7,7 +7,7 @@ pub mod typechecker_concepts;
 
 use chrn_utils::{
     arena::Arena,
-    id_types::{ExprId, SymbolId, TypeId, ValueId},
+    id_types::{ExprId, SymbolId, TypeId, ValueId, ValueInfoId},
     intern::Intern,
 };
 use lang::types::builtins::BuiltinType;
@@ -19,6 +19,7 @@ use crate::{
     parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     resolvers::typechecker::typechecker_concepts::{ExpectedKind, ExpectedKindType},
     semantic::{
+        arbitraries::{ArbitraryFloatKind, ArbitraryIntKind},
         hir::{
             hir_concepts::{Type, TypeInfo, TypeKind},
             hir_exprs::ExprHir,
@@ -517,6 +518,16 @@ pub fn check_binary_op_aligns_with_ty(
         (Type::TypeDef(_) | Type::Deferred(_), _) | (_, Type::TypeDef(_) | Type::Deferred(_)) => {
             unreachable!()
         }
+    }
+}
+
+// Need to check if the rhs in a bitwise is negative, which should err
+/// Catches `1 << -1` OR ` 1 >> -1`. Returns `true` if `rhs` is positive, `false` otherwise
+pub fn is_valid_bitwise_rhs(rhs: &Value) -> bool {
+    match rhs {
+        Value::ArbitraryInt(int) => *int >= ArbitraryIntKind::I64(0),
+        Value::ArbitraryFloat(float) => *float >= ArbitraryFloatKind::F64(0.0),
+        _ => false,
     }
 }
 
