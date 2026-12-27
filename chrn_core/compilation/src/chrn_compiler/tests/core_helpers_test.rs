@@ -658,7 +658,7 @@ fn startup_reservations_include_user_module_symbols() {
     let module = Module::new(
         InternedId::new(2).into_tagged::<UTF8Tag>(),
         Default::default(),
-        ModuleFlagMetadata::none(),
+        ModuleFlagMetadata::FLAG_DEFAULT,
         Default::default(),
         None,
         vec![import],

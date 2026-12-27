@@ -67,7 +67,7 @@ pub fn parse(
     // Output it's own summary? Does AstInfo hold a summary?
     let mut ast_info = AstInfo::with_capacities(speculated_items, 0);
 
-    let mut state = ParserState::new();
+    let mut state = ParserState::FLAG_DEFAULT;
     let budget = ParserBudget::new(
         chrn_utils::MAX_RECURSIVE_DEPTH,
         //WARN: UNUSED

@@ -74,41 +74,27 @@ impl Module {
 /// Metadata associated with `Module`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModuleFlagMetadata {
-    pub flags: u16,
+    flags: u16,
 }
 
 impl ModuleFlagMetadata {
+    pub const FLAG_DEFAULT: ModuleFlagMetadata = Self::new(1 << 0);
     /// Whether or not a module has identifiers in the global namespace
-    pub const FLAG_HAS_IMPLICIT_IDENTS: u16 = 1 << 1;
-    pub const FLAG_IS_INTRINSIC_MODULE: u16 = 1 << 2;
+    pub const FLAG_HAS_IMPLICIT_IDENTS: ModuleFlagMetadata = Self::new(1 << 1);
+    pub const FLAG_IS_INTRINSIC_MODULE: ModuleFlagMetadata = Self::new(1 << 2);
 
     pub const fn new(flags: u16) -> Self {
         Self { flags }
     }
 
-    /// Constructs `Self` with no flags set.
-    pub const fn none() -> Self {
-        Self { flags: 1 }
-    }
-
-    /// Constructs `Self` with `FLAG_HAS_IMPLICIT_IDENTS` set
-    pub const fn new_has_implicit_idents() -> Self {
-        Self::new(Self::FLAG_HAS_IMPLICIT_IDENTS)
-    }
-
-    /// Constructs `Self` with `FLAG_HAS_IMPLICIT_IDENTS` set
-    pub const fn new_is_user_module() -> Self {
-        Self::new(Self::FLAG_HAS_IMPLICIT_IDENTS)
-    }
-
     pub const fn has_implicit_idents(self) -> bool {
-        (self.flags & Self::FLAG_HAS_IMPLICIT_IDENTS) != 0
+        (self.flags & Self::FLAG_HAS_IMPLICIT_IDENTS.flags) != 0
     }
 }
 
 impl std::default::Default for ModuleFlagMetadata {
     fn default() -> Self {
-        Self { flags: 1 }
+        Self::FLAG_DEFAULT
     }
 }
 

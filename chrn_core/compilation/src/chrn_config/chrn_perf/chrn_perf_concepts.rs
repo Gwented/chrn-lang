@@ -78,7 +78,7 @@ impl<'a> ChrnPerfReport<'a> {
         Self {
             stage_means,
             mod_reports,
-            opts: ChrnPerfReportOptions::all(),
+            opts: ChrnPerfReportOptions::FLAG_ALL,
         }
     }
 
@@ -196,69 +196,44 @@ pub struct ChrnPerfReportOptions {
 }
 
 impl ChrnPerfReportOptions {
+    pub const FLAG_MODULE_GRAPH: ChrnPerfReportOptions = Self::new(1 << 0);
+    pub const FLAG_LEXER: ChrnPerfReportOptions = Self::new(1 << 1);
+    pub const FLAG_PARSER: ChrnPerfReportOptions = Self::new(1 << 2);
+    pub const FLAG_NAMESPACE_RESOLVER: ChrnPerfReportOptions = Self::new(1 << 3);
+    pub const FLAG_MEMBER_RESOLVER: ChrnPerfReportOptions = Self::new(1 << 4);
+    pub const FLAG_TYPE_RESOLVER: ChrnPerfReportOptions = Self::new(1 << 5);
+    pub const FLAG_CONSTRAINT_RESOLVER: ChrnPerfReportOptions = Self::new(1 << 6);
+    /// Does perf check for all stages
+    pub const FLAG_ALL: ChrnPerfReportOptions = Self::new(
+        Self::FLAG_MODULE_GRAPH.flags
+            | Self::FLAG_LEXER.flags
+            | Self::FLAG_PARSER.flags
+            | Self::FLAG_NAMESPACE_RESOLVER.flags
+            | Self::FLAG_MEMBER_RESOLVER.flags
+            | Self::FLAG_TYPE_RESOLVER.flags
+            | Self::FLAG_CONSTRAINT_RESOLVER.flags,
+    );
+
     pub const fn new(flags: u16) -> Self {
         Self { flags }
     }
-
-    pub const fn all() -> Self {
-        Self::new(Self::ALL)
-    }
-
-    pub const fn new_module_graph() -> Self {
-        ChrnPerfReportOptions::new(Self::MODULE_GRAPH)
-    }
-    pub const fn new_lexer() -> Self {
-        ChrnPerfReportOptions::new(Self::LEXER)
-    }
-    pub const fn new_parser() -> Self {
-        ChrnPerfReportOptions::new(Self::PARSER)
-    }
-    pub const fn new_namespace_resolver() -> Self {
-        ChrnPerfReportOptions::new(Self::NAMESPACE_RESOLVER)
-    }
-    pub const fn new_member_resolver() -> Self {
-        ChrnPerfReportOptions::new(Self::MEMBER_RESOLVER)
-    }
-    pub const fn new_type_resolver() -> Self {
-        ChrnPerfReportOptions::new(Self::TYPE_RESOLVER)
-    }
-    pub const fn new_constraint_resolver() -> Self {
-        ChrnPerfReportOptions::new(Self::CONSTRAINT_RESOLVER)
-    }
-
-    // Looking. Odd.
-    pub const MODULE_GRAPH: u16 = 1 << 0;
-    pub const LEXER: u16 = 1 << 1;
-    pub const PARSER: u16 = 1 << 2;
-    pub const NAMESPACE_RESOLVER: u16 = 1 << 3;
-    pub const MEMBER_RESOLVER: u16 = 1 << 4;
-    pub const TYPE_RESOLVER: u16 = 1 << 5;
-    pub const CONSTRAINT_RESOLVER: u16 = 1 << 6;
-    /// Does perf check for all stages
-    pub const ALL: u16 = Self::MODULE_GRAPH
-        | Self::LEXER
-        | Self::PARSER
-        | Self::NAMESPACE_RESOLVER
-        | Self::MEMBER_RESOLVER
-        | Self::TYPE_RESOLVER
-        | Self::CONSTRAINT_RESOLVER;
 }
 
 const fn chrn_perf_stage_to_opt(stage: ChrnPerfStage) -> ChrnPerfReportOptions {
     match stage {
-        ChrnPerfStage::ModuleGraph => ChrnPerfReportOptions::new_module_graph(),
-        ChrnPerfStage::Lexer => ChrnPerfReportOptions::new_lexer(),
-        ChrnPerfStage::Parser => ChrnPerfReportOptions::new_parser(),
-        ChrnPerfStage::NamespaceResolver => ChrnPerfReportOptions::new_namespace_resolver(),
-        ChrnPerfStage::MemberResolver => ChrnPerfReportOptions::new_member_resolver(),
-        ChrnPerfStage::TypeResolver => ChrnPerfReportOptions::new_type_resolver(),
-        ChrnPerfStage::ConstraintResolver => ChrnPerfReportOptions::new_constraint_resolver(),
+        ChrnPerfStage::ModuleGraph => ChrnPerfReportOptions::FLAG_MODULE_GRAPH,
+        ChrnPerfStage::Lexer => ChrnPerfReportOptions::FLAG_LEXER,
+        ChrnPerfStage::Parser => ChrnPerfReportOptions::FLAG_PARSER,
+        ChrnPerfStage::NamespaceResolver => ChrnPerfReportOptions::FLAG_NAMESPACE_RESOLVER,
+        ChrnPerfStage::MemberResolver => ChrnPerfReportOptions::FLAG_MEMBER_RESOLVER,
+        ChrnPerfStage::TypeResolver => ChrnPerfReportOptions::FLAG_TYPE_RESOLVER,
+        ChrnPerfStage::ConstraintResolver => ChrnPerfReportOptions::FLAG_CONSTRAINT_RESOLVER,
     }
 }
 
 impl std::default::Default for ChrnPerfReportOptions {
     fn default() -> Self {
-        Self::all()
+        Self::FLAG_ALL
     }
 }
 

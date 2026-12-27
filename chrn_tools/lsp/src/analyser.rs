@@ -236,7 +236,7 @@ pub(crate) fn resolve_document_modules(
     let main_mod = Module::new(
         name_id,
         main_state,
-        ModuleFlagMetadata::none(),
+        ModuleFlagMetadata::FLAG_DEFAULT,
         ModuleId::new(0),
         bind,
         main_imports,
@@ -1016,7 +1016,7 @@ fn resolve_modules_lsp(
             let sub_mod = Module::new(
                 import.name_id,
                 sub_state,
-                ModuleFlagMetadata::none(),
+                ModuleFlagMetadata::FLAG_DEFAULT,
                 current_mod_id,
                 bind,
                 sub_imports,

@@ -75,7 +75,7 @@ pub(super) fn mock_single_module_compiler_with_config(
     let module = Module::new(
         Default::default(),
         Default::default(),
-        ModuleFlagMetadata::none(),
+        ModuleFlagMetadata::FLAG_DEFAULT,
         Default::default(),
         Default::default(),
         Default::default(),
@@ -132,7 +132,7 @@ pub(super) fn mock_single_module(
     let module = Module::new(
         interner.intern_str(name),
         ModuleState::Loaded,
-        ModuleFlagMetadata::none(),
+        ModuleFlagMetadata::FLAG_DEFAULT,
         ModuleId::new(mod_id),
         None,
         imports,

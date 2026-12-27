@@ -772,8 +772,9 @@ fn modfinder_escaped_identifier_division_does_not_import_operand() {
         &mut cfg,
     )
     .tokenize(&mut interner);
-    let mut flags = TokenIdentFlags::FLAG_DEFAULT;
-    flags.insert(TokenIdentFlags::FLAG_IS_ESCAPED);
+    let flags = TokenIdentFlags::new(
+        TokenIdentFlags::FLAG_DEFAULT.flags | TokenIdentFlags::FLAG_IS_ESCAPED.flags,
+    );
     assert_eq!(
         tokens.toks[7].tok,
         Token::Id(TokenIdent::new(interner.intern_str("import"), flags))

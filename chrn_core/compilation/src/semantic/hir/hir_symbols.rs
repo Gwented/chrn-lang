@@ -506,9 +506,9 @@ pub struct FuncDefFlags {
 }
 
 impl FuncDefFlags {
-    pub const FLAG_DEFAULT: Self = Self::new(1 << 0);
+    pub const FLAG_DEFAULT: FuncDefFlags = Self::new(1 << 0);
     /// Calls to this function require constant evaluation.
-    pub const FLAG_NEEDS_CONST_EVAL: Self = Self::new(1 << 1);
+    pub const FLAG_NEEDS_CONST_EVAL: FuncDefFlags = Self::new(1 << 1);
 
     pub const fn new(flags: u32) -> Self {
         Self { flags }

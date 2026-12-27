@@ -45,25 +45,33 @@ impl From<SourceDiagnostic> for QuoteError {
     }
 }
 
-#[derive(Clone, Copy)]
 /// Metadata associated with bytes that are assumed to be a path
+#[derive(Clone, Copy)]
 struct ReadPathMetadata {
     flags: u8,
 }
 
 impl ReadPathMetadata {
+    const FLAG_DEFAULT: ReadPathMetadata = Self::new(0);
     /// Whether or not a backslash is present
-    const FLAG_HAS_BACKSLASH: u8 = 1;
+    const FLAG_HAS_BACKSLASH: ReadPathMetadata = Self::new(1 << 0);
     /// Whether or not an end quote is present
-    const FLAG_HAS_END_Q: u8 = 2;
-    fn new(flags: u8) -> Self {
+    const FLAG_HAS_END_Q: ReadPathMetadata = Self::new(1 << 1);
+
+    const fn new(flags: u8) -> Self {
         Self { flags }
     }
-    fn has_end_q(self) -> bool {
-        (self.flags & Self::FLAG_HAS_END_Q) != 0
+
+    const fn insert(&mut self, other: Self) {
+        self.flags |= other.flags;
     }
-    fn has_backslash(self) -> bool {
-        (self.flags & Self::FLAG_HAS_BACKSLASH) != 0
+
+    const fn has_end_q(self) -> bool {
+        (self.flags & Self::FLAG_HAS_END_Q.flags) != 0
+    }
+
+    const fn has_backslash(self) -> bool {
+        (self.flags & Self::FLAG_HAS_BACKSLASH.flags) != 0
     }
 }
 
@@ -391,16 +399,16 @@ impl ModuleFinder<'_> {
     ///
     /// Ends one byte after quote end if `FLAG_HAS_END_Q` is `true`
     fn read_path(&mut self) -> (usize, ReadPathMetadata) {
-        let mut flags = 0;
+        let mut flags = ReadPathMetadata::FLAG_DEFAULT;
         while self.cursor.pos() < self.cursor.len() {
             match self.peek() {
                 b'"' => {
                     self.cursor.skip(1);
-                    flags |= ReadPathMetadata::FLAG_HAS_END_Q;
+                    flags.insert(ReadPathMetadata::FLAG_HAS_END_Q);
                     break;
                 }
                 b'\\' => {
-                    flags |= ReadPathMetadata::FLAG_HAS_BACKSLASH;
+                    flags.insert(ReadPathMetadata::FLAG_HAS_BACKSLASH);
                     self.cursor.skip(1);
                 }
                 _ => {
@@ -410,7 +418,7 @@ impl ModuleFinder<'_> {
         }
 
         let end_cursor = self.cursor.pos();
-        (end_cursor, ReadPathMetadata::new(flags))
+        (end_cursor, flags)
     }
 
     /// Utility for `Import` and `Bind` to share handling of their source processing

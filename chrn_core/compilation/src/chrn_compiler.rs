@@ -987,7 +987,7 @@ impl ChrnCompiler {
         let mut core_mod = Module::new(
             core_name_id,
             ModuleState::Loaded,
-            ModuleFlagMetadata::new_has_implicit_idents(),
+            ModuleFlagMetadata::FLAG_HAS_IMPLICIT_IDENTS,
             core_mod_id,
             None,
             Vec::new(),

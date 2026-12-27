@@ -108,5 +108,5 @@ fn reports_preserve_source_identity_labels_and_stage_data() {
         );
     }
     // Exercise the public printing entry point, including populated per-module reports.
-    report.print_all(ChrnPerfReportOptions::all());
+    report.print_all(ChrnPerfReportOptions::FLAG_ALL);
 }

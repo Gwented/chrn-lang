@@ -1,13 +1,40 @@
 import "../chrn_core/chrn_tests/env/sub.chrn"
+// `DataFlags`
+DEFAULT_FLAG := 1 << 0 FLAG_ONE := 1 << 1 FLAG_TWO := 1 << 2 BOTH_FLAGS := FLAG_ONE | FLAG_TWO
+
+expected_cases := ["Upper_Snake_Case"]
+
+front->
+data: Data
 nest->
-struct A { b: sub::B }
-@end
+struct A { b: sub::B, data: Data }
+struct Data {kind: DataKind, flags: DataFlags}
+enum DataKind {Hot, Warm, Cold}
+
+struct DataFlags {
+    // Must have at least either flag
+    flags: u32 [(self & BOTH_FLAGS) != 0]
+}
 complex->
+for Data {
+    kind { idents = ["type", "ty", 'a'], cases = expected_cases }
+    flags {}
+}
+for DataKind {cases = expected_cases}
+for DataFlags {
+    cases = expected_cases
+    flags { default_val = DEFAULT_FLAG }
+}
+for A=>data{ idents = ["__data", "_data"]}
+for sub::B {}
+for sub::C {}
+
 // Will likely only consider the entry point's config so duplicates from other modules are fine
 // Maybe not though since you could IMPORT another module and just have a near empty chrn file
 // enforcing configs just by said import. But why exactly would that be donnnneee at normalilty.
 //
 // Will just do cross-file enforcement for now.
 // for main::sub::Sub {}
-for A {}
-for sub::B {}
+
+// I don't think this is ok
+// for A=>cases = ["snake_case"]

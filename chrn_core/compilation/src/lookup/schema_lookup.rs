@@ -215,7 +215,7 @@ pub fn validate_opt(
                                     }
 
                                     if let Some(restricted_val_boundaries) =
-                                        restricted_val.boundaries
+                                        restricted_val.required_boundaries
                                     {
                                         let Some(cfg_ty_id) = cfg_ty_id_opt else {
                                             return SchemaResult::CannotSupportBoundaries {
@@ -301,7 +301,7 @@ pub fn validate_opt(
                                     }
 
                                     if let Some(restricted_val_boundaries) =
-                                        restricted_val.boundaries
+                                        restricted_val.required_boundaries
                                     {
                                         let Some(cfg_ty_id) = cfg_ty_id_opt else {
                                             return SchemaResult::CannotSupportBoundaries {

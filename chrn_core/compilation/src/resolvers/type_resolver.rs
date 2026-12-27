@@ -125,7 +125,7 @@ pub struct TypeResolver<'a> {
 // TODO: Make me less terminal I want to infer and I want to give no matter the scenario.
 //😭😭
 
-//TODO: Apply either rule to rest of cod-duplicated stuffies
+//TODO: Apply either rule to rest of code-duplicated stuffies
 //
 // `traverse_expr` and `register_expr` should have shared functions if their handling exceeds a
 // certain amount of complexity.
@@ -758,9 +758,9 @@ impl<'res> TypeResolver<'res> {
             Ok(ty_id) => {
                 // Can use this since front defined types use the same semantics
                 if !typechecker::check_field_or_variant(&self.compiler.types, ty_id) {
-                    let fmtted_ty = Type::to_classified(&self.compiler.types, ty_id);
+                    let classified = Type::to_classified(&self.compiler.types, ty_id);
                     let core_msg =
-                        format!("cannot use type `{fmtted_ty}` for a front defined type");
+                        format!("cannot use type `{classified}` for a front defined type");
 
                     let builder = SourceDiagnostic::builder(
                         None,
@@ -991,7 +991,7 @@ impl<'res> TypeResolver<'res> {
         // Clone needed so iteration doesn't make the compiler borrow itself twice
         let variants = self.compiler.get_enum(parent_sym_id).variants.clone();
 
-        for (i, current_memb_id) in variants.iter().enumerate() {
+        for (i, &current_memb_id) in variants.iter().enumerate() {
             let abs_variant = &abs_enum.variants[i];
             let mut conds: Vec<ExprId> = Vec::with_capacity(abs_variant.conds.len());
 
@@ -1039,7 +1039,7 @@ impl<'res> TypeResolver<'res> {
                 self.interner,
             );
 
-            let variant = self.compiler.get_variant_mut(*current_memb_id);
+            let variant = self.compiler.get_variant_mut(current_memb_id);
 
             debug_assert_eq!(variant.conds.len(), 0);
             debug_assert_eq!(variant.directives.len(), 0);
@@ -1277,7 +1277,6 @@ impl<'res> TypeResolver<'res> {
         debug_assert_eq!(alias_def.conds.len(), 0);
         debug_assert_eq!(alias_def.directives.len(), 0);
 
-        //WARN: Does not yet have constraints of params discovered
         alias_def.params = params;
         // This could just be an explicit field, but in case of future changes keeping it under the
         // same layer of arg constraints so it's compatible with the already present checks in
@@ -1589,10 +1588,11 @@ impl<'res> TypeResolver<'res> {
         //
         let root_ctx = match root_meta {
             ConfigRootMetadataKind::Complex => {
+                // Was just typechecked so we know it's valid
                 let ty_id = self
                     .compiler
                     .get_ty_id_from_sym_id(found_sym_id)
-                    .expect("Should be typechecked");
+                    .expect(PROVEN_INVARIANT);
                 // Types only
                 let ctx = ConfigRootComplexContext::new(ty_id);
                 ConfigRootContextKind::Complex(ctx)
@@ -1888,7 +1888,7 @@ impl<'res> TypeResolver<'res> {
                     let linked = LinkedConfigOverrideMemberKind::Root(found_sym_id);
                     let memb_ctx = ConfigMemberOverrideContext::new(override_sym_id, linked);
 
-                    let id = self.resolve_cfg_member(
+                    let impl_memb_id = self.resolve_cfg_member(
                         parent_impl_id,
                         // The type expr is derivative of path segments which may or may not be a valid type
                         // expr hence this is using last segment
@@ -1905,7 +1905,7 @@ impl<'res> TypeResolver<'res> {
                         1,
                         env,
                     );
-                    id.into_tagged::<ConfigMemberTag>()
+                    impl_memb_id.into_tagged::<ConfigMemberTag>()
                 }
             };
 
@@ -3147,7 +3147,7 @@ impl<'res> TypeResolver<'res> {
                     return Ok((false, false));
                 };
                 has_resolved_ty = true;
-                has_const_val |= const_val_id.is_some();
+                has_const_val = const_val_id.is_some();
 
                 // Should this be deferred or new?
                 //
@@ -4358,7 +4358,7 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
-            AstExpr::MemberAccess(_) => {
+            AstExpr::MemberAccess(abs_memb_access) => {
                 // TODO:
                 Err(PresetErr::UndefinedMember(spanned_expr.span).into())
             }

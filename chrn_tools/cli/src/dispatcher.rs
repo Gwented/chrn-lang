@@ -139,7 +139,7 @@ fn exec_check(
             .cfg
             .perf_tracker()
             .form_report(&compiler_store.src_manager, &compiler_store.interner);
-        perf_report.print_all(ChrnPerfReportOptions::all());
+        perf_report.print_all(ChrnPerfReportOptions::FLAG_ALL);
     }
 
     msg_res

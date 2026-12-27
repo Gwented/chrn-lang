@@ -48,7 +48,7 @@ impl TokenIdent {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TokenIdentFlags {
-    flags: u32,
+    pub(crate) flags: u32,
 }
 
 impl TokenIdentFlags {

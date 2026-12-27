@@ -180,12 +180,18 @@ pub enum AllowedOptionValueProc {
 #[derive(Debug)]
 pub struct OptionSchemaRestrictedValue {
     pub val: Value,
-    pub boundaries: Option<TypeBoundaryFlags>,
+    /// Boundaries that need to be satisfied to actually use `val`.
+    /// For example, `serialize_as = "bin"` has "bin" which requires that it's applied to an integer
+    /// config.
+    pub required_boundaries: Option<TypeBoundaryFlags>,
 }
 
 impl OptionSchemaRestrictedValue {
-    pub const fn new(val: Value, boundaries: Option<TypeBoundaryFlags>) -> Self {
-        Self { val, boundaries }
+    pub const fn new(val: Value, required_boundaries: Option<TypeBoundaryFlags>) -> Self {
+        Self {
+            val,
+            required_boundaries,
+        }
     }
 }
 
@@ -242,7 +248,7 @@ const OPT_IDENTS: OptionSchema = OptionSchema::new(
     None,
 );
 
-static CASES_VALS: [OptionSchemaRestrictedValue; 4] = [
+static CASES_VALS: [OptionSchemaRestrictedValue; 5] = [
     OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_CAMEL_CASE), None),
     OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE), None),
     OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_SNAKE_CASE), None),
@@ -250,6 +256,7 @@ static CASES_VALS: [OptionSchemaRestrictedValue; 4] = [
         Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE),
         None,
     ),
+    OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_UPPER_SNAKE_CASE), None),
 ];
 
 const OPT_CASES: OptionSchema = OptionSchema::new(

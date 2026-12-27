@@ -191,6 +191,10 @@ pub const INTERNED_ILOG: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(16
 pub const INTERNED_ABS: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(170));
 pub const INTERNED_STATIC_ASSERT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(171));
 pub const INTERNED_ASSERT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(172));
+// Named for consistency with the other case names.
+// May add other niche like `__*`, `_*`, `dot.case`, `flatcase`, `UPPERFLATCASE`, `train-case`,
+// `UPPER-TRAIN-CASE`
+pub const INTERNED_UPPER_SNAKE_CASE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(173));
 
 // Collection,
 // CharacterMappable,
@@ -386,9 +390,10 @@ pub static PRELOADED_STRINGS: [(&str, InternedIdUTF8); INTERNER_PRELOAD_LEN] = [
     ("abs", INTERNED_ABS),
     ("static_assert", INTERNED_STATIC_ASSERT),
     ("assert", INTERNED_ASSERT),
+    ("Upper_Snake_Case", INTERNED_UPPER_SNAKE_CASE),
 ];
 
-pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_ASSERT.inner().id + 1) as usize;
+pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_UPPER_SNAKE_CASE.inner().id + 1) as usize;
 
 #[derive(Debug)]
 struct InternedOffsetData {

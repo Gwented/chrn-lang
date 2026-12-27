@@ -210,7 +210,7 @@ pub fn extract_main(
         main_name_id,
         main_mod_state,
         // All modules collected here are only user-defined so no flags can be touched.
-        ModuleFlagMetadata::none(),
+        ModuleFlagMetadata::FLAG_DEFAULT,
         main_mod_id,
         main_bind,
         main_imports,
@@ -660,7 +660,7 @@ fn resolve_module(
         imp.name_id,
         sub_state,
         // All modules collected here are only user-defined so no flags can be touched.
-        ModuleFlagMetadata::none(),
+        ModuleFlagMetadata::FLAG_DEFAULT,
         current_mod_id,
         bind,
         sub_imports,

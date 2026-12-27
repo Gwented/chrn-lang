@@ -1,3 +1,4 @@
 nest->
-export struct B {}
+export struct B {c: C}
+export struct C {}
 complex->
