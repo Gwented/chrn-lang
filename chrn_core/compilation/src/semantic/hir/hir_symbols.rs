@@ -36,6 +36,8 @@ pub enum SymbolOrigin {
     Compiler,
 }
 
+// TODO: Consider cold/hot splitting by removing a 3 of the following:
+// self_id, sym_origin, is_priv, ast_id
 /// Named symbol
 #[derive(Debug)]
 pub struct Symbol {

@@ -9,8 +9,12 @@ use chrn_utils::{id_types::InternedIdUTF8, utils::containers::SpannedContainer};
 
 const DUPLICATE_ORIGINAL_EXPECTED: &str = "Duplicate should have an original entry";
 
-// ????
+// ???? <- ????
+//
 /// Hashes and tracks types
+///
+/// Intended use is storing a bunch of data that could contain duplicates.
+/// When done storing, iterate through `found_dups` and report duplicates.
 #[derive(Debug)]
 pub(crate) struct DuplicateTracker<T: Clone + Hash + Eq> {
     pub(crate) seen: HashSet<T>,

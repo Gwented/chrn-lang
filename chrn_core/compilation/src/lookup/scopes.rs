@@ -9,12 +9,12 @@ use chrn_utils::{
 };
 
 use crate::{
+    chrn_compiler::ChrnCompiler,
     lookup::scopes::scopes_concepts::{
         AssociatedScopeKind, SCOPE_FRONT_ONLY, SCOPE_NEST_ONLY, ScopeInfo, ScopeLookupPattern,
         ScopeLookupPreferenceFlags, ScopeType, SymbolLookupOutput,
     },
     module::module_concepts::ModuleKind,
-    chrn_compiler::ChrnCompiler,
     semantic::hir::{
         hir_concepts::Type,
         hir_symbols::{MemberSymbolKind, Symbol, SymbolKind, VariableState},

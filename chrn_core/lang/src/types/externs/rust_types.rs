@@ -18,7 +18,7 @@ pub enum RustTypeKind {
     F64,
     I128,
     U128,
-    F128,
+    // F128,
     Usize,
     Isize,
     Bool,
@@ -48,7 +48,7 @@ impl RustTypeKind {
                 signedness: Signedness::Signed,
                 width: self.width(),
             },
-            RustTypeKind::F32 | RustTypeKind::F64 | RustTypeKind::F128 => {
+            RustTypeKind::F32 | RustTypeKind::F64 /*| RustTypeKind::F128*/ => {
                 ExternTypeRepresentation::Float {
                     width: self.width(),
                 }
@@ -85,7 +85,7 @@ impl RustTypeKind {
             Self::F64 => intern::INTERNED_F64,
             Self::I128 => intern::INTERNED_I128,
             Self::U128 => intern::INTERNED_U128,
-            Self::F128 => intern::INTERNED_F128,
+            // Self::F128 => intern::INTERNED_F128,
             Self::Usize => intern::INTERNED_USIZE,
             Self::Isize => intern::INTERNED_ISIZE,
             Self::Bool => intern::INTERNED_BOOL,
@@ -101,7 +101,7 @@ impl RustTypeKind {
             Self::U16 | Self::I16 => TypeWidth::Fixed(16),
             Self::U32 | Self::I32 | Self::F32 => TypeWidth::Fixed(32),
             Self::U64 | Self::I64 | Self::F64 => TypeWidth::Fixed(64),
-            Self::U128 | Self::I128 | Self::F128 => TypeWidth::Fixed(128),
+            Self::U128 | Self::I128 /*| Self::F128*/ => TypeWidth::Fixed(128),
             Self::Usize | Self::Isize => TypeWidth::Pointer,
             Self::Bool | Self::Char | Self::Str | Self::String => {
                 panic!("only numeric Rust types have a numeric width")

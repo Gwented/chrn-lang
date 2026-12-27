@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use chrn_utils::id_types::{FreeExprId, InternedId, ValueId};
 pub mod compiler_consts;
 
-pub(crate) mod helpers;
-pub mod reporter;
 pub mod chrn_compiler_store;
 pub mod chrn_compiler_summary;
+pub(crate) mod helpers;
+pub mod reporter;
 #[cfg(test)]
 mod tests;
 
@@ -23,16 +23,25 @@ use chrn_utils::{
     source_utils::source_span::SourceSpan,
 };
 
-use crate::id_tag_decls::{DirectiveUnparameterizedTag, FuncInstanceTag};
-use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
 use crate::chrn_compiler::helpers::instantiation_symbols::{
     InstantiationNamespace, InstantiationSymbolOrigin, InstantiationType,
 };
+use crate::id_tag_decls::{DirectiveUnparameterizedTag, FuncInstanceTag};
+use crate::module::module_concepts::{ModuleFlagMetadata, ModuleKind};
 use crate::semantic::canonical_repre::IdentOption;
 use crate::semantic::hir::hir_exprs::FreeExprHir;
 use crate::semantic::hir::hir_impls::{FuncInstance, FuncInstanceKey};
 use crate::semantic::values::Value;
 use crate::{
+    chrn_compiler::helpers::{
+        compiler_helpers,
+        core_helpers::core_helpers_dataset as core_helpers,
+        extern_helpers::{self},
+        instantiation_symbols::{
+            InstantiationFuncDefKind, InstantiationSymbolBase, InstantiationSymbolKind,
+            InstantiationTypeKind, InstantiationVar,
+        },
+    },
     id_tag_decls::{
         AliasTag, ConfigMemberTag, ConfigRootTag, DirectiveParameterizedTag, DirectiveTag, EnumTag,
         FieldTag, FuncDefTag, MultiTypeAssignmentTag, OptionAssignmentMemberTag,
@@ -47,15 +56,6 @@ use crate::{
     },
     module::module_concepts::{Bind, Import, ImportKind, Module, ModuleState},
     resolvers::resolver_state::CompilerStage,
-    chrn_compiler::helpers::{
-        compiler_helpers,
-        core_helpers::core_helpers_dataset as core_helpers,
-        extern_helpers::{self},
-        instantiation_symbols::{
-            InstantiationFuncDefKind, InstantiationSymbolBase, InstantiationSymbolKind,
-            InstantiationTypeKind, InstantiationVar,
-        },
-    },
     semantic::{
         hir::{
             hir_concepts::{BuiltinTypeInfo, Table, Type, TypeInfo},
@@ -782,7 +782,7 @@ impl ChrnCompiler {
         match &self.syms[sym_id].kind {
             SymbolKind::Type(ty_id) => self.get_span_from_ty_id(*ty_id),
             SymbolKind::Variable(var_id) => match self.vars[*var_id].meta {
-                VariableMetadata::User(source_span) => source_span.into(),
+                VariableMetadata::User(span) => span.into(),
                 VariableMetadata::Generated => None,
             },
             // SymbolKind::Config(cfg_id) => Some(self.cfgs[*cfg_id].name_span),
@@ -1225,10 +1225,7 @@ impl ChrnCompiler {
 
         let ty_kind = match &ty.kind {
             InstantiationTypeKind::BuiltinType(builtin_ty) => {
-                debug_assert_eq!(
-                    ty_id,
-                    compiler_consts::builtin_ty_to_id(builtin_ty.kind())
-                );
+                debug_assert_eq!(ty_id, compiler_consts::builtin_ty_to_id(builtin_ty.kind()));
                 Type::BuiltinTypeInfo(BuiltinTypeInfo::new(builtin_ty.clone()))
             }
             InstantiationTypeKind::Boundary(flags) => Type::Boundaries(*flags),

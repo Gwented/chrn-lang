@@ -123,6 +123,7 @@ pub struct TypeResolver<'a> {
 }
 //
 // TODO: Make me less terminal I want to infer and I want to give no matter the scenario.
+//😭😭
 
 //TODO: Apply either rule to rest of cod-duplicated stuffies
 //
@@ -134,7 +135,7 @@ pub struct TypeResolver<'a> {
 // can use it's expr_id directly. `traverse_expr` conveniently just calls it the same way.
 // (i.e., `resolve_call`)
 // - Requires `regiseter_expr` to allocate before calling it since it mutates everything with
-// bias to the `traverse_expr` stage (i.e., like `refresh_tuple`)
+// bias to the `traverse_expr` stage (i.e., `refresh_tuple`)
 // - Can be called in `register_expr` without pre-allocation of an `ExprId` (i.e., `resolve_index`)
 
 // These `resolve` functions for the exprs that are supposed to be reusable for the hir and astexpr

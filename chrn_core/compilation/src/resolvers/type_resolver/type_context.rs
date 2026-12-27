@@ -20,8 +20,8 @@ use crate::{
 // there are no more users.
 #[derive(Debug)]
 pub struct TypeContext {
-    /// Whether or not the context should be checked. This is to prevent unconditional checks where
-    /// possible.
+    /// When `true` represents new information being found, which means `sym_queue`
+    /// should be checked for any new resolution.
     pub(super) needs_check: bool,
     /// Stores values that should emit an error if not resolvable at comptime
     pub(super) needs_const_eval: HashSet<NeedsConstEval>,

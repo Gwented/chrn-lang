@@ -244,7 +244,7 @@ impl DirectivePreprocessSchema {
 
     //TODO: Naming unclear
     /// Attempts to convert inputs into `DirectivePreprocessKind` given the constraints
-    /// of `Self`
+    /// of `self`
     pub fn try_as_directive_preprocess(
         &self,
         inputs: &[DirectivePreprocessExpectInput],

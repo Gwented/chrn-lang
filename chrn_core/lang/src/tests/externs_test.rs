@@ -177,7 +177,7 @@ fn rust_numeric_metadata_matches_language_value_domains() {
     let float_cases = [
         (RustTypeKind::F32, "f32", TypeWidth::Fixed(32)),
         (RustTypeKind::F64, "f64", TypeWidth::Fixed(64)),
-        (RustTypeKind::F128, "f128", TypeWidth::Fixed(128)),
+        // (RustTypeKind::F128, "f128", TypeWidth::Fixed(128)),
     ];
 
     for (ty, name, width) in float_cases {

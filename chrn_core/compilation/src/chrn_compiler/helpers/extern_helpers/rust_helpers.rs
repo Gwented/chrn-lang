@@ -21,8 +21,8 @@ pub static TYPES_NAMESPACE: [InstantiationSymbolBase; 1] = [new_extern_namespace
     &RUST_LOWER_NAMESPACE,
 )];
 
-/// `rust` which paths to Rust's primitive and standard string types.
-pub static RUST_LOWER_NAMESPACE: [InstantiationSymbolBase; 19] = [
+/// `rust` namespace which paths to Rust's primitive and standard string types.
+pub static RUST_LOWER_NAMESPACE: [InstantiationSymbolBase; 18] = [
     new_extern_sym(
         intern::INTERNED_U8,
         ExternPlatformType::Rust(RustTypeKind::U8),
@@ -71,10 +71,10 @@ pub static RUST_LOWER_NAMESPACE: [InstantiationSymbolBase; 19] = [
         intern::INTERNED_U128,
         ExternPlatformType::Rust(RustTypeKind::U128),
     ),
-    new_extern_sym(
-        intern::INTERNED_F128,
-        ExternPlatformType::Rust(RustTypeKind::F128),
-    ),
+    // new_extern_sym(
+    //     intern::INTERNED_F128,
+    //     ExternPlatformType::Rust(RustTypeKind::F128),
+    // ),
     new_extern_sym(
         intern::INTERNED_USIZE,
         ExternPlatformType::Rust(RustTypeKind::Usize),

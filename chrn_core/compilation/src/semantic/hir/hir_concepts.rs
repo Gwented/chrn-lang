@@ -277,7 +277,7 @@ impl Type {
         }
     }
 
-    /// Uses compiler env to form the `TypeKind` of `Self`
+    /// Uses compiler env to form the `TypeKind` of `self`
     pub fn to_kind(compiler: &ChrnCompiler, mut ty_id: TypeId) -> TypeKind {
         let checked = walk_ty_id_deferred!(compiler.types, ty_id);
         match &compiler.types[checked.inner].ty {

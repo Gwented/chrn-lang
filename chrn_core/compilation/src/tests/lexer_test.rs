@@ -916,13 +916,9 @@ fn lex_float_literal_fraction_and_scientific_notation() {
     }
 }
 
-/// A trailing dot without following decimal digits must NOT be lexed as a float.
-///
-/// Proves that `2.` lexes as an integer `2` followed by a separate `.` token, ensuring
-/// the lexer never produces a malformed float literal for `2.` and preserves language
-/// syntax like field/method access or ranges.
+/// The first dot after a decimal integer is part of the float literal.
 #[test]
-fn lex_trailing_dot_numeric_literal_is_integer_and_dot() {
+fn lex_trailing_dot_numeric_literal_is_float() {
     let lex = |src: &[u8]| {
         let mut interner = Intern::init();
         let mut cfg = ChrnConfig::default();
@@ -932,79 +928,74 @@ fn lex_trailing_dot_numeric_literal_is_integer_and_dot() {
         (toks, interner)
     };
 
-    // `2.` -> Integer("2") + Dot + EOF
+    // `2.` -> Float("2.") + EOF
     {
         let (toks, interner) = lex(b"2.");
         assert_eq!(
             toks.len(),
-            3,
-            "expected Integer + Dot + EOF for `2.`, got {toks:?}"
+            2,
+            "expected Float + EOF for `2.`, got {toks:?}"
         );
         match &toks[0].tok {
-            Token::Integer(TokenInt {
+            Token::Float(TokenFloat {
                 interned_id: id,
-                notation: IntegerNotation::Decimal,
+                notation: FloatNotation::Decimal,
             }) => {
-                assert_eq!(interner.extract_utf8_str(*id), "2");
+                assert_eq!(interner.extract_utf8_str(*id), "2.");
             }
-            other => panic!("expected Integer(Decimal) for `2.`, got {other:?}"),
+            other => panic!("expected Float(Decimal) for `2.`, got {other:?}"),
         }
         assert_eq!(toks[0].span.start, 0);
-        assert_eq!(toks[0].span.end, 1);
-        assert_eq!(toks[1].tok, Token::Dot);
-        assert_eq!(toks[1].span.start, 1);
-        assert_eq!(toks[1].span.end, 2);
-        assert_eq!(toks[2].tok, Token::EOF);
+        assert_eq!(toks[0].span.end, 2);
+        assert_eq!(toks[1].tok, Token::EOF);
     }
 
-    // `2.foo` -> Integer("2") + Dot + Id("foo") + EOF
+    // `2.foo` -> Float("2.") + Id("foo") + EOF
     {
         let (toks, interner) = lex(b"2.foo");
         assert_eq!(
             toks.len(),
-            4,
-            "expected Integer + Dot + Id + EOF for `2.foo`, got {toks:?}"
+            3,
+            "expected Float + Id + EOF for `2.foo`, got {toks:?}"
         );
         match &toks[0].tok {
-            Token::Integer(TokenInt {
+            Token::Float(TokenFloat {
                 interned_id: id,
-                notation: IntegerNotation::Decimal,
-            }) => assert_eq!(interner.extract_utf8_str(*id), "2"),
-            other => panic!("expected Integer for `2.foo`, got {other:?}"),
+                notation: FloatNotation::Decimal,
+            }) => assert_eq!(interner.extract_utf8_str(*id), "2."),
+            other => panic!("expected Float for `2.` in `2.foo`, got {other:?}"),
         }
-        assert_eq!(toks[1].tok, Token::Dot);
-        match &toks[2].tok {
+        match &toks[1].tok {
             Token::Id(ident) => assert_eq!(interner.extract_utf8_str(ident.name_id), "foo"),
             other => panic!("expected Id for `foo`, got {other:?}"),
         }
-        assert_eq!(toks[3].tok, Token::EOF);
+        assert_eq!(toks[2].tok, Token::EOF);
     }
 
-    // `2..5` -> Integer("2") + Dot + Dot + Integer("5") + EOF
+    // `2..5` -> Float("2.") + Dot + Integer("5") + EOF
     {
         let (toks, interner) = lex(b"2..5");
         assert_eq!(
             toks.len(),
-            5,
-            "expected Integer + Dot + Dot + Integer + EOF for `2..5`, got {toks:?}"
+            4,
+            "expected Float + Dot + Integer + EOF for `2..5`, got {toks:?}"
         );
         match &toks[0].tok {
-            Token::Integer(TokenInt {
+            Token::Float(TokenFloat {
                 interned_id: id,
-                notation: IntegerNotation::Decimal,
-            }) => assert_eq!(interner.extract_utf8_str(*id), "2"),
-            other => panic!("expected Integer for `2`, got {other:?}"),
+                notation: FloatNotation::Decimal,
+            }) => assert_eq!(interner.extract_utf8_str(*id), "2."),
+            other => panic!("expected Float for `2.` in `2..5`, got {other:?}"),
         }
         assert_eq!(toks[1].tok, Token::Dot);
-        assert_eq!(toks[2].tok, Token::Dot);
-        match &toks[3].tok {
+        match &toks[2].tok {
             Token::Integer(TokenInt {
                 interned_id: id,
                 notation: IntegerNotation::Decimal,
             }) => assert_eq!(interner.extract_utf8_str(*id), "5"),
             other => panic!("expected Integer for `5`, got {other:?}"),
         }
-        assert_eq!(toks[4].tok, Token::EOF);
+        assert_eq!(toks[3].tok, Token::EOF);
     }
 }
 

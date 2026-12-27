@@ -690,10 +690,9 @@ impl Lexer<'_> {
                         b'0'..=b'9' => {
                             self.advance();
                         }
-                        // I HAVE AN AGENDA. WE DO NOT ALLOW 2. IT NEEDS 2.0
-                        b'.' if self.peek_ahead(1).is_ascii_digit() => {
+                        b'.' => {
                             notation |= NOTATION_FLOAT;
-                            self.cursor.skip(2);
+                            self.cursor.skip(1);
                         }
                         b'e' => {
                             let next = self.peek_ahead(1);

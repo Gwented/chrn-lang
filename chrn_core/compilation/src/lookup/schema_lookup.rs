@@ -6,8 +6,8 @@ use chrn_utils::{
 use lang::types::boundaries::TypeBoundaryFlags;
 
 use crate::{
-    resolvers::typechecker,
     chrn_compiler::ChrnCompiler,
+    resolvers::typechecker,
     semantic::{
         config_schemas::{
             self, AllowedOptionValueProc, ConfigSchema, ConfigSchemaKind, OptionSchemaConstraint,

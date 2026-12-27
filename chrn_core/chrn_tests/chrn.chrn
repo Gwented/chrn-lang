@@ -1,23 +1,9 @@
 // INFER ME STILL STOP TERMINATING
 // x := u64::MAX << -1
 // x := (u64::MAX) << -1
+
 front->
-// What do we even do here?
-// We already resolve the conditions, what are we looking at by walking the tree again?
-
-// Maybe we catch this or something!
-// This means we need to either just let this happen even though `self` cannot feasibly
-// be equal to -1, or check types but where? We need to do this ONLY for `self` though.
-// So does that mean we check `self` in condition? Doing it in other places doesn't seem right since
-// wait no we can check in the unary and binary. But arrays?
-//
-// The fact that there are arbitrary size rules and actual type assignment rules makes this
-// not concise. Should specifically check ONLY `self` so maybe `check_cond` is more like
-// `check_self_usuage` so we can ask does `self`: u8 have the ability to be eq to -1
-
-
 ptr: u8 [] // [(self + 2) == 4]
-// ptr: Runtime // [(self + 2) == 4]
 capacity: uptr
 // Warn on this? Redundant comparison? Really feels like we should warn on comptime comparison
 // failures at least
@@ -28,15 +14,25 @@ capacity: uptr
 // We need a binary-op derived type-only check of if two types can be compared.
 // is_compatible_unary/binary should use this instead of the `ValueKind` comparison.
 //
-// The shift should be picked up as an error if lhs or rhs is negative.
 // e#self: self
-len: uptr [(2 + (self >> -1)) == 4]
+//
+// Do we warn on this?
+len: u8 [(2,) == (3,)]
 nest->
 // It's taken as type `A`. I think that's a bad thing?
 // Also maybe remove the ability to even apply `global conditions`
+//
+// If kept, would need to go through each field then just apply `check_field` with it's type
+// but then that now means `self` may or may not have a type later on which is FINE but
+// that's another invariant LOST.
+//
+// What if we instead just take the glob conds and just push it into the local ones,
+// treating the outside placement as convenience. <- Sounds better IF done
+// Question would be do we remove it at the ast stage or resolution?
+// Do it for now
 // enum A{b: i32 [abs(self)]}
 
-// Warn?
+// Warn? Lint not warn. (Therei s no difference)
 // struct A{} [self == 3]
 complex->
 for ptr { idents = ["_ptr", "__ptr"] }

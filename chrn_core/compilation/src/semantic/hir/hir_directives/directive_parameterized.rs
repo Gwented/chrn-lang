@@ -23,7 +23,7 @@ use crate::semantic::hir::hir_directives::DirectiveClass;
 /// Parameterized directives, which are only at compile-time
 #[derive(Debug, Clone)]
 pub struct DirectiveParameterizedHir {
-    /// Spanned identifier of `Self`
+    /// Spanned identifier of `self`
     pub sp_name_id: SpannedContainer<InternedIdUTF8>,
     // Is spanned so that it at least captures the "()" if there are no args for err reporting
     /// Arguments in this directive

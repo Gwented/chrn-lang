@@ -114,7 +114,7 @@ impl Display for ConfigSchemaKind {
     }
 }
 
-//Ask me things
+//Ask me things <- Idk wha t this means
 static STRUCT_OPT_SCHEMA: [OptionSchema; 2] = [OPT_CASES, OPT_IDENTS];
 static ENUM_OPT_SCHEMA: [OptionSchema; 2] = [OPT_CASES, OPT_IDENTS];
 static MEMBER_OPT_SCHEMA: [OptionSchema; 4] =
@@ -162,8 +162,6 @@ impl AllowedOptionValue {
     }
 }
 
-// Option value procedure? Really?
-// YES REALLY
 /// Procedure for a restricted value/values
 #[derive(Debug)]
 pub enum AllowedOptionValueProc {
@@ -245,18 +243,9 @@ const OPT_IDENTS: OptionSchema = OptionSchema::new(
 );
 
 static CASES_VALS: [OptionSchemaRestrictedValue; 4] = [
-    OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_CAMEL_CASE),
-        None,
-    ),
-    OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE),
-        None,
-    ),
-    OptionSchemaRestrictedValue::new(
-        Value::InternedStr(intern::INTERNED_SNAKE_CASE),
-        None,
-    ),
+    OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_CAMEL_CASE), None),
+    OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_UPPER_CAMEL_CASE), None),
+    OptionSchemaRestrictedValue::new(Value::InternedStr(intern::INTERNED_SNAKE_CASE), None),
     OptionSchemaRestrictedValue::new(
         Value::InternedStr(intern::INTERNED_SCREAMING_SNAKE_CASE),
         None,

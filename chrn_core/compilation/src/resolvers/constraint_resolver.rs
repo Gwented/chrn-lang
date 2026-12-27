@@ -1,8 +1,12 @@
 //TODO: Schema validation
 //TODO: Condition validation
 //TODO: Proper directive validation
+mod cfg_ownership;
 mod opt_context;
+use std::collections::HashSet;
+
 use chrn_utils::{
+    PROVEN_INVARIANT,
     err_codes::ErrorCode,
     id_types::{ExprId, ImplId, InternedIdUTF8, SymbolId, TypeId, id_tags::TaggedId},
     intern::Intern,
@@ -28,11 +32,13 @@ use crate::{
         OptionAssignmentRootTag, StructTag, TypeDefTag, VarTag,
     },
     lookup::schema_lookup::{self, MismatchTarget, SchemaResult},
-    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
+    parser::ast::ast_concepts::{AbstractConfigKind, BinaryOp, UnaryOp},
     resolvers::{
         USER_DEFINED_TYPE_EXPECTED, USER_SYMBOL_EXPECTED,
-        constraint_resolver::opt_context::OptionContext, resolver_env::ResolverEnv,
-        resolver_state::CompilerStage, typechecker,
+        constraint_resolver::{cfg_ownership::ConfigOwnershipTracker, opt_context::OptionContext},
+        resolver_env::ResolverEnv,
+        resolver_state::CompilerStage,
+        typechecker,
     },
     semantic::{
         canonical_repre::{
@@ -67,6 +73,7 @@ pub struct ConstraintResolver<'a> {
     pub(crate) cfg: &'a mut ChrnConfig,
     pub(crate) interner: &'a Intern,
     pub(crate) compiler: &'a mut ChrnCompiler,
+    pub(crate) cfg_ownership_tracker: ConfigOwnershipTracker,
     pub(crate) summary: SourceDiagnosticSummary,
 }
 
@@ -83,6 +90,7 @@ impl<'a> ConstraintResolver<'a> {
             cfg,
             interner,
             compiler,
+            cfg_ownership_tracker: ConfigOwnershipTracker::new(),
             summary: SourceDiagnosticSummary::default(),
         }
     }
@@ -225,10 +233,10 @@ impl<'a> ConstraintResolver<'a> {
         parent_impl_id: TaggedId<ImplId, ConfigRootTag>,
         env: &ResolverEnv,
     ) {
-        // let ast_id = self.compiler.symbols[parent_sym_id]
-        //     .ast_id
-        //     .expect("Should be user symbols only");
-        // let abs_cfg_root = env.ast_info.get_cfg_root(ast_id);
+        let ast_id = self.compiler.impls[parent_impl_id.inner()]
+            .ast_id
+            .expect(USER_SYMBOL_EXPECTED);
+        let abs_cfg_root = env.ast_info.get_cfg_root(ast_id);
 
         // leconstraint_reot module = &self.compiler.mods[env.current_mod];
         let cfg_root = self.compiler.get_cfg_root(parent_impl_id);
@@ -236,6 +244,8 @@ impl<'a> ConstraintResolver<'a> {
         let Some(linked_sym_id) = cfg_root.linked_sym_id else {
             return;
         };
+
+        let name_id = self.compiler.syms[linked_sym_id].name_id;
 
         //FIXME: This was artisinally crafted slop to get an idea of how to do this at first. Will
         // be handled closer to directive arg layouts
@@ -248,8 +258,60 @@ impl<'a> ConstraintResolver<'a> {
         // altering what on what level to deal with possible conflicts like override being applied
         // to `JAVA` twice emitting a warn or err. But won't do anything right now since it'll
         // probably be too hallucinated.
+        let AbstractConfigKind::Root(sp_segs, _) = &abs_cfg_root.kind else {
+            todo!()
+        };
+
+        let first_span = sp_segs[0].span;
+        let root_span = sp_segs
+            .iter()
+            .skip(1)
+            .map(|s| s.span)
+            .fold(first_span, |acc, x| acc.merge(&x));
+
+        //INVARIANTS:
+        //- `TypeResolver` gaurantees that `override` can only be valid with a namespace root
+        //- `TypeResolver` guarantees that `complex` can only have `TypeDef`, `StructDef`,
+        // and `EnumDef` as roots.
         match cfg_root.kind {
             ConfigRootKind::Override => {
+                let sp_sym_id = SpannedContainer::new(linked_sym_id, root_span);
+                if let Err(original_err) = self.cfg_ownership_tracker.insert_sym_id(sp_sym_id) {
+                    let name = self
+                        .interner
+                        .extract_utf8_str(self.compiler.syms[linked_sym_id].name_id);
+                    // What a horrible msg
+                    // Should the framing be top-level? Root?
+                    let core_msg = format!("`{name}` has more than one root config");
+                    //TODO:ERRCODE
+                    let builder = SourceDiagnostic::builder(
+                        None,
+                        DiagnosticLevel::Error,
+                        core_msg,
+                        env.region.src_id,
+                    )
+                    .add_annotation(
+                        root_span,
+                        AnnotationKind::Primary,
+                        "duplicate".to_string().into(),
+                    )
+                    .add_annotation(
+                        original_err.original.span,
+                        AnnotationKind::Secondary,
+                        "original".to_string().into(),
+                    )
+                    // vague vague
+                    .add_note("overrides local to a type can still be defined");
+                    let preset_err = PresetErr::General(builder);
+                    preset_reporter::report_preset(
+                        self.compiler,
+                        &mut self.summary,
+                        preset_err,
+                        env.region,
+                        self.cfg,
+                        self.interner,
+                    );
+                };
                 debug_assert_eq!(
                     cfg_root.stmts.len(),
                     0,
@@ -257,16 +319,52 @@ impl<'a> ConstraintResolver<'a> {
                 );
             }
             ConfigRootKind::Complex => {
-                let mut initial_linked_ty_id = self
+                let initial_linked_ty_id = self
                     .compiler
                     .get_ty_id_from_sym_id(linked_sym_id)
-                    .expect("Should have been processed by type resolver");
+                    .expect(PROVEN_INVARIANT);
                 let initial_linked_ty = &self.compiler.types[initial_linked_ty_id].ty;
 
                 let cfg_root_ty_span = self
                     .compiler
                     .get_span_from_ty_id(initial_linked_ty_id)
                     .expect(USER_DEFINED_TYPE_EXPECTED);
+
+                let sp_ty_id = SpannedContainer::new(initial_linked_ty_id, root_span);
+                if let Err(original_err) = self.cfg_ownership_tracker.insert_ty_id(sp_ty_id) {
+                    let name = self
+                        .interner
+                        .extract_utf8_str(self.compiler.syms[linked_sym_id].name_id);
+                    // What a horrible msg
+                    // Should the framing be top-level? Root?
+                    let core_msg = format!("`{name}` has more than one root config");
+                    //TODO:ERRCODE
+                    let builder = SourceDiagnostic::builder(
+                        None,
+                        DiagnosticLevel::Error,
+                        core_msg,
+                        env.region.src_id,
+                    )
+                    .add_annotation(
+                        root_span,
+                        AnnotationKind::Primary,
+                        "duplicate".to_string().into(),
+                    )
+                    .add_annotation(
+                        original_err.original.span,
+                        AnnotationKind::Secondary,
+                        "original".to_string().into(),
+                    );
+                    let preset_err = PresetErr::General(builder);
+                    preset_reporter::report_preset(
+                        self.compiler,
+                        &mut self.summary,
+                        preset_err,
+                        env.region,
+                        self.cfg,
+                        self.interner,
+                    );
+                };
 
                 // If this isn't done it will for a front defined type "len: uptr" in error
                 // messages say `is type len` when the type is actually `uptr`"
@@ -304,7 +402,6 @@ impl<'a> ConstraintResolver<'a> {
 
                     let sp_opt_name_id =
                         SpannedContainer::new(opt_root.name_id, opt_root.name_span);
-                    let boundaries_opt = Type::boundaries(self.compiler, initial_linked_ty_id);
 
                     let opt_ctx = OptionContext::new(
                         ty_name_id_opt,
@@ -327,6 +424,8 @@ impl<'a> ConstraintResolver<'a> {
                     };
                 }
 
+                // Configs only go to two levels, if it goes above then it's an already validated
+                // usage of `override` (Probably?)
                 for cfg_memb_id in cfg_root.common.cfg_membs.iter().copied() {
                     //WARN: Suspicious
                     if self.compiler.impl_membs[cfg_memb_id.inner()].is_unknown() {

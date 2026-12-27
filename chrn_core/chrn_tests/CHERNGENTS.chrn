@@ -1,9 +1,8 @@
 /* *///import virtual "../chrn_core/chrn_tests/other.chrn"
-import "../chrn_core/chrn_tests/chrn.chrn"
+// import "../chrn_core/chrn_tests/chrn.chrn"
 
-#max_numeric_bits(256)
-// Add this?
-// let e#$ = 4
+// #max_numeric_bits()
+x := 2.
 front->
     // Emit help
     // expo x: char
@@ -12,7 +11,10 @@ front->
     // Maybe just call these "VarDefined"?
     // Maybe internally static access accepts up to `types` since nothing exists past the last `::`?
     // x: CHERNGENTS::CHERNGENTS::core::types::
-    x: nil [starts_w(2, 3)] #warn
+    //
+    // What if we just emit a note where it says like `evaluates to false` instead of a warn?
+    // First lone note usage.
+    x: nil [2 == 3] #warn
 // Do we need unions? Or at least, can we? Rust enums ARE tagged unions, but coupling those maybe wont
 // make sense? Maybe instead of allowing enums to give themselves types, if we are to translate union
 // to crust it-
@@ -21,19 +23,68 @@ nest->
 // Since only the root structure and it's field/variant identifiers can be altered, concept seems
 // fine. SEemms.
 struct A { b: B, c: C }
-struct B {}
-struct C {}
-
-struct nil {}
+struct B { c: C, d: D}
+struct C {ext: Ext}
+struct D {ext: Ext}
+struct Ext {}
 
 complex->
 
+// Ensure cross-module usage doesn't cause errors. Maybe just clear() every start?
+//
+// Track ownership so this can't happen. Yes, ownership. NOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO ok
+// constraint or type resolver? Giving type resolver ANOTHER dependency to track sounds insane.
+// Give to constraint for now.
+//
+// Track only global applications for complexes.
+// Member tracking for complex and override not needed since duplicate identifiers aren't allowed
+// anyways.
+//
+// The ruling of only being able to go one depth should cover members needing anything deeper
+// for complex.
+// All this about ownership and its a single hashset.
 for A {
-    // Send help for "["2", "4"]"
-    // cases = "2", "4"
+    b{}
+}
+for A {
+    
+}
+@end
+// A root override cfg is a cfg applied at the top level.
+// A local one is applied inside of a `for T` declaration at any point.
+override JAVA {}
+override JAVA {}
+// --- IGNORE ME ---
+// Same identifier checks for config members catches duplicate local overrides already
+// so we can leave that.
+// Same for complex. Members can't use the same identifier.
+for A {
+        override JAVA {}
     b {
-        // Should probably not always error here, only error if the empty array is having usage attempted
-        // idents = []
+        override JAVA {}
+        override RUST {}
+
+        }
+}
+@end
+
+// `for A` can configure it's own and any of it's members states, but it cannot alter the state of
+// a member's member. This is to keep the declarations of cfgs unambiguous as to what config
+// has ownership over what config is actually applied in the end.
+// (Converging cfgs would be confusing so that's not done)
+for A {
+    // Send help for "["camelCas", "4"]"
+    // Also maybe just print all possible values depending on what it is
+    cases = ["snake_case", "camelCase"]
+    // This override does NOT go downstream. `b` and `c` have their own contexts, `A`'s
+    // override ONLY applies to `A`.
+    //
+    // Should this even be allowed at the root if the root is not a builtin? We can catch it
+    // here soo. Also we have the `self` KW now so we can do `change self` if you want?
+    override JAVA=>types {change i32 = java::String}
+    // This is mutating the MEMBER'S state, not the actual type `B` wants to be mutated
+    // like for it's type name then `for B {idents = ["Bing"]}` needs to be present.
+    b {
         idents = ["Hi", "Mmndj"]
         override JAVA=>types {
             change i32 = java::int
@@ -41,6 +92,54 @@ for A {
     }
     c {
     }
+}
+
+// I only know Java, Rust, and a little Python and C/C++ so the others don't exist. There are
+// no other programming langauges left. This is all of them.
+override JAVA=>types {
+    // -- What chrn chooses by default --
+    // No one uses anything below `int` in java unless you're using a special class
+    // since casting is forced to `int` or `long` regardless. (No j*b experience)
+    change u8, i8, u16, i16, u32, i32 = java::int
+    change u64, i64 = java::long
+    change f16, f32 = java::float
+    change f64 = java::double
+    change str = java::String
+    change bool = java::boolean
+    change char = java::char
+}
+
+override RUST=>types {
+    // NIL????
+    // We need to allow for prefix `var` or `nest`. Should we even be allowing this prefixing?
+    // `idents` exists for a reason, you can just name something `Thing1`, `Thing2`,
+    // `#ignore_ident`, then patch `idents = ["Thing"]` with the same effect.
+    // CONSIDER REMOVING IT.Also we'd be better doing `var::*/nest::*` as a gimmick where
+    // keyword `var` and `nest` implicitly have parts of their expr search a section.
+    // change x = rust::isize
+    // -- What chrn chooses by default --
+    change u8 = rust::u8
+    change i8 = rust::i8
+    change u16 = rust::u16
+    change i16 = rust::i16
+    change u32 = rust::u32
+    change i32 = rust::i32
+    change f16, f32 = rust::f32
+    change u64 = rust::u64
+    change i64 = rust::i64
+    change f64, f128 = rust::f64
+    change u128 = rust::u128
+    change i128 = rust::i128
+    change uptr = rust::usize
+    change iptr = rust::isize
+    change char = rust::char
+    change str = rust::String
+    change bool = rust::bool
+
+    // Try to suggest `rust::isize` for each override
+    // change = isize
+    // lint
+    // change str, str = rust::str
 }
 
 // Seems ok
