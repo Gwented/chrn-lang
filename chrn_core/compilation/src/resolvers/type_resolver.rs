@@ -1310,8 +1310,10 @@ impl<'res> TypeResolver<'res> {
             unreachable!()
         };
 
-        //TODO: We need to get the scoping, given the pathing, and then search for the symbol id in
-        //the given scope.
+        // FIX: There is an issue where say we have function `sub`. Given namespace `sub`,
+        // `for sub::Sub {}` will yield `sub(x,y)` instead of `sub (namespace)`
+        // Why is that happening if `core` is supposed to be last? Global only works if the currnet
+        // module HAS a global namespace symbol, which user modules cannot even use.
         let (lookup_pref, static_access_opt) = match root_meta {
             ConfigRootMetadataKind::Complex => {
                 let pref = ScopeLookupPreferenceFlags::new(
@@ -2124,8 +2126,7 @@ impl<'res> TypeResolver<'res> {
                     impl_membs.push(self_impl_memb_id);
                 }
                 AstStmt::MultiAssignType(abs_multi) => {
-                    // Doesn't do if override checks yet so that the semantic properties are still
-                    // noted like whether or not a type exists.
+                    // Checks for override later so type errors are still emitted
 
                     let mut to_assign = Vec::with_capacity(abs_multi.to_assign.len());
                     for sp_ty_expr in &abs_multi.to_assign {
@@ -2292,8 +2293,6 @@ impl<'res> TypeResolver<'res> {
                             &abs_multi.assign_to,
                             scope_type,
                             StaticAccessOption::Val,
-                            //WARN: Is this a concern?
-                            // ScopeLookupPattern::NamespaceOnly,
                             ScopeLookupPreferenceFlags::new_namespace(),
                             self.interner,
                             env,
@@ -2569,10 +2568,6 @@ impl<'res> TypeResolver<'res> {
                                                     },
                                                 );
 
-                                                //TODO: RECURSIVELY TRACKING ENDS UP HERE FIX SHOULD BE APPLIED HERE IF
-                                                //NEEDED
-
-                                                // List available members?
                                                 preset_reporter::create_diag_builder_preset(
                                                     &self.compiler,
                                                     preset_err,
@@ -2597,8 +2592,8 @@ impl<'res> TypeResolver<'res> {
                                                 .build()
                                             }
                                             MemberLookupResult::Unknown(_) => {
-                                                // NOTE: This is skipped because this will emit
-                                                // incomprehensive errors deterministically. If the member parent is
+                                                // NOTE: Skipped because this will emit
+                                                // low value errors. If the member parent is
                                                 // unknown, and some random config member like "l" was typed, that would
                                                 // make this emit `Type is not known` when "l" is just a random identifier.
                                                 continue;
@@ -2720,9 +2715,9 @@ impl<'res> TypeResolver<'res> {
             //iterated through, other than the root.
             ConfigMemberContextKind::Override(ctx) => {
                 let parent_override_sym = &self.compiler.syms[ctx.override_sym_id];
+                // If the parent didn't have a scope it would have errored earlier
                 let Some(ns) = parent_override_sym.associated_scope else {
-                    // It can't fail
-                    todo!("You could fail, but you can't actually fail now")
+                    unreachable!();
                 };
 
                 for abs_cfg_memb in &parent_abs_cfg.cfg_members {
@@ -2824,6 +2819,7 @@ impl<'res> TypeResolver<'res> {
             current_cfg_memb_id.into_tagged::<ConfigMemberTag>(),
         );
         //TODO: Should...do something
+        //Like what??
         let cfg_member = ConfigMember::new(
             common,
             meta,
@@ -3585,8 +3581,11 @@ impl<'res> TypeResolver<'res> {
         spanned_expr: &SpannedContainer<AstExpr>,
         ctx: RegisterExprContext<'_, '_>,
     ) -> Result<ExprId, PresetErrReturn> {
-        let lookup_pref =
-            ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::VARIABLE.into());
+        let lookup_pref = ScopeLookupPreferenceFlags::new(Some(
+            ScopeLookupPreferenceFlags::TYPE
+                | ScopeLookupPreferenceFlags::VARIABLE
+                | ScopeLookupPreferenceFlags::NAMESPACE,
+        ));
         match &spanned_expr.inner {
             AstExpr::Var(name_id) => {
                 if let Some(scope_id) = ctx.local_scope_id {

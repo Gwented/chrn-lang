@@ -1,0 +1,13 @@
+import "../chrn_core/chrn_tests/env/sub.chrn"
+nest->
+struct A { b: sub::B }
+@end
+complex->
+// Will likely only consider the entry point's config so duplicates from other modules are fine
+// Maybe not though since you could IMPORT another module and just have a near empty chrn file
+// enforcing configs just by said import. But why exactly would that be donnnneee at normalilty.
+//
+// Will just do cross-file enforcement for now.
+// for main::sub::Sub {}
+for A {}
+for sub::B {}

@@ -541,7 +541,7 @@ impl ScopeLookupPreferenceFlags {
     /// is contained within `self`
     pub fn is_preferred(self, kind: SymbolKindFlat) -> bool {
         if let Some(flags) = self.flags {
-            flags & flat_sym_kind_to_preferred_bits(kind) != 0
+            (flags & flat_sym_kind_to_preferred_bits(kind)) != 0
         } else {
             // No options chosen. Anything attempted to be matched to a `None` preference succeeds.
             true

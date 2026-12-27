@@ -58,12 +58,9 @@ impl ConfigOwnershipTracker {
             Ok(())
         }
     }
-
-    pub(super) fn x() {
-        todo!()
-    }
 }
 
+/// Element of `ConfigOwnershipTracker`'s `HashSet`
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
 pub(super) enum ConfigOwnershipElement {
     Symbol(SymbolId),
@@ -85,22 +82,24 @@ impl ConfigOwnershipElement {
     }
 }
 
+/// Error after `insert_ty_id` insertion containing the original `TypeId` and it's span
 pub(super) struct ConfigOwnershipErrorType {
     pub(super) original: SpannedContainer<TypeId>,
 }
 
 impl ConfigOwnershipErrorType {
-    fn new(original: SpannedContainer<TypeId>) -> Self {
+    const fn new(original: SpannedContainer<TypeId>) -> Self {
         Self { original }
     }
 }
 
+/// Error after `insert_sym_id` insertion containing the original `SymbolId` and it's span
 pub(super) struct ConfigOwnershipErrorSymbol {
     pub(super) original: SpannedContainer<SymbolId>,
 }
 
 impl ConfigOwnershipErrorSymbol {
-    fn new(original: SpannedContainer<SymbolId>) -> Self {
+    const fn new(original: SpannedContainer<SymbolId>) -> Self {
         Self { original }
     }
 }

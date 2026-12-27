@@ -34,10 +34,8 @@ use chrn_utils::{
 };
 
 use crate::{
+    chrn_compiler::{ChrnCompiler, chrn_compiler_store::ChrnCompilerStore, reporter::Reporter},
     module::module_finder::ModuleFinder,
-    chrn_compiler::{
-        ChrnCompiler, reporter::Reporter, chrn_compiler_store::ChrnCompilerStore,
-    },
 };
 
 // Maybe not
@@ -516,9 +514,7 @@ pub fn extract_modules(
 
     let compiler = ChrnCompiler::init(valid_mods);
 
-    // The store's arrays are dense and indexed by `ModuleId`, so they must cover every module the
-    // compiler holds -- the implicit `core` module injected by `init` included, not just the user
-    // modules in `valid_mods`.
+    // SOA aligned using `ModuleId` indices
     let store_capacity = compiler.mods.len();
     let comp_store = ChrnCompilerStore::new(
         cfg,

@@ -907,8 +907,9 @@ pub fn static_access_result_to_preset_err(
             Some(PresetErr::General(src_diag))
         }
         StaticAccessResult::NoNamespace(sp_name_id) => {
-            let namespace_name = interner.extract_utf8_str(sp_name_id.inner);
-            let core_msg = format!("no namespace found in `{namespace_name}`");
+            let ns_name = interner.extract_utf8_str(sp_name_id.inner);
+            // No namespace found in `classified` `name`
+            let core_msg = format!("no namespace found in `{ns_name}`");
 
             let src_diag = SourceDiagnostic::builder(
                 ErrorCode::ScopeErr.into(),

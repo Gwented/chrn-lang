@@ -10,7 +10,6 @@ pub mod reporter;
 #[cfg(test)]
 mod tests;
 
-use chrn_utils::intern::UTF8Tag;
 use chrn_utils::{
     PROVEN_INVARIANT,
     arena::Arena,
@@ -125,8 +124,6 @@ pub struct ChrnCompiler {
 // pub const VALUE_UNKNOWN: usize = 0;
 
 impl ChrnCompiler {
-    //FIX: Arbitrary ordering of pushes tied to the actual order of the enums. Should not be tied
-    //to anything, similar to the interner's constants.
     /// Loads core library and builds script specific compiler with parameters given
     pub fn init(mods: Arena<Module, ModuleId>) -> ChrnCompiler {
         // WARN: This is a little dangerous because it is a contract saying, this MUST load core as
@@ -191,6 +188,13 @@ impl ChrnCompiler {
         compiler.intrinsic_registry.builtin_repo = Some(builtin_repo);
         compiler.load_directives();
         compiler.generate_module_symbols();
+        // dbg!(compiler.mods);
+        // panic!();
+        // let module = &compiler.mods.items[0];
+        // let scope_id = module.scopes[0];
+        // let scope = &compiler.scopes[scope_id].scope;
+        // dbg!(scope.scope_type);
+        // panic!();
 
         compiler
     }
@@ -208,8 +212,6 @@ impl ChrnCompiler {
         // It registers "main" as a module symbol so usage such as "main::MainType" can be used
         // It then registers a symbol for "other" so that the same "other::OtherType" semantics can
         // be done
-        // If there is an alias, that is also ensured to be pushed as a symbol connected to the
-        // module "other"
         for i in 0..self.mods.len() {
             let current_mod_id = ModuleId::new(i as u32);
             let module = &self.mods[current_mod_id];
@@ -276,8 +278,7 @@ impl ChrnCompiler {
                     SymbolKind::Namespace,
                 );
 
-                // Module symbols go into the neutral scope because, uh
-                // Um
+                // Since compiler-generated goes into ScopeType::Compiler
                 let scope_id = self.push_scope(ScopeType::Compiler, current_mod_id);
 
                 let table = &mut self.get_scope_mut(scope_id).scope.table;
@@ -851,7 +852,6 @@ impl ChrnCompiler {
             Type::Enum(enum_def) => self.syms[enum_def.self_id.inner()].name_id.into(),
             // Functions can't be declared
             Type::Alias(alias_def) => self.syms[alias_def.self_id.inner()].name_id.into(),
-            // WARN: Inconsistency
             Type::TypeDef(type_def) => match ident_opt {
                 IdentOption::Outer => type_def.name_id.into(),
                 IdentOption::Inner => {
@@ -963,7 +963,7 @@ impl ChrnCompiler {
 
     /// Loads the core module
     fn load_core(&mut self) -> BuiltinIdRepository {
-        //TODO: If namespace core exists as a module then should error earlier
+        // `module.rs` ensures identifier `core` can't be used by user modules
         let core_name_id = intern::INTERNED_CORE;
         let core_mod_id = self.mods.make_id();
 
@@ -1010,8 +1010,6 @@ impl ChrnCompiler {
             core_mod.exports.push(sym_id);
         }
 
-        self.mods.push(core_mod);
-
         let core_import = Import::new(core_name_id, ImportKind::Core(core_mod_id), None);
 
         // Injecting core as an import and pushing it's scope so user modules can search it
@@ -1019,6 +1017,8 @@ impl ChrnCompiler {
             user_mod.imports.push(core_import.clone());
             user_mod.scopes.push(core_scope_id);
         }
+
+        self.mods.push(core_mod);
 
         repo
     }

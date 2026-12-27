@@ -5,7 +5,7 @@ pub mod scopes_helpers;
 use algoc::strings;
 use chrn_utils::{
     id_types::{InternedIdUTF8, MemberId, ModuleId, ScopeId, SourceRegionId, SymbolId, TypeId},
-    intern::Intern,
+    intern::{self, Intern},
 };
 
 use crate::{
@@ -184,7 +184,6 @@ pub fn find_sym_id(
     scope_type: ScopeType,
     lookup_pat: ScopeLookupPattern,
     lookup_pref: ScopeLookupPreferenceFlags,
-    // in_ns: bool,
 ) -> Option<SymbolLookupOutput> {
     match associated_scope {
         AssociatedScopeKind::Module(mod_id) => {
@@ -217,6 +216,20 @@ pub fn find_sym_id(
                         ModuleKind::Core => current_mod.kind.is_core(),
                     };
 
+                    // FIX:
+                    // The `Sub` usage in `sub` module is picked up fine.
+                    // The `sub::Sub` usage does NOT pick up the module's `sub`.
+                    // In module `sub` not even it's own module symbol `sub` wins over `sub` fn
+                    // This is a larger issue, are symbols being overwritten? Shouldnt be happening
+                    // if the global ns is used, is it not?
+                    // dbg!(&compiler.syms[SymbolId::new(165)]);
+                    // panic!();
+                    // if target_name_id == intern::INTERNED_SUB {
+                    //     dbg!(&scope_info.scope.table.interned_to_sym, can_search);
+                    //     dbg!(scope_info.scope.scope_type);
+                    //     dbg!(can_search, lookup_pref);
+                    // }
+                    // dbg!(&compiler.syms[SymbolId::new(262)]);
                     if can_search
                         && let Some(sym_id) = scope_info
                             .scope
@@ -271,7 +284,9 @@ pub fn find_sym_id(
                     }
 
                     // Global namespace access
-                    if lookup_pat == ScopeLookupPattern::NoRestrictions {
+                    if current_scope_mod.flag_meta.has_implicit_idents()
+                        && lookup_pat == ScopeLookupPattern::NoRestrictions
+                    {
                         if let Some(sym_id) = compiler
                             .intrinsic_registry
                             .glob_implicit_idents
@@ -281,6 +296,8 @@ pub fn find_sym_id(
                             default_return =
                                 Some(SymbolLookupOutput::new(sym_id, scope_info.scope.self_id));
 
+                            // Why is `sub` funciton making it here before module `sub` if `core` is
+                            // last in encoded scopes?
                             let flat = compiler.syms[sym_id].kind.to_flat();
                             if !lookup_pref.is_preferred(flat) {
                                 continue;
@@ -316,7 +333,8 @@ pub fn find_sym_id(
 
 /// Returns `Vec<ScopeType>` of all scope types inside the current module
 pub fn collect_mod_scope_types(compiler: &ChrnCompiler, owner_id: ModuleId) -> Vec<ScopeType> {
-    // There are O(ScopeType) different scopes allowed in a module so having this be iterative costs nothing
+    // There are O(ScopeType) different scopes allowed in a module so having this be iterative
+    // costs nothing
     let module = &compiler.mods[owner_id];
     module
         .scopes

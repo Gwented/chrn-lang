@@ -269,6 +269,11 @@ impl<'a> ConstraintResolver<'a> {
             .map(|s| s.span)
             .fold(first_span, |acc, x| acc.merge(&x));
 
+        // Recursion isn't needed here due to cases like how override only contains multi-assign
+        // which doesn't need a constarint check, which also implies no need to search it recursively.
+        // Complex doesn't need it because it can only go to a depth of two, which implies only
+        // needing to search the root (depth 1) and it's members (depth 2).
+        //
         //INVARIANTS:
         //- `TypeResolver` gaurantees that `override` can only be valid with a namespace root
         //- `TypeResolver` guarantees that `complex` can only have `TypeDef`, `StructDef`,
@@ -295,6 +300,13 @@ impl<'a> ConstraintResolver<'a> {
                         AnnotationKind::Primary,
                         "duplicate".to_string().into(),
                     )
+                    //NOTE: For override and config, `original` is based off of import order and
+                    //config seen, not whether or not the original was declared in the original
+                    //file. May be of interest ensuring the original noted is from the ORIGINAL
+                    //file, but that comes with delegating error msgs until the actual original is
+                    //found, and then if the original file doesn't contain a config then it needs to
+                    //just pick the first one it saw. Seems overly complicated just for one class of
+                    //identification clarity, probabbly nto wroth.
                     .add_annotation(
                         original_err.original.span,
                         AnnotationKind::Secondary,
@@ -337,7 +349,7 @@ impl<'a> ConstraintResolver<'a> {
                         .extract_utf8_str(self.compiler.syms[linked_sym_id].name_id);
                     // What a horrible msg
                     // Should the framing be top-level? Root?
-                    let core_msg = format!("`{name}` has more than one root config");
+                    let core_msg = format!("type `{name}` has more than one root config");
                     //TODO:ERRCODE
                     let builder = SourceDiagnostic::builder(
                         None,

@@ -24,6 +24,7 @@ use crate::semantic::preset_reporter::preset_err::PresetErr;
 use crate::semantic::resolution::resolution_concepts::{FoundStaticAccessInfo, ResolveFuncResult};
 use crate::semantic::values::{CONST_VALUE_EXPECTED, Value};
 use crate::{
+    chrn_compiler::ChrnCompiler,
     lookup::scopes::{
         self,
         scopes_concepts::{
@@ -36,7 +37,6 @@ use crate::{
         ast_exprs::{AbstractGeneric, PathSegment, TypeExpr},
     },
     resolvers::resolver_env::ResolverEnv,
-    chrn_compiler::ChrnCompiler,
     semantic::{
         hir::{
             hir_concepts::{BuiltinTypeInfo, Type, TypeInfo},
@@ -59,7 +59,12 @@ pub fn resolve_type_expr(
     lookup_pat: ScopeLookupPattern,
     env: &ResolverEnv,
 ) -> TypeExprResult {
-    let lookup_pref = ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::TYPE.into());
+    //WARN: This system is starting to feel al ittle dangerous. If any place even slightly messes up
+    //their preferences and happens to match with `core` in naming it's always going to pick the
+    //last `core` one which is likely the wrong one.
+    let lookup_pref = ScopeLookupPreferenceFlags::new(Some(
+        ScopeLookupPreferenceFlags::TYPE | ScopeLookupPreferenceFlags::NAMESPACE,
+    ));
     match &sp_ty_expr.inner {
         TypeExpr::Var(name_id) => {
             let sp_name_id = SpannedContainer::new(*name_id, sp_ty_expr.span);
@@ -134,7 +139,7 @@ pub fn resolve_type_expr(
                 sp_path_segs,
                 associated_scope,
                 scope_type,
-                ScopeLookupPreferenceFlags::new(ScopeLookupPreferenceFlags::TYPE.into()),
+                lookup_pref,
                 StaticAccessOption::Type,
             ) {
                 StaticAccessResult::Found(info) => info,
@@ -386,7 +391,7 @@ pub fn resolve_static_access(
     for (i, sp_path_seg) in sp_path_segs.iter().enumerate() {
         // Means at most `module::something` was done, so nothing further should have access to
         // more than it's own namespace.
-        if i > 0 {
+        if i == 1 {
             current_lookup_pat = ScopeLookupPattern::NamespaceOnly;
         }
 
@@ -414,7 +419,9 @@ pub fn resolve_static_access(
                             }
                         }
                         None => {
-                            // If the current iteration is the last iteration then we know it's an error
+                            // Reached an intermediate static access but no namespace exists, i.e.,
+                            // `namespace::no_namespace::last` where `no_namespace` isn't i == len
+                            // meaning the full traversal wasn't completed.
                             if i + 1 < sp_path_segs.len() {
                                 return StaticAccessResult::NoNamespace(SpannedContainer::new(
                                     *interned_id,
@@ -436,7 +443,6 @@ pub fn resolve_static_access(
                         None
                     };
 
-                    // `another` failed here
                     return StaticAccessResult::SymNotFound {
                         current_seg: SpannedContainer::new(*interned_id, sp_path_seg.span),
                         prev_seg,
@@ -516,14 +522,8 @@ pub fn resolve_func(
                     let rhs_kind = Type::to_kind(compiler, rhs_expr.ty_id);
                     let sp_lhs = SpannedContainer::new(lhs_kind, lhs_span);
                     let sp_rhs = SpannedContainer::new(rhs_kind, rhs_span);
-                    res.to_binary_op_mismatch(
-                        sp_lhs,
-                        lhs_expr.ty_id,
-                        sp_rhs,
-                        rhs_expr.ty_id,
-                        op,
-                    )
-                    .into()
+                    res.to_binary_op_mismatch(sp_lhs, lhs_expr.ty_id, sp_rhs, rhs_expr.ty_id, op)
+                        .into()
                 }
                 res @ BinaryOpResult::DivideByZero => {
                     res.to_divide_by_zero(lhs_span, rhs_span).into()

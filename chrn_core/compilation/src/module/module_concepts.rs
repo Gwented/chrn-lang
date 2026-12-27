@@ -78,8 +78,9 @@ pub struct ModuleFlagMetadata {
 }
 
 impl ModuleFlagMetadata {
+    /// Whether or not a module has identifiers in the global namespace
     pub const FLAG_HAS_IMPLICIT_IDENTS: u16 = 1 << 1;
-    pub const FLAG_IS_INTRINSIC_MODULE: u16 = 1 << 1;
+    pub const FLAG_IS_INTRINSIC_MODULE: u16 = 1 << 2;
 
     pub const fn new(flags: u16) -> Self {
         Self { flags }

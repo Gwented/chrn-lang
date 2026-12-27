@@ -10,13 +10,13 @@ use chrn_utils::{
 use lang::chrn_classified::ChrnClassified;
 
 use crate::{
+    chrn_compiler::{ChrnCompiler, compiler_consts},
     chrn_config::{ChrnConfig, chrn_perf::ChrnPerfStage},
     id_tag_decls::{EnumTag, FieldTag, StructTag, VariantTag},
     lookup::scopes::scopes_concepts::{AssociatedScopeKind, ScopeLookupPattern, ScopeType},
     resolvers::{
         USER_SYMBOL_EXPECTED, resolver_env::ResolverEnv, resolver_state::CompilerStage, typechecker,
     },
-    chrn_compiler::{ChrnCompiler, compiler_consts},
     semantic::{
         checker_helpers::DuplicateTracker,
         compilation_unit::CompilationUnit,
@@ -134,8 +134,8 @@ impl MemberResolver<'_> {
             ) {
                 TypeExprResult::Type(ty_id) => {
                     if !typechecker::check_field_or_variant(&self.compiler.types, ty_id) {
-                        let fmtted_ty = Type::to_classified(&self.compiler.types, ty_id);
-                        let core_msg = format!("cannot use type `{fmtted_ty}` for a field");
+                        let classified = Type::to_classified(&self.compiler.types, ty_id);
+                        let core_msg = format!("cannot use type `{classified}` for a field");
 
                         let builder = SourceDiagnostic::builder(
                             None,
