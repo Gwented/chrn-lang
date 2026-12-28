@@ -1,12 +1,14 @@
-use compilation::lexer::token::Token;
 use compilation::chrn_compiler::ChrnCompiler;
+use compilation::lexer::token::Token;
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::{
     DirectivePreprocessSchema, DirectivePreprocessSchemaKind,
     directive_preprocess_args::DirectivePreprocessArgConstraint,
 };
+use compilation::semantic::hir::hir_impls::FuncSpecificType;
 use compilation::semantic::hir::hir_symbols::{
-    BuiltinFuncKind, FuncDef, Symbol, SymbolKind, VariableState, hir_funcs::FuncArgTypeConstraint,
+    BuiltinFuncKind, FuncDef, RetTypeBehavior, Symbol, SymbolKind, VariableState,
+    hir_funcs::{FuncArg, FuncArgTypeConstraint},
 };
 use tower_lsp::lsp_types::{
     Documentation, MarkupContent, MarkupKind, ParameterInformation, ParameterLabel, Position,
@@ -60,21 +62,39 @@ pub(crate) fn builtin_params(func: &FuncDef) -> Vec<String> {
             let name = names
                 .get(index)
                 .map_or_else(|| format!("arg{}", index + 1), |name| (*name).to_string());
-            let constraints: Vec<_> = arg
-                .ty_constraints
-                .iter()
-                .map(|constraint| match constraint {
-                    FuncArgTypeConstraint::ExpectedType(expected) => expected.to_string(),
-                    FuncArgTypeConstraint::SameTypeAsSelf => "type of self".to_string(),
-                })
-                .collect();
-            if constraints.is_empty() {
+            if arg.ty_constraints.is_empty() {
                 name
             } else {
-                format!("{name}: {}", constraints.join(" + "))
+                format!("{name}: {}", builtin_arg_type(arg))
             }
         })
         .collect()
+}
+
+fn builtin_arg_type(arg: &FuncArg) -> String {
+    arg.ty_constraints
+        .iter()
+        .map(|constraint| match constraint {
+            FuncArgTypeConstraint::ExpectedType(expected) => expected.to_string(),
+            FuncArgTypeConstraint::SameTypeAsSelf => "type of self".to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
+pub(crate) fn builtin_signature_label(name: &str, func: &FuncDef, params: &[String]) -> String {
+    let return_type = match func.builtin_kind.ret_ty_behavior() {
+        RetTypeBehavior::ArgIdx(index) => builtin_arg_type(&func.arg_layout.args[index as usize]),
+        RetTypeBehavior::Only(ty) => match ty {
+            FuncSpecificType::Integer => "Integer",
+            FuncSpecificType::Float => "Float",
+            FuncSpecificType::Char => "char",
+            FuncSpecificType::Str => "str",
+            FuncSpecificType::Bool => "bool",
+        }
+        .to_string(),
+    };
+    format!("{} -> {return_type}", signature_label(name, params))
 }
 
 pub(crate) fn directive_params(schema: &DirectivePreprocessSchema) -> Vec<String> {
@@ -140,9 +160,8 @@ pub(crate) fn compute_signature_help(
                 }
 
                 if token.tok == Token::OParen
-                    && let Some((name, params, doc)) = call_at(state, index)
+                    && let Some((label, params, doc)) = call_at(state, index)
                 {
-                    let label = signature_label(&name, &params);
                     let active_parameter =
                         (active_parameter < params.len()).then_some(active_parameter as u32);
                     let parameters = params
@@ -193,7 +212,9 @@ fn call_at(
     if preceding_token == Some(Token::HashSymbol) {
         let schema = DirectivePreprocessSchema::try_from_interned_id(ident.name_id)?;
         let doc = Document::directive_docs(ident.name_id)?;
-        return Some((format!("#{name}"), directive_params(schema), doc));
+        let params = directive_params(schema);
+        let label = signature_label(&format!("#{name}"), &params);
+        return Some((label, params, doc));
     }
     let compiler = state.compiler.as_ref()?;
     let offset = state.script_start + token.span.start as usize;
@@ -209,9 +230,7 @@ fn call_at(
         )?,
     };
     let func = callable_func(compiler, &compiler.syms[sym_id])?;
-    Some((
-        name.to_string(),
-        builtin_params(func),
-        Document::func_docs(func.builtin_kind),
-    ))
+    let params = builtin_params(func);
+    let label = builtin_signature_label(name, func, &params);
+    Some((label, params, Document::func_docs(func.builtin_kind)))
 }

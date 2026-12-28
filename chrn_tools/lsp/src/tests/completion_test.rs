@@ -232,7 +232,13 @@ fn max_numeric_bits_completion_preserves_the_marker_and_respects_client_snippet_
                 labels.sort_unstable();
                 assert_eq!(
                     labels,
-                    ["ignore", "ignore_ident", "max_numeric_bits(..)", "warn"]
+                    [
+                        "err_on_warn",
+                        "ignore",
+                        "ignore_ident",
+                        "max_numeric_bits(..)",
+                        "warn_on_err"
+                    ]
                 );
             } else {
                 assert_eq!(items.len(), 1, "{typed}: filter by the directive name");
@@ -310,9 +316,9 @@ fn unparameterized_directive_completion_replaces_only_the_name() {
             session.open(&uri, text).await;
 
             for (typed, name_prefix, expected_names) in [
-                ("#wa", "wa", &["warn"][..]),
+                ("#wa", "wa", &["warn_on_err"][..]),
                 ("#igno", "igno", &["ignore", "ignore_ident"][..]),
-                ("# /* note */ wa", "wa", &["warn"][..]),
+                ("# /* note */ wa", "wa", &["warn_on_err"][..]),
             ] {
                 let mut end = position_of(text, typed, 0);
                 end.character += typed.len() as u32;
@@ -1146,7 +1152,7 @@ async fn container_completion_inserts_type_arguments_for_prefixes_and_exact_name
 }
 
 #[test]
-fn callable_completion_reports_parameter_names_and_types() {
+fn callable_completion_reports_parameter_names_and_return_types() {
     Builder::new_current_thread()
         .enable_all()
         .start_paused(true)
@@ -1165,21 +1171,21 @@ fn callable_completion_reports_parameter_names_and_types() {
                 (
                     "::ab",
                     "abs(..)",
-                    "abs(x: Numeric)",
+                    "abs(x: Numeric) -> Numeric",
                     "Returns the absolute value of a number",
                     Some("abs"),
                 ),
                 (
                     "::il",
                     "ilog(..)",
-                    "ilog(base: Integer, x: Integer)",
+                    "ilog(base: Integer, x: Integer) -> Integer",
                     "Planned intrinsic for integer logarithms",
                     Some("ilog"),
                 ),
                 (
                     "::ran",
                     "range(..)",
-                    "range(start: Numeric + type of self, end: Numeric + type of self)",
+                    "range(start: Numeric + type of self, end: Numeric + type of self) -> bool",
                     "Planned predicate for checking a value or length against a range; not implemented",
                     Some("range"),
                 ),

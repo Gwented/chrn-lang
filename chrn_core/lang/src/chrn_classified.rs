@@ -76,9 +76,10 @@ pub enum ChrnClassified {
     SectComplex,
     Override,
     Directive,
-    DirectiveWarn,
     DirectiveIgnore,
     DirectiveIgnoreIdent,
+    DirectiveErrOnWarn,
+    DirectiveWarnOnErr,
     Scient,
     Hex,
     Bin,
@@ -261,7 +262,6 @@ impl Display for ChrnClassified {
             ChrnClassified::Div => "Div",
             ChrnClassified::Config => "config",
             ChrnClassified::Variable => "variable",
-            ChrnClassified::DirectiveWarn => intern::index_interner_typed(intern::INTERNED_WARN),
             ChrnClassified::DirectiveIgnore => {
                 intern::index_interner_typed(intern::INTERNED_IGNORE)
             }
@@ -303,6 +303,12 @@ impl Display for ChrnClassified {
             ChrnClassified::FuncLog => intern::index_interner_typed(intern::INTERNED_LOG),
             ChrnClassified::FuncILog => intern::index_interner_typed(intern::INTERNED_ILOG),
             ChrnClassified::FuncAbs => intern::index_interner_typed(intern::INTERNED_ABS),
+            ChrnClassified::DirectiveErrOnWarn => {
+                intern::index_interner_typed(intern::INTERNED_ERR_ON_WARN)
+            }
+            ChrnClassified::DirectiveWarnOnErr => {
+                intern::index_interner_typed(intern::INTERNED_WARN_ON_ERR)
+            }
         };
         write!(f, "{out}")
     }

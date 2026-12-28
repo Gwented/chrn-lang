@@ -1,3 +1,6 @@
+front-> 
+// You can't use this as a field or variant when exported, is that what we want?
+// export new: u32
 nest->
 export struct B {c: C}
 export struct C {}

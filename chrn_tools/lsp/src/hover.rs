@@ -59,7 +59,9 @@ use lang::types::externs::{
 use tower_lsp::lsp_types;
 
 use crate::document::{self, Document};
-use crate::signature_help::{builtin_params, directive_params, signature_label};
+use crate::signature_help::{
+    builtin_params, builtin_signature_label, directive_params, signature_label,
+};
 use crate::state::SemanticEntity;
 use crate::text::position_to_offset;
 
@@ -388,7 +390,7 @@ fn type_symbol_hover(
         Type::Func(func_def) => {
             let doc = Document::func_docs(func_def.builtin_kind);
             let name = interner.extract_utf8_str(sym.name_id);
-            let signature = signature_label(name, &builtin_params(func_def));
+            let signature = builtin_signature_label(name, func_def, &builtin_params(func_def));
             doc.compose_with_signature(&signature)
         }
         _ => {

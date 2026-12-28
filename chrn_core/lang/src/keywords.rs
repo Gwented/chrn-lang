@@ -7,18 +7,35 @@ use crate::chrn_classified::{ChrnClassifiable, ChrnClassified};
 
 // Embedding clause?
 /// Size in bytes for `@def` and `@end`
-pub const EMBEDDING_CLAUSE_SIZE: usize = 4;
+pub const EMBEDDING_CLAUSE_SIZE: usize = DEF_CLAUSE_STR.len();
 
 // EMBEDDING_DEF_STR?
 pub const DEF_CLAUSE_STR: &str = "@def";
 pub const END_CLAUSE_STR: &str = "@end";
+const _: () = assert!(DEF_CLAUSE_STR.len() == END_CLAUSE_STR.len());
 
 // To add a keyword, it must be added as a Keyword enum. The interner must intern it's identifier.
 /// All keywords for `chrn`
 pub static KEYWORDS_ARRAY: [&str; 17] = [
-    "struct", "enum", "import", "export", "bind", "alias", "let", "change", "as", "in", "front",
-    "nest", "complex", "override", "for", "virtual", "self",
+    intern::index_interner_typed(intern::INTERNED_STRUCT),
+    intern::index_interner_typed(intern::INTERNED_ENUM),
+    intern::index_interner_typed(intern::INTERNED_IMPORT),
+    intern::index_interner_typed(intern::INTERNED_EXPORT),
+    intern::index_interner_typed(intern::INTERNED_BIND),
+    intern::index_interner_typed(intern::INTERNED_ALIAS),
+    intern::index_interner_typed(intern::INTERNED_LET),
+    intern::index_interner_typed(intern::INTERNED_CHANGE),
+    intern::index_interner_typed(intern::INTERNED_AS),
+    intern::index_interner_typed(intern::INTERNED_IN),
+    intern::index_interner_typed(intern::INTERNED_FRONT),
+    intern::index_interner_typed(intern::INTERNED_NEST),
+    intern::index_interner_typed(intern::INTERNED_COMPLEX),
+    intern::index_interner_typed(intern::INTERNED_OVERRIDE),
+    intern::index_interner_typed(intern::INTERNED_FOR),
+    intern::index_interner_typed(intern::INTERNED_VIRTUAL),
+    intern::index_interner_typed(intern::INTERNED_SELF),
 ];
+const _: () = assert!(KEYWORDS_ARRAY.len() == Keyword::Self_ as usize + 1);
 
 /// `chrn` keywords
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]

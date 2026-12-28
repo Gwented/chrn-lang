@@ -78,19 +78,21 @@ pub const fn builtin_ty_to_id(ty: BuiltinTypeKind) -> TypeId {
 
 // --  DIRECTIVE CONSTANTS --
 
-pub const DIRECTIVE_WARN: DirectiveId = DirectiveId::new(0);
+pub const DIRECTIVE_WARN_ON_ERR: DirectiveId = DirectiveId::new(0);
 pub const DIRECTIVE_IGNORE: DirectiveId = DirectiveId::new(1);
 pub const DIRECTIVE_IGNORE_IDENT: DirectiveId = DirectiveId::new(2);
+pub const DIRECTIVE_ERR_ON_WARN: DirectiveId = DirectiveId::new(3);
 
-pub const DIRECTIVE_PRELOAD_LEN: usize = (DIRECTIVE_IGNORE_IDENT.id + 1) as usize;
+pub const DIRECTIVE_PRELOAD_LEN: usize = (DIRECTIVE_ERR_ON_WARN.id + 1) as usize;
 
 // May be able to pout this in reigsitertry
 /// Maps given directive to it's built-in `DirectiveId`
 pub const fn directive_to_id_const(directive: &DirectiveUnparameterized) -> DirectiveId {
     match directive {
-        DirectiveUnparameterized::Warn => DIRECTIVE_WARN,
+        DirectiveUnparameterized::WarnOnErr => DIRECTIVE_WARN_ON_ERR,
         DirectiveUnparameterized::Ignore => DIRECTIVE_IGNORE,
         DirectiveUnparameterized::IgnoreIdent => DIRECTIVE_IGNORE_IDENT,
+        DirectiveUnparameterized::ErrOnWarn => DIRECTIVE_ERR_ON_WARN,
         // DirectiveUnparameterized::Type(type_directive) => {
         //     unimplemented!()
         // }

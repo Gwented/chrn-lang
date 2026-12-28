@@ -77,7 +77,9 @@ use compilation::semantic::config_schemas::{ConfigSchemaKind, get_cfg_schema};
 
 use crate::analyser::{analyze_and_publish_task, analyze_document};
 use crate::document::Document;
-use crate::signature_help::{builtin_params, callable_func, directive_params, signature_label};
+use crate::signature_help::{
+    builtin_params, builtin_signature_label, callable_func, directive_params, signature_label,
+};
 use crate::state::{DocumentCache, DocumentState, STATE_LOCK_TIMEOUT};
 use crate::text::{apply_text_change, edit_byte_range};
 
@@ -479,7 +481,7 @@ fn symbol_completion_item(
         module_suffix && !is_intrinsic_namespace(compiler, sym),
     );
     if let Some(func) = callable_func(compiler, sym) {
-        let signature = signature_label(&item.label, &builtin_params(func));
+        let signature = builtin_signature_label(&item.label, func, &builtin_params(func));
         let doc = Document::func_docs(func.builtin_kind);
         item.documentation = Some(Documentation::MarkupContent(MarkupContent {
             kind: MarkupKind::Markdown,

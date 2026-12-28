@@ -39,19 +39,37 @@ fn signature_help_uses_the_enclosing_call_and_active_argument() {
                     "bits: u32",
                     "numeric bit limit",
                 ),
-                ("-42", "abs(x: Numeric)", 0, "x: Numeric", "absolute value"),
                 (
-                    "abs(-8)",
-                    "abs(x: Numeric)",
+                    "-42",
+                    "abs(x: Numeric) -> Numeric",
                     0,
                     "x: Numeric",
                     "absolute value",
                 ),
-                ("-8", "abs(x: Numeric)", 0, "x: Numeric", "absolute value"),
-                ("))", "abs(x: Numeric)", 0, "x: Numeric", "absolute value"),
+                (
+                    "abs(-8)",
+                    "abs(x: Numeric) -> Numeric",
+                    0,
+                    "x: Numeric",
+                    "absolute value",
+                ),
+                (
+                    "-8",
+                    "abs(x: Numeric) -> Numeric",
+                    0,
+                    "x: Numeric",
+                    "absolute value",
+                ),
+                (
+                    "))",
+                    "abs(x: Numeric) -> Numeric",
+                    0,
+                    "x: Numeric",
+                    "absolute value",
+                ),
                 (
                     "true",
-                    "static_assert(cond: bool)",
+                    "static_assert(cond: bool) -> bool",
                     0,
                     "cond: bool",
                     "compile time",
@@ -82,7 +100,7 @@ fn signature_help_uses_the_enclosing_call_and_active_argument() {
                 .signature_help(&uri, outer_close)
                 .await
                 .expect("outer call");
-            assert_eq!(help.signatures[0].label, "abs(x: Numeric)");
+            assert_eq!(help.signatures[0].label, "abs(x: Numeric) -> Numeric");
             assert_eq!(help.active_parameter, Some(0));
             outer_close.character += 1;
             assert!(session.signature_help(&uri, outer_close).await.is_none());
@@ -97,8 +115,8 @@ fn signature_help_uses_the_enclosing_call_and_active_argument() {
             }
 
             for (name, signature) in [
-                ("abs(-42)", "abs(x: Numeric)"),
-                ("static_assert(true)", "static_assert(cond: bool)"),
+                ("abs(-42)", "abs(x: Numeric) -> Numeric"),
+                ("static_assert(true)", "static_assert(cond: bool) -> bool"),
                 ("max_numeric_bits", "#max_numeric_bits(bits: u32)"),
             ] {
                 let hover = session
@@ -124,8 +142,13 @@ fn signature_help_works_before_the_call_is_complete() {
             let src = "let magnitude = abs(";
             session.open(&uri, src).await;
             for (src, marker, label, active) in [
-                (src, "abs(", "abs(x: Numeric)", Some(0)),
-                ("let magnitude = abs()", "abs(", "abs(x: Numeric)", Some(0)),
+                (src, "abs(", "abs(x: Numeric) -> Numeric", Some(0)),
+                (
+                    "let magnitude = abs()",
+                    "abs(",
+                    "abs(x: Numeric) -> Numeric",
+                    Some(0),
+                ),
                 (
                     "#max_numeric_bits(",
                     "bits(",
@@ -135,19 +158,19 @@ fn signature_help_works_before_the_call_is_complete() {
                 (
                     "let magnitude = core::math::abs(",
                     "abs(",
-                    "abs(x: Numeric)",
+                    "abs(x: Numeric) -> Numeric",
                     Some(0),
                 ),
                 (
                     "let logarithm = core::math::ilog(2, abs(-8),",
                     "abs(-8),",
-                    "ilog(base: Integer, x: Integer)",
+                    "ilog(base: Integer, x: Integer) -> Integer",
                     None,
                 ),
                 (
                     "let logarithm = core::math::ilog([1, 2],",
                     "2],",
-                    "ilog(base: Integer, x: Integer)",
+                    "ilog(base: Integer, x: Integer) -> Integer",
                     Some(1),
                 ),
             ] {

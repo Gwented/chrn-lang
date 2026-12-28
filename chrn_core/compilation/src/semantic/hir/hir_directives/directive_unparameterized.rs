@@ -8,11 +8,12 @@ use lang::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectiveUnparameterized {
     /// Do not terminate on any issues regarding ser/deser, only warn
-    Warn,
+    WarnOnErr,
     /// Do not terminate on any issues regarding ser/deser. Ignore everything.
     Ignore,
     /// Ignore chrn identifier
     IgnoreIdent,
+    ErrOnWarn,
     // Type(TypeDirective),
     // #exclude_ident
     // ExcludeIdent,
@@ -34,16 +35,18 @@ impl DirectiveUnparameterized {
     /// Otherwise `false`
     pub fn has_restrictions(self) -> bool {
         match self {
-            DirectiveUnparameterized::Warn
+            DirectiveUnparameterized::WarnOnErr
             | DirectiveUnparameterized::Ignore
+            | DirectiveUnparameterized::ErrOnWarn
             | DirectiveUnparameterized::IgnoreIdent => false,
             // DirectiveUnparameterized::Type(d) => d.has_restrictions(),
         }
     }
     pub fn supports_builtin_type(self, builtin_type: &BuiltinType) -> bool {
         match self {
-            DirectiveUnparameterized::Warn
+            DirectiveUnparameterized::WarnOnErr
             | DirectiveUnparameterized::Ignore
+            | DirectiveUnparameterized::ErrOnWarn
             | DirectiveUnparameterized::IgnoreIdent => true,
             // DirectiveUnparameterized::Type(d) => d.supports_builtin_type(builtin_type),
         }
@@ -51,7 +54,8 @@ impl DirectiveUnparameterized {
 
     pub const fn boundaries(self) -> TypeBoundaryFlags {
         match self {
-            DirectiveUnparameterized::Warn
+            DirectiveUnparameterized::WarnOnErr
+            | DirectiveUnparameterized::ErrOnWarn
             | DirectiveUnparameterized::Ignore
             | DirectiveUnparameterized::IgnoreIdent => TypeBoundaryFlags::all(), // DirectiveUnparameterized::Type(d) => d.boundaries(),
         }
@@ -61,9 +65,10 @@ impl DirectiveUnparameterized {
         interned_id: InternedIdUTF8,
     ) -> Option<DirectiveUnparameterized> {
         match interned_id {
-            intern::INTERNED_WARN => Some(DirectiveUnparameterized::Warn),
+            intern::INTERNED_WARN_ON_ERR => Some(DirectiveUnparameterized::WarnOnErr),
             intern::INTERNED_IGNORE => Some(DirectiveUnparameterized::Ignore),
             intern::INTERNED_IGNORE_IDENT => Some(DirectiveUnparameterized::IgnoreIdent),
+            intern::INTERNED_ERR_ON_WARN => Some(DirectiveUnparameterized::ErrOnWarn),
             // Ok this looks confusing
             _ => {
                 None
@@ -79,9 +84,10 @@ impl DirectiveUnparameterized {
 impl ChrnClassifiable for DirectiveUnparameterized {
     fn to_classified(&self) -> lang::chrn_classified::ChrnClassified {
         match self {
-            DirectiveUnparameterized::Warn => ChrnClassified::DirectiveWarn,
+            DirectiveUnparameterized::WarnOnErr => ChrnClassified::DirectiveWarnOnErr,
             DirectiveUnparameterized::Ignore => ChrnClassified::DirectiveIgnore,
             DirectiveUnparameterized::IgnoreIdent => ChrnClassified::DirectiveIgnoreIdent,
+            DirectiveUnparameterized::ErrOnWarn => ChrnClassified::DirectiveErrOnWarn,
             // DirectiveUnparameterized::Type(type_directive) => type_directive.to_classified(),
         }
     }

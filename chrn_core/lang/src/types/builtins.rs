@@ -11,9 +11,33 @@ use crate::{
 };
 
 pub static BUILTIN_TYPE_ARRAY: [&str; 27] = [
-    "i8", "u8", "i16", "u16", "f16", "i32", "u32", "f32", "i64", "u64", "f64", "i128", "u128",
-    "f128", "iptr", "uptr", "char", "str", "bool", "nil", "BigInt", "BigFloat", "List", "Map",
-    "Set", "Tuple", "Runtime",
+    intern::index_interner_typed(intern::INTERNED_I8),
+    intern::index_interner_typed(intern::INTERNED_U8),
+    intern::index_interner_typed(intern::INTERNED_I16),
+    intern::index_interner_typed(intern::INTERNED_U16),
+    intern::index_interner_typed(intern::INTERNED_F16),
+    intern::index_interner_typed(intern::INTERNED_I32),
+    intern::index_interner_typed(intern::INTERNED_U32),
+    intern::index_interner_typed(intern::INTERNED_F32),
+    intern::index_interner_typed(intern::INTERNED_I64),
+    intern::index_interner_typed(intern::INTERNED_U64),
+    intern::index_interner_typed(intern::INTERNED_F64),
+    intern::index_interner_typed(intern::INTERNED_I128),
+    intern::index_interner_typed(intern::INTERNED_U128),
+    intern::index_interner_typed(intern::INTERNED_F128),
+    intern::index_interner_typed(intern::INTERNED_IPTR),
+    intern::index_interner_typed(intern::INTERNED_UPTR),
+    intern::index_interner_typed(intern::INTERNED_CHAR),
+    intern::index_interner_typed(intern::INTERNED_STR),
+    intern::index_interner_typed(intern::INTERNED_BOOL),
+    intern::index_interner_typed(intern::INTERNED_NIL),
+    intern::index_interner_typed(intern::INTERNED_BIGINT),
+    intern::index_interner_typed(intern::INTERNED_BIGFLOAT),
+    intern::index_interner_typed(intern::INTERNED_LIST),
+    intern::index_interner_typed(intern::INTERNED_MAP),
+    intern::index_interner_typed(intern::INTERNED_SET),
+    intern::index_interner_typed(intern::INTERNED_TUPLE),
+    intern::index_interner_typed(intern::INTERNED_RUNTIME),
 ];
 
 // lang or compilation?

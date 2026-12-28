@@ -4,8 +4,8 @@ use chrn_utils::{
 };
 
 use crate::{
-    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     chrn_compiler::ChrnCompiler,
+    parser::ast::ast_concepts::{BinaryOp, UnaryOp},
     semantic::{
         arbitraries::{ArbitraryFloatKind, NumericIntError},
         hir::hir_concepts::TypeKind,

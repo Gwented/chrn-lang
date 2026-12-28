@@ -1604,17 +1604,17 @@ fn hover_distinguishes_an_unparameterized_directive_from_a_binding() {
         .unwrap()
         .block_on(async {
             let workspace = TempWorkspace::new("unparameterized_directive_hover");
-            let text = "let warn = 1\nfront->\nname: str #warn\n";
+            let text = "let warn_on_err = 1\nfront->\nname: str #warn_on_err\n";
             let uri = workspace.uri("main.chrn");
             let mut session = Session::new().await;
             session.open(&uri, text).await;
             let hover = session
-                .hover(&uri, position_of(text, "warn", 1))
+                .hover(&uri, position_of(text, "warn_on_err", 1))
                 .await
                 .unwrap();
             assert!(hover_text(&hover).contains("Selects a warning instead of an error"));
             let hover = session
-                .hover(&uri, position_of(text, "warn", 0))
+                .hover(&uri, position_of(text, "warn_on_err", 0))
                 .await
                 .unwrap();
             assert!(hover_text(&hover).contains("ArbitraryInt"));

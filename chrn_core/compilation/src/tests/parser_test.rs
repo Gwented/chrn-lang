@@ -389,14 +389,14 @@ fn parse_alias_with_params() {
 
 #[test]
 fn parse_alias_with_directives() {
-    let text = "alias foo() = #warn";
+    let text = "alias foo() = #warn_on_err";
     let (ast, interner) = parse_text(text);
 
     let alias = ast.get_alias(section_items(&ast, SectionKind::Neutral)[0]);
     assert_eq!(alias.directives.len(), 1);
     assert_eq!(
         interner.extract_utf8_str(alias.directives[0].sp_name_id.inner),
-        "warn"
+        "warn_on_err"
     );
 }
 
@@ -473,14 +473,14 @@ fn parse_front_typedef_with_conditions() {
 
 #[test]
 fn parse_front_typedef_with_directives() {
-    let text = "front->\n    x: i32 #warn";
+    let text = "front->\n    x: i32 #warn_on_err";
     let (ast, interner) = parse_text(text);
 
     let td = ast.get_typedef(section_items(&ast, SectionKind::Front)[0]);
     assert_eq!(td.directives.len(), 1);
     assert_eq!(
         interner.extract_utf8_str(td.directives[0].sp_name_id.inner),
-        "warn"
+        "warn_on_err"
     );
 }
 
@@ -2170,7 +2170,7 @@ fn parse_alias_with_multiple_conds() {
 
 #[test]
 fn parse_alias_with_both_conds_and_directives() {
-    let text = "alias foo() = [a > 0] #warn";
+    let text = "alias foo() = [a > 0] #warn_on_err";
     let (ast, interner) = parse_text(text);
 
     let alias = ast.get_alias(section_items(&ast, SectionKind::Neutral)[0]);
@@ -2178,7 +2178,7 @@ fn parse_alias_with_both_conds_and_directives() {
     assert_eq!(alias.directives.len(), 1);
     assert_eq!(
         interner.extract_utf8_str(alias.directives[0].sp_name_id.inner),
-        "warn"
+        "warn_on_err"
     );
 }
 

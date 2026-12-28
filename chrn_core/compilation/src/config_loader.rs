@@ -29,7 +29,7 @@ use chrn_utils::{
     utils::FreezeTrackerU32,
 };
 
-use lang::keywords::EMBEDDING_CLAUSE_SIZE;
+use lang::keywords::{self, EMBEDDING_CLAUSE_SIZE};
 
 use crate::chrn_config::ChrnConfig;
 
@@ -300,8 +300,8 @@ impl<R: Read> ConfigLoader<'_, R> {
                             }
                         };
 
-                    let is_def = maybe_embed_slice == Some(b"@def");
-                    let is_end = maybe_embed_slice == Some(b"@end");
+                    let is_def = maybe_embed_slice == Some(keywords::DEF_CLAUSE_STR.as_bytes());
+                    let is_end = maybe_embed_slice == Some(keywords::END_CLAUSE_STR.as_bytes());
 
                     // -- OLD BEHAVIOR THAT MAY BE RE-APPLIED --
                     // If `@def` was seen, there is enough space to check, and `@end` aligns with

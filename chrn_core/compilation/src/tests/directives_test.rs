@@ -33,10 +33,11 @@ use crate::{
 
 //NOTE: Array positions are the stable pre-registered unparameterized directive IDs. Preprocess
 // directives are recognized through schemas and do not occupy these arena slots.
-const UNPARAMETERIZED_DIRECTIVES: [(&str, DirectiveUnparameterized); 3] = [
-    ("warn", DirectiveUnparameterized::Warn),
+const UNPARAMETERIZED_DIRECTIVES: [(&str, DirectiveUnparameterized); 4] = [
+    ("warn_on_err", DirectiveUnparameterized::WarnOnErr),
     ("ignore", DirectiveUnparameterized::Ignore),
     ("ignore_ident", DirectiveUnparameterized::IgnoreIdent),
+    ("err_on_warn", DirectiveUnparameterized::ErrOnWarn),
 ];
 
 #[test]

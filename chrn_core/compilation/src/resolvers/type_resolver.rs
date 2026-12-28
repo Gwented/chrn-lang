@@ -5202,14 +5202,6 @@ impl RegisterExprFlags {
         Self { flags }
     }
 
-    pub const fn insert(&mut self, other: Self) {
-        self.flags |= other.flags;
-    }
-
-    pub const fn contains(&mut self, other: Self) -> bool {
-        (self.flags & other.flags) != 0
-    }
-
     /// If `self` usage is allowed
     pub const fn allows_self(self) -> bool {
         (self.flags & Self::FLAG_ALLOWS_SELF.flags) != 0

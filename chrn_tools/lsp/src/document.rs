@@ -31,7 +31,7 @@ use chrn_utils::{
     id_types::InternedIdUTF8,
     intern::{
         INTERNED_CASES, INTERNED_DEFAULT_VAL, INTERNED_IDENTS, INTERNED_IGNORE,
-        INTERNED_MAX_NUMERIC_BITS, INTERNED_WARN,
+        INTERNED_MAX_NUMERIC_BITS, INTERNED_WARN_ON_ERR,
     },
 };
 use compilation::semantic::hir::hir_symbols::BuiltinFuncKind;
@@ -100,7 +100,7 @@ impl Document {
     /// Returns the document for a directive by interned id, or `None` if unknown.
     pub const fn directive_docs(name_id: InternedIdUTF8) -> Option<&'static Document> {
         match name_id {
-            INTERNED_WARN => Some(&DIRECTIVE_DOCS[0]),
+            INTERNED_WARN_ON_ERR => Some(&DIRECTIVE_DOCS[0]),
             INTERNED_IGNORE => Some(&DIRECTIVE_DOCS[1]),
             INTERNED_MAX_NUMERIC_BITS => Some(&DIRECTIVE_DOCS[2]),
             _ => None,
@@ -921,31 +921,31 @@ front->
 /// Indexed by preloaded [`InternedIdUTF8`] via [`Document::directive_docs`].
 pub static DIRECTIVE_DOCS: [Document; 3] = [
     Document {
-        key: "warn",
+        key: "warn_on_err",
         description: "Selects a warning instead of an error for failed serialized-data constraints",
         example: Some(
             r#"**One value:**
 ```chrn
 front->
-    name: str [!is_empty] #warn
+    name: str [!is_empty] #warn_on_err
 ```
 
 **Whole struct (analysis unfinished):**
 ```chrn
 nest->
-struct Pair { first: str second: str } #warn
+struct Pair { first: str second: str } #warn_on_err
 ```
 Put the directive after the closing brace to apply it throughout the declared type.
 
 **Whole enum (analysis unfinished):**
 ```chrn
 nest->
-enum Choice { First: str Second: str } #warn
+enum Choice { First: str Second: str } #warn_on_err
 ```
 
 **Reusable directive (alias analysis unfinished):**
 ```chrn
-alias ApplyDirective() = #warn
+alias ApplyDirective() = #warn_on_err
 front->
     name: str [!is_empty, ApplyDirective()]
 ```"#,
@@ -1156,7 +1156,7 @@ mod tests {
     #[test]
     fn directive_docs_map_preloaded_ids_to_their_documents() {
         let expected = [
-            (INTERNED_WARN, "warn"),
+            (INTERNED_WARN_ON_ERR, "warn_on_err"),
             (INTERNED_IGNORE, "ignore"),
             (INTERNED_MAX_NUMERIC_BITS, "max_numeric_bits"),
         ];
@@ -1209,7 +1209,7 @@ mod tests {
             Document::directive_docs(InternedId::new(u32::MAX).into_tagged::<UTF8Tag>()).is_none()
         );
 
-        assert!(Document::config_option_docs(INTERNED_WARN).is_none());
+        assert!(Document::config_option_docs(INTERNED_WARN_ON_ERR).is_none());
         assert!(
             Document::config_option_docs(InternedId::new(u32::MAX).into_tagged::<UTF8Tag>())
                 .is_none()

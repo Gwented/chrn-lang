@@ -78,7 +78,7 @@ pub const INTERNED_ORDERED: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new
 pub const INTERNED_COMPARABLE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(62));
 pub const INTERNED_JAVA_UPPER: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(63));
 pub const INTERNED_DEFAULT_VAL: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(64));
-pub const INTERNED_WARN: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(65));
+pub const INTERNED_WARN_ON_ERR: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(65));
 pub const INTERNED_IGNORE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(66));
 pub const INTERNED_SCIENT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(67));
 pub const INTERNED_HEX: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(68));
@@ -195,6 +195,7 @@ pub const INTERNED_ASSERT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(
 // May add other niche like `__*`, `_*`, `dot.case`, `flatcase`, `UPPERFLATCASE`, `train-case`,
 // `UPPER-TRAIN-CASE`
 pub const INTERNED_UPPER_SNAKE_CASE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(173));
+pub const INTERNED_ERR_ON_WARN: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(174));
 
 // Collection,
 // CharacterMappable,
@@ -279,7 +280,7 @@ pub static PRELOADED_STRINGS: [(&str, InternedIdUTF8); INTERNER_PRELOAD_LEN] = [
     ("Comparable", INTERNED_COMPARABLE),
     ("JAVA", INTERNED_JAVA_UPPER),
     ("default_val", INTERNED_DEFAULT_VAL),
-    ("warn", INTERNED_WARN),
+    ("warn_on_err", INTERNED_WARN_ON_ERR),
     ("ignore", INTERNED_IGNORE),
     ("scient", INTERNED_SCIENT),
     ("hex", INTERNED_HEX),
@@ -391,14 +392,22 @@ pub static PRELOADED_STRINGS: [(&str, InternedIdUTF8); INTERNER_PRELOAD_LEN] = [
     ("static_assert", INTERNED_STATIC_ASSERT),
     ("assert", INTERNED_ASSERT),
     ("Upper_Snake_Case", INTERNED_UPPER_SNAKE_CASE),
+    ("err_on_warn", INTERNED_ERR_ON_WARN),
 ];
 
-pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_UPPER_SNAKE_CASE.inner().id + 1) as usize;
+pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_ERR_ON_WARN.inner().id + 1) as usize;
+
+const _: () = {
+    let mut i = 0;
+    while i < PRELOADED_STRINGS.len() {
+        assert!(PRELOADED_STRINGS[i].1.inner().id as usize == i);
+        i += 1;
+    }
+};
 
 #[derive(Debug)]
 struct InternedOffsetData {
     /// Bytes occupied in `Intern`'s flat `Vec<u8>`
-    // u32?
     range: Range<usize>,
     /// Whether or not `Self` is UTF-8
     is_utf8: bool,
@@ -434,7 +443,7 @@ const fn preloaded_strings_total_bytes() -> usize {
 }
 
 impl Intern {
-    /// Creates interner that pre-loads itself with all defined interned string literals.
+    /// Initializes with predefined strings
     pub fn init() -> Intern {
         let mut interner = Intern {
             id_map: HashMap::with_capacity(INTERNER_PRELOAD_LEN),

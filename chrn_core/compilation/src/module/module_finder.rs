@@ -1,6 +1,7 @@
 //! Module graph building parser that understands just enough to get `Bind` and `Import`
 use algoc::bytes;
 use chrn_utils::id_types::SourceId;
+use chrn_utils::intern;
 use chrn_utils::source_utils::source_manager::SourceManager;
 use std::path::PathBuf;
 
@@ -27,10 +28,10 @@ use crate::chrn_config::ChrnConfig;
 use crate::module::module_concepts::{self, Bind};
 use crate::module::{Import, ImportKind};
 
-const AS_BYTES: &[u8; 2] = b"as";
-const IMPORT_BYTES: &[u8; 6] = b"import";
-const BIND_BYTES: &[u8; 4] = b"bind";
-const VIRTUAL_BYTES: &[u8; 7] = b"virtual";
+const AS_BYTES: &[u8] = intern::index_interner_typed(intern::INTERNED_AS).as_bytes();
+const IMPORT_BYTES: &[u8] = intern::index_interner_typed(intern::INTERNED_IMPORT).as_bytes();
+const BIND_BYTES: &[u8] = intern::index_interner_typed(intern::INTERNED_BIND).as_bytes();
+const VIRTUAL_BYTES: &[u8] = intern::index_interner_typed(intern::INTERNED_VIRTUAL).as_bytes();
 
 // Not a good name. This error is general.
 enum QuoteError {
@@ -141,7 +142,8 @@ impl ModuleFinder<'_> {
 
                     let at_file_start = self.cursor.pos() == 0
                         || (self.cursor.pos() == keywords::EMBEDDING_CLAUSE_SIZE
-                            && &self.cursor.items[0..keywords::EMBEDDING_CLAUSE_SIZE] == b"@def");
+                            && &self.cursor.items[0..keywords::EMBEDDING_CLAUSE_SIZE]
+                                == keywords::DEF_CLAUSE_STR.as_bytes());
 
                     //NOTE: Might tokenize.
 

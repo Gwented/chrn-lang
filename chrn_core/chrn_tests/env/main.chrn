@@ -6,6 +6,7 @@ expected_cases := ["Upper_Snake_Case"]
 
 front->
 data: Data
+#ignore
 nest->
 struct A { b: sub::B, data: Data }
 struct Data {kind: DataKind, flags: DataFlags}
@@ -17,7 +18,8 @@ struct DataFlags {
 }
 complex->
 for Data {
-    kind { idents = ["type", "ty", 'a'], cases = expected_cases }
+    // WARN: `type` is a keyword in lang1, lang2, ...
+    kind { idents = ["type","typ", "ty", "t", ""], cases = expected_cases }
     flags {}
 }
 for DataKind {cases = expected_cases}
@@ -28,7 +30,6 @@ for DataFlags {
 for A=>data{ idents = ["__data", "_data"]}
 for sub::B {}
 for sub::C {}
-
 // Will likely only consider the entry point's config so duplicates from other modules are fine
 // Maybe not though since you could IMPORT another module and just have a near empty chrn file
 // enforcing configs just by said import. But why exactly would that be donnnneee at normalilty.

@@ -94,11 +94,12 @@ pub enum DirectiveClass {
 impl DirectiveClass {
     /// Attempts to get `Self` out of `InternedId`
     pub const fn try_from_interned_id(interned_id: InternedIdUTF8) -> Option<Self> {
-        // "warn", "ignore", "max_numeric_bits", "ignore_ident"
+        // "warn_on_err", "ignore", "max_numeric_bits", "ignore_ident"
         match interned_id {
-            intern::INTERNED_IGNORE | intern::INTERNED_IGNORE_IDENT | intern::INTERNED_WARN => {
-                Some(DirectiveClass::Standard)
-            }
+            intern::INTERNED_IGNORE
+            | intern::INTERNED_IGNORE_IDENT
+            | intern::INTERNED_ERR_ON_WARN
+            | intern::INTERNED_WARN_ON_ERR => Some(DirectiveClass::Standard),
             intern::INTERNED_MAX_NUMERIC_BITS => Some(DirectiveClass::Preprocess),
             _ => None,
         }
