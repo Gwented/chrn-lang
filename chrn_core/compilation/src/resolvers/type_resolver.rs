@@ -168,7 +168,7 @@ impl<'res> TypeResolver<'res> {
         for NeedsConstEval { expr_id, src_id } in self.ty_ctx.needs_const_eval {
             let expr = &self.compiler.exprs[expr_id];
             let span = expr.meta.expect_user().span;
-            // Maybe a little more detail? Like `binary operation could not...`?
+            // TODO: Specifically mention what parts were unknown
             let core_msg = "cannot be evaluated at compile time";
             let builder = SourceDiagnostic::builder(None, DiagnosticLevel::Error, core_msg, src_id)
                 .add_annotation(span, AnnotationKind::Primary, None);
@@ -4357,6 +4357,9 @@ impl<'res> TypeResolver<'res> {
                 self.compiler.val_infos.push(val_info);
 
                 Ok(expr_id)
+            }
+            AstExpr::MethodCall { .. } => {
+                todo!("method call resolution")
             }
             AstExpr::MemberAccess(abs_memb_access) => {
                 // TODO:

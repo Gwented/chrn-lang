@@ -955,19 +955,20 @@ fn postfix_expressions_bind_inside_unary_operators() {
         assert_eq!(var.spanned_expr.span.start, 8);
         assert_eq!(var.spanned_expr.span.end, 22);
 
-        let call_base = match &unary.sp_expr.inner {
-            AstExpr::Call { caller: base, args } => {
-                assert!(args.is_empty(), "expected no call arguments");
-                base
-            }
-            other => panic!("expected Call inside Unary({expected_op:?}), got {other:?}"),
+        let (receiver, method, method_span, args) = match &unary.sp_expr.inner {
+            AstExpr::MethodCall {
+                receiver,
+                method,
+                method_span,
+                args,
+            } => (receiver, *method, *method_span, args),
+            other => panic!("expected MethodCall inside Unary({expected_op:?}), got {other:?}"),
         };
-        let member = match &call_base.inner {
-            AstExpr::MemberAccess(member) => member,
-            other => panic!("expected MemberAccess inside Call, got {other:?}"),
-        };
-        assert_eq!(interner.extract_utf8_str(member.field), "field");
-        match &member.base.inner {
+        assert!(args.is_empty(), "expected no method call arguments");
+        assert_eq!(interner.extract_utf8_str(method), "field");
+        assert_eq!(method_span.start, 15);
+        assert_eq!(method_span.end, 20);
+        match &receiver.inner {
             AstExpr::Var(id) => assert_eq!(interner.extract_utf8_str(*id), "value"),
             other => panic!("expected Var(value), got {other:?}"),
         }
@@ -2300,25 +2301,123 @@ fn span_of_chained_calls() {
     assert_eq!(var.spanned_expr.span.start, 8);
     assert_eq!(var.spanned_expr.span.end, 13);
 
-    // Verify it's a Call(MemberAccess(a, b), [])
+    // Verify it's a MethodCall(a, b, [])
     match &var.spanned_expr.inner {
-        AstExpr::Call { caller: base, args } => {
+        AstExpr::MethodCall {
+            receiver,
+            method,
+            method_span,
+            args,
+        } => {
             assert!(args.is_empty());
-            match &base.inner {
-                AstExpr::MemberAccess(ma) => {
-                    assert_eq!(interner.extract_utf8_str(ma.field), "b");
-                    match &ma.base.inner {
-                        AstExpr::Var(id) => {
-                            assert_eq!(interner.extract_utf8_str(*id), "a")
-                        }
-                        other => panic!("expected Var(a), got {other:?}"),
-                    }
+            assert_eq!(interner.extract_utf8_str(*method), "b");
+            assert_eq!(method_span.start, 10);
+            assert_eq!(method_span.end, 11);
+            match &receiver.inner {
+                AstExpr::Var(id) => {
+                    assert_eq!(interner.extract_utf8_str(*id), "a")
                 }
-                other => panic!("expected MemberAccess, got {other:?}"),
+                other => panic!("expected Var(a), got {other:?}"),
             }
         }
-        other => panic!("expected Call, got {other:?}"),
+        other => panic!("expected MethodCall, got {other:?}"),
     }
+}
+
+#[test]
+fn parse_method_call_on_integer_literal() {
+    let text = "let x = 3.thing()";
+    let (ast, interner) = parse_text(text);
+
+    let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
+    assert_eq!(var.spanned_expr.span.start, 8);
+    assert_eq!(var.spanned_expr.span.end, 17);
+
+    let AstExpr::MethodCall {
+        receiver,
+        method,
+        method_span,
+        args,
+    } = &var.spanned_expr.inner
+    else {
+        panic!("expected MethodCall, got {:?}", var.spanned_expr.inner);
+    };
+    assert!(args.is_empty());
+    assert_eq!(interner.extract_utf8_str(*method), "thing");
+    assert_eq!(method_span.start, 10);
+    assert_eq!(method_span.end, 15);
+    assert_eq!(receiver.span.start, 8);
+    assert_eq!(receiver.span.end, 9);
+    match receiver.inner {
+        AstExpr::Integer(id, IntegerNotation::Decimal) => {
+            assert_eq!(interner.extract_utf8_str(id), "3");
+        }
+        ref other => panic!("expected Integer(3), got {other:?}"),
+    }
+}
+
+#[test]
+fn parse_method_call_with_args_and_chaining() {
+    let text = "let x = (1 + 2).a(3, 4).b[0].c().d";
+    let (ast, interner) = parse_text(text);
+
+    let var = ast.get_var(section_items(&ast, SectionKind::Neutral)[0]);
+    assert_eq!(var.spanned_expr.span.start, 8);
+    assert_eq!(var.spanned_expr.span.end, 34);
+
+    // Outer: .d
+    let AstExpr::MemberAccess(outer_member) = &var.spanned_expr.inner else {
+        panic!("expected MemberAccess(d), got {:?}", var.spanned_expr.inner);
+    };
+    assert_eq!(interner.extract_utf8_str(outer_member.field), "d");
+
+    // .c()
+    let AstExpr::MethodCall {
+        receiver: c_recv,
+        method: c_method,
+        method_span: c_span,
+        args: c_args,
+    } = &outer_member.base.inner
+    else {
+        panic!("expected MethodCall(c), got {:?}", outer_member.base.inner);
+    };
+    assert_eq!(interner.extract_utf8_str(*c_method), "c");
+    assert_eq!((c_span.start, c_span.end), (29, 30));
+    assert!(c_args.is_empty());
+
+    // [0]
+    let AstExpr::Index {
+        base: idx_base,
+        idx_expr,
+        ..
+    } = &c_recv.inner
+    else {
+        panic!("expected Index, got {:?}", c_recv.inner);
+    };
+    assert!(matches!(idx_expr.inner, AstExpr::Integer(_, IntegerNotation::Decimal)));
+
+    // .b
+    let AstExpr::MemberAccess(b_member) = &idx_base.inner else {
+        panic!("expected MemberAccess(b), got {:?}", idx_base.inner);
+    };
+    assert_eq!(interner.extract_utf8_str(b_member.field), "b");
+
+    // .a(3, 4)
+    let AstExpr::MethodCall {
+        receiver: a_recv,
+        method: a_method,
+        method_span: a_span,
+        args: a_args,
+    } = &b_member.base.inner
+    else {
+        panic!("expected MethodCall(a), got {:?}", b_member.base.inner);
+    };
+    assert_eq!(interner.extract_utf8_str(*a_method), "a");
+    assert_eq!((a_span.start, a_span.end), (16, 17));
+    assert_eq!(a_args.len(), 2);
+
+    // (1 + 2)
+    assert!(matches!(a_recv.inner, AstExpr::BinaryExpr { .. }));
 }
 
 #[test]

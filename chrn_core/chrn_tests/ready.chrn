@@ -1,0 +1,2 @@
+// Have lexer only identify it as a float in this scenario if there is no identifier after the dot.
+x := 3.len

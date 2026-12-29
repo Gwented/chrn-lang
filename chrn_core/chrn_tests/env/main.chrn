@@ -2,16 +2,16 @@ import "../chrn_core/chrn_tests/env/sub.chrn"
 // `DataFlags`
 DEFAULT_FLAG := 1 << 0 FLAG_ONE := 1 << 1 FLAG_TWO := 1 << 2 BOTH_FLAGS := FLAG_ONE | FLAG_TWO
 
-expected_cases := ["Upper_Snake_Case"]
+structured_cases := ["Upper_Snake_Case", "UpperCamelCase"]
+variant_cases := ["SCREAMING_SNAKE_CASE", "UpperCamelCase"]
 
+// This should not be a parsing error
+// variant_cases := ["SCREAMING_SNAKE_CASE", assert(structured_cases[0])]
 front->
 data: Data
-#ignore
 nest->
-struct A { b: sub::B, data: Data }
 struct Data {kind: DataKind, flags: DataFlags}
 enum DataKind {Hot, Warm, Cold}
-
 struct DataFlags {
     // Must have at least either flag
     flags: u32 [(self & BOTH_FLAGS) != 0]
@@ -19,15 +19,24 @@ struct DataFlags {
 complex->
 for Data {
     // WARN: `type` is a keyword in lang1, lang2, ...
-    kind { idents = ["type","typ", "ty", "t", ""], cases = expected_cases }
-    flags {}
+    kind { idents = ["type","typ", "ty", "t", ""], cases = structured_cases }
 }
-for DataKind {cases = expected_cases}
+for DataKind {
+    cases = structured_cases
+    Hot {cases = variant_cases} Warm {cases = variant_cases} Cold {cases = variant_cases}
+    // Maybe have a way to batch apply?
+    // Like: `Hot, Warm, Cold { cases = []}`? The implication that every single variant
+    // in a structure would need it's own separate member decl doesn't sound good.
+    //
+    // Macros SOUND unreasonable for a DSL, but the fact that there could be large possible
+    // code duplication seems more unreasonable. If ever done, I think macros should insert
+    // plain text, or maybe just `#insert(str)`? Is that bad?
+    // Hot {#insert(Code)} Warm {#insert(Code)} Cold {}
+}
 for DataFlags {
-    cases = expected_cases
+    cases = structured_cases
     flags { default_val = DEFAULT_FLAG }
 }
-for A=>data{ idents = ["__data", "_data"]}
 for sub::B {}
 for sub::C {}
 // Will likely only consider the entry point's config so duplicates from other modules are fine

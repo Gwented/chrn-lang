@@ -73,7 +73,7 @@ pub struct ConstraintResolver<'a> {
     pub(crate) cfg: &'a mut ChrnConfig,
     pub(crate) interner: &'a Intern,
     pub(crate) compiler: &'a mut ChrnCompiler,
-    pub(crate) cfg_ownership_tracker: ConfigOwnershipTracker,
+    cfg_ownership_tracker: ConfigOwnershipTracker,
     pub(crate) summary: SourceDiagnosticSummary,
 }
 
@@ -238,14 +238,13 @@ impl<'a> ConstraintResolver<'a> {
             .expect(USER_SYMBOL_EXPECTED);
         let abs_cfg_root = env.ast_info.get_cfg_root(ast_id);
 
-        // leconstraint_reot module = &self.compiler.mods[env.current_mod];
         let cfg_root = self.compiler.get_cfg_root(parent_impl_id);
 
         let Some(linked_sym_id) = cfg_root.linked_sym_id else {
             return;
         };
 
-        let name_id = self.compiler.syms[linked_sym_id].name_id;
+        let root_name_id = self.compiler.syms[linked_sym_id].name_id;
 
         //FIXME: This was artisinally crafted slop to get an idea of how to do this at first. Will
         // be handled closer to directive arg layouts
@@ -344,9 +343,7 @@ impl<'a> ConstraintResolver<'a> {
 
                 let sp_ty_id = SpannedContainer::new(initial_linked_ty_id, root_span);
                 if let Err(original_err) = self.cfg_ownership_tracker.insert_ty_id(sp_ty_id) {
-                    let name = self
-                        .interner
-                        .extract_utf8_str(self.compiler.syms[linked_sym_id].name_id);
+                    let name = self.interner.extract_utf8_str(root_name_id);
                     // What a horrible msg
                     // Should the framing be top-level? Root?
                     let core_msg = format!("type `{name}` has more than one root config");
@@ -1387,29 +1384,17 @@ impl<'a> ConstraintResolver<'a> {
             CheckCondResult::InvalidRoot(cond_expr.ty_id)
         };
 
-        //
-        // match ExprHir::descend_tree(self.compiler, cond_expr_id, DescendTreeDepth::Fully, 0) {
-        //     DescendTreeReturn::One(expr_id) => todo!(),
-        //     DescendTreeReturn::Many(expr_ids) => {
-        //         dbg!(expr_ids.len());
-        //         panic!();
-        //     }
-        // };
-        //
-        // Maybe we do check these things at `TypeResolver`?
-        // typechecker::?
-        //
-        //maybe not
-        // TODO:
-        // - Give typechecker a function to check `self` validity.
-        // - Add other functions for
-        // general acts like checking if a unary operation outputs a negative or positive to examine
-        // something like is `---self` valid for a u8.
-        // - Add ExprHir function that returns deepest depth of expr_hir. If binary is encountered
-        // then return  enum of all split paths and their deepest.
-        // Could catch the deepest depth during typresolver at some point
-        //
-        // Could theoretically just
+        //TODO: Ret meta if err present fter reporting
+        // if cond_expr.const_val_id(self.compiler).is_some() {
+        //     let core_msg = "evaluates to ";
+        // }
+
+        // TODO: I think the `is_valid_self_usage` is an overspecification of just inferring if
+        // something works based off only a type, which should probably not be special to `self` but
+        // only `self` actually has this capabbility so. But that's not true becauses `alias` as it
+        // stands x: i32 [log(10, x)] would need the same constraints so this should not do is self
+        // it should probablyjust check for const val. When aliasing is being made change this to be
+        // less specific.
 
         // Need to walk down the tree for proper assesment since something like
         // `x: bool [(self + 1) == 3]` would be missed unless the lhs was traversed which would

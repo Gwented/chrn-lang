@@ -690,7 +690,8 @@ impl Lexer<'_> {
                         b'0'..=b'9' => {
                             self.advance();
                         }
-                        b'.' => {
+                        // Enforcing this so 2.call() can be used
+                        b'.' if self.peek_ahead(1).is_ascii_digit() => {
                             notation |= NOTATION_FLOAT;
                             self.cursor.skip(1);
                         }

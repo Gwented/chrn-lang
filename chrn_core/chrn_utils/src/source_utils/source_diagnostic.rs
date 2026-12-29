@@ -347,7 +347,7 @@ impl SourceDiagnosticSink for SourceDiagnosticSummary {
         match diag.level {
             DiagnosticLevel::Error => self.increment_err(),
             DiagnosticLevel::Warn => self.increment_warn(),
-            // We don't emit these and may remove them as top-level kinds
+            // We emit these alone yet
             DiagnosticLevel::Help | DiagnosticLevel::Note => (),
         };
         self.diags.push(diag);

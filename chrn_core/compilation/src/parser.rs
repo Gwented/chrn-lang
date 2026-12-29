@@ -435,7 +435,7 @@ pub fn parse(
 
                 let sect_kind = SectionKind::Neutral;
 
-                if let Ok(direct) = parse_directive_preprocess(&mut ctx, &budget, interner) {
+                if let Ok(direct) = parse_directive_parameterized(&mut ctx, &budget, interner) {
                     let item = Item::Impl(AbstractImpl::Directive(direct));
                     ast_info.push_item(sect_kind, item);
                 }
@@ -1413,6 +1413,27 @@ fn parse_expr(
     Ok(lhs)
 }
 
+fn parse_call_args(
+    ctx: &mut ParserContext,
+    budget: &ParserBudget,
+    interner: &Intern,
+) -> Result<Vec<SpannedContainer<AstExpr>>, Token> {
+    let getter = |ctx: &mut ParserContext<'_>,
+                  interner: &Intern|
+     -> Result<SpannedContainer<AstExpr>, Token> {
+        parse_expr(ctx, 0, budget, interner)
+    };
+
+    parse_enclosing(
+        ctx,
+        &getter,
+        DelimiterContext::new(TokenKind::OParen, TokenKind::Comma, TokenKind::CParen),
+        SemanticEnv::Expr,
+        Branch::Expr,
+        interner,
+    )
+}
+
 fn parse_postfix(
     ctx: &mut ParserContext,
     budget: &ParserBudget,
@@ -1423,20 +1444,7 @@ fn parse_postfix(
 
     loop {
         if ctx.peek_tok() == Token::OParen {
-            let getter = |ctx: &mut ParserContext<'_>,
-                          interner: &Intern|
-             -> Result<SpannedContainer<AstExpr>, Token> {
-                parse_expr(ctx, 0, budget, interner)
-            };
-
-            let args = parse_enclosing(
-                ctx,
-                &getter,
-                DelimiterContext::new(TokenKind::OParen, TokenKind::Comma, TokenKind::CParen),
-                SemanticEnv::Expr,
-                Branch::Expr,
-                interner,
-            )?;
+            let args = parse_call_args(ctx, budget, interner)?;
 
             let span = SourceSpan::new(
                 ctx.region.self_id,
@@ -1483,6 +1491,7 @@ fn parse_postfix(
         } else if ctx.peek_tok() == Token::Dot && ctx.peek_ahead(1).tok.kind() == TokenKind::Id {
             ctx.advance_tok();
 
+            let field_span = ctx.peek_span();
             // Redundant
             let field_id = ctx.expect_id_verbose(
                 TokenKind::Id,
@@ -1497,16 +1506,36 @@ fn parse_postfix(
                 interner,
             )?;
 
-            let span = SourceSpan::new(
-                ctx.region.self_id,
-                lhs.span.start,
-                ctx.peek_behind(1).span.end,
-            );
+            if ctx.peek_tok() == Token::OParen {
+                let args = parse_call_args(ctx, budget, interner)?;
 
-            lhs = SpannedContainer::new(
-                AstExpr::MemberAccess(AbstractMemberAccess::new(Box::new(lhs), field_id)),
-                span,
-            );
+                let span = SourceSpan::new(
+                    ctx.region.self_id,
+                    lhs.span.start,
+                    ctx.peek_behind(1).span.end,
+                );
+
+                lhs = SpannedContainer::new(
+                    AstExpr::MethodCall {
+                        receiver: Box::new(lhs),
+                        method: field_id,
+                        method_span: field_span,
+                        args,
+                    },
+                    span,
+                );
+            } else {
+                let span = SourceSpan::new(
+                    ctx.region.self_id,
+                    lhs.span.start,
+                    ctx.peek_behind(1).span.end,
+                );
+
+                lhs = SpannedContainer::new(
+                    AstExpr::MemberAccess(AbstractMemberAccess::new(Box::new(lhs), field_id)),
+                    span,
+                );
+            }
         } else {
             break;
         }
@@ -2181,6 +2210,7 @@ fn handle_enum_variants(
 }
 
 /// Variant-specific parser that account for if there is a type declared with the variant or not
+/// Parses: ident OR ident: Type Conds Directives
 fn parse_variant(
     ctx: &mut ParserContext,
     budget: &ParserBudget,
@@ -2274,7 +2304,7 @@ fn parse_unparameterized_directive(
 }
 
 //TODO: Parsing "#{ident}({arg1}, ..)"
-fn parse_directive_preprocess(
+fn parse_directive_parameterized(
     ctx: &mut ParserContext,
     budget: &ParserBudget,
     interner: &Intern,
@@ -2308,14 +2338,8 @@ fn parse_directive_preprocess(
     };
 
     let start = ctx.cursor.peek_ref().span.start;
-    let exprs = parse_enclosing(
-        ctx,
-        &getter,
-        DelimiterContext::new(TokenKind::OParen, TokenKind::Comma, TokenKind::CParen),
-        env,
-        branch,
-        interner,
-    )?;
+    let delim_ctx = DelimiterContext::new(TokenKind::OParen, TokenKind::Comma, TokenKind::CParen);
+    let exprs = parse_enclosing(ctx, &getter, delim_ctx, env, branch, interner)?;
     let end = ctx.cursor.peek_behind_ref(1).span.end;
     let span = SourceSpan::new(ctx.region.self_id, start, end);
     let sp_exprs = SpannedContainer::new(exprs, span);

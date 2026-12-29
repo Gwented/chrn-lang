@@ -16,7 +16,7 @@ impl SharedU32 {
         SharedU32 { shared_inner }
     }
 
-    /// Instiates as 0
+    /// Instantiates as 0
     pub const fn zeroed() -> SharedU32 {
         SharedU32 { shared_inner: 0 }
     }

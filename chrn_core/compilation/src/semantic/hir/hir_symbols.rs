@@ -37,7 +37,7 @@ pub enum SymbolOrigin {
 }
 
 // TODO: Consider cold/hot splitting by removing a 3 of the following:
-// self_id, sym_origin, is_priv, ast_id
+// self_id, is_priv. 3rd is either sym_origin OR ast_id
 /// Named symbol
 #[derive(Debug)]
 pub struct Symbol {
@@ -60,7 +60,6 @@ impl Symbol {
     pub const fn new(
         // May couple dbg info but fine for now
         name_id: InternedIdUTF8,
-        // name_span: Option<SourceSpan>,
         self_id: SymbolId,
         // Maybe we can have an id enum instead with it possibility allowing for field types?
         ast_id: Option<AstId>,
@@ -72,7 +71,6 @@ impl Symbol {
     ) -> Symbol {
         Symbol {
             name_id,
-            // name_span,
             self_id,
             ast_id,
             kind,

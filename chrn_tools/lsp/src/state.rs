@@ -2064,6 +2064,16 @@ impl RefCollector<'_> {
                 self.expr_refs(caller);
                 self.exprs_refs(args);
             }
+            AstExpr::MethodCall {
+                receiver,
+                method: _,
+                method_span: _,
+                args,
+            } => {
+                // TODO: index method call target symbol once method resolution exists.
+                self.expr_refs(receiver);
+                self.exprs_refs(args);
+            }
             AstExpr::Unary(u) => self.expr_refs(&u.sp_expr),
             AstExpr::BinaryExpr { lhs, rhs, .. }
             | AstExpr::Index {

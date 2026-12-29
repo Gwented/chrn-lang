@@ -31,6 +31,13 @@ pub enum AstExpr {
         caller: Box<SpannedContainer<AstExpr>>,
         args: Vec<SpannedContainer<AstExpr>>,
     },
+    /// Method call operation, e.g., `thing.method(x, y)`
+    MethodCall {
+        receiver: Box<SpannedContainer<AstExpr>>,
+        method: InternedIdUTF8,
+        method_span: SourceSpan,
+        args: Vec<SpannedContainer<AstExpr>>,
+    },
     /// Member access operation using '.', e.g., `thing.member`
     MemberAccess(AbstractMemberAccess),
     /// Indexing operation, e.g., `array[i]`
