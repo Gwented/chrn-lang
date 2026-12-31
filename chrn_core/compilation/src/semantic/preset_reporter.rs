@@ -1089,19 +1089,3 @@ pub fn static_access_result_to_preset_err(
 //         continue;
 //     }
 // };
-
-pub fn member_lookup_result_to_preset_err(
-    compiler: &ChrnCompiler,
-    interner: &Intern,
-    res: &MemberLookupResult,
-    env: &ResolverEnv,
-) -> Option<PresetErr> {
-    match res {
-        MemberLookupResult::Found(_) => None,
-        MemberLookupResult::ImpossibleTypeMemberAccess(ty_id) => {
-            todo!()
-        }
-        MemberLookupResult::MemberNotFoundInType(ty_id) => todo!(),
-        MemberLookupResult::Unknown(ty_id) => todo!(),
-    }
-}

@@ -45,9 +45,6 @@ pub enum Value {
     ArbitraryFloat(ArbitraryFloatKind),
     Bool(bool),
     Char(char),
-    // Are you supposed to be on the team?
-    // You have 2 hours left.
-    Func(SymbolId),
     /// Every `ValueInfoId` held must be const
     Tuple(Vec<ValueInfoId>),
     /// Every `ValueInfoId` held must be const
@@ -106,7 +103,6 @@ impl Value {
             | Value::ArbitraryFloat(_)
             | Value::Bool(_)
             | Value::Char(_)
-            | Value::Func(_)
             | Value::Tuple(_)
             | Value::List(_)
             | Value::InternedStr(_)
@@ -150,12 +146,7 @@ impl Value {
                 s.push(delim_end);
                 s
             }
-            // WHO ARE YOU? DO YOU BELONG HERE?
-            Value::Func(sym_id) => todo!(),
-            Value::Nil => {
-                intern::index_interner_typed(intern::INTERNED_NIL)
-                    .to_string()
-            }
+            Value::Nil => intern::index_interner_typed(intern::INTERNED_NIL).to_string(),
         }
     }
 
@@ -168,7 +159,6 @@ impl Value {
             Value::Tuple(_) => ValueKind::Tuple,
             Value::InternedStr(_) => ValueKind::InternedStr,
             Value::RuntimeStr(_) => ValueKind::RuntimeStr,
-            Value::Func(_) => ValueKind::Func,
             Value::Nil => ValueKind::Nil,
             Value::List(_) => ValueKind::List,
         }
@@ -186,8 +176,6 @@ impl Value {
             // Should this be `None` or just `false`?
             | Value::Nil
             | Value::RuntimeStr(_) => false,
-            // This would depend
-            Value::Func(sym_id) => todo!("Should not be used yet"),
         }
     }
 
@@ -273,9 +261,6 @@ impl Value {
                             todo!();
                             return ValueReduceToOutput::Val(self);
                         }
-                        // I don't think functions are supposed to be values at all. Like at all.
-                        // Like Like Like
-                        Value::Func(symbol_id) => todo!(),
                         Value::List(val_info_ids) => {
                             if at_end {
                                 importants.push(val_info_ids);
@@ -296,7 +281,6 @@ impl Value {
                 }
                 todo!()
             }
-            Value::Func(symbol_id) => todo!(),
         }
     }
 

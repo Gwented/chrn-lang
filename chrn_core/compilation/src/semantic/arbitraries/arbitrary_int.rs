@@ -4,8 +4,8 @@ use chrn_utils::id_types::TypeId;
 use dashu_int::IBig;
 use dashu_int::ops::BitTest;
 
-use crate::lexer::notations::IntegerNotation;
 use crate::chrn_compiler::compiler_consts;
+use crate::lexer::notations::IntegerNotation;
 
 const SHIFT_AMOUNT_OUT_OF_RANGE: &str = "shift amount out of range or exceeds limit";
 
@@ -140,6 +140,15 @@ impl ArbitraryIntKind {
             Self::I64(v) => IBig::from(v),
             Self::U64(v) => IBig::from(v),
             Self::BigInt(v) => v,
+        }
+    }
+
+    /// Converts `usize` to `Self`
+    pub fn from_usize(v: usize) -> Self {
+        if let Ok(v) = u64::try_from(v) {
+            Self::U64(v)
+        } else {
+            Self::BigInt(IBig::from(v))
         }
     }
 

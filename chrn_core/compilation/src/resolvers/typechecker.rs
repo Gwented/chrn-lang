@@ -52,7 +52,6 @@ pub fn is_same_val(
         // Maybe
         // (Value::Char(_), Value::InternedStr(tagged_id)) => todo!(),
         // (Value::Char(_), Value::RuntimeStr(_)) => todo!(),
-        (Value::Func(a_sym_id), Value::Func(b_sym_id)) => todo!("Why?"),
         // (Value::List(value_info_ids), Value::Func(symbol_id)) => todo!(),
         (Value::Tuple(a_val_info_ids), Value::Tuple(b_val_info_ids))
         | (Value::List(a_val_info_ids), Value::List(b_val_info_ids)) => {
@@ -147,7 +146,6 @@ pub fn check_val_aligns_with_ty(
             ) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::Bool(_)) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::Char(_)) => todo!(),
-            (Type::Boundaries(type_boundary_flags), Value::Func(symbol_id)) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::Tuple(value_info_ids)) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::List(value_info_ids)) => todo!(),
             (Type::Boundaries(type_boundary_flags), Value::InternedStr(tagged_id)) => todo!(),

@@ -38,6 +38,7 @@ pub enum AstExpr {
         method_span: SourceSpan,
         args: Vec<SpannedContainer<AstExpr>>,
     },
+    // maybe rename MemberAccessField for distinction?
     /// Member access operation using '.', e.g., `thing.member`
     MemberAccess(AbstractMemberAccess),
     /// Indexing operation, e.g., `array[i]`

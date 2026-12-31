@@ -308,8 +308,6 @@ impl OptionSchemaInputShape {
             | Value::InternedStr(_)
             | Value::RuntimeStr(_) => OptionSchemaInputShape::Scalar,
             Value::List(_) | Value::Tuple(_) => OptionSchemaInputShape::Composite,
-            // Return type
-            Value::Func(symbol_id) => todo!(),
             Value::Nil => todo!(),
         };
         todo!()

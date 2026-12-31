@@ -57,10 +57,6 @@ fn infer_val_type_and_list_depth(compiler: &ChrnCompiler, val: &Value) -> (TypeI
         Value::ArbitraryFloat(kind) => kind.ty_id(),
         Value::Bool(_) => compiler_consts::CORE_BOOL,
         Value::Char(_) => compiler_consts::CORE_CHAR,
-        // May removeee
-        Value::Func(func_sym) => {
-            todo!("Nothing hits this and may be removed.");
-        }
         Value::InternedStr(_) => compiler_consts::CORE_STR,
         Value::Nil => unimplemented!(),
         Value::Tuple(_) | Value::RuntimeStr(_) => unreachable!(),

@@ -619,6 +619,7 @@ pub enum BuiltinFuncKind {
     Abs,
     StaticAssert,
     Assert,
+    Len,
     // ILog,
     // Ln
 }
@@ -650,6 +651,7 @@ impl BuiltinFuncKind {
             BuiltinFuncKind::Abs => intern::INTERNED_ABS,
             BuiltinFuncKind::StaticAssert => intern::INTERNED_STATIC_ASSERT,
             BuiltinFuncKind::Assert => intern::INTERNED_ASSERT,
+            BuiltinFuncKind::Len => intern::INTERNED_LEN,
         };
         id
     }
@@ -673,11 +675,13 @@ impl BuiltinFuncKind {
             | BuiltinFuncKind::Assert => RetTypeBehavior::Only(FuncSpecificType::Bool),
             BuiltinFuncKind::Log => RetTypeBehavior::Only(FuncSpecificType::Float),
             BuiltinFuncKind::ILog => RetTypeBehavior::Only(FuncSpecificType::Integer),
+            //TODO: Ok. Relax.
+            BuiltinFuncKind::Len => RetTypeBehavior::Only(FuncSpecificType::Str),
         }
     }
 }
 
-// Remove?
+// Remove? Maybe actually remove this.
 impl ChrnClassifiable for BuiltinFuncKind {
     fn to_classified(&self) -> ChrnClassified {
         match self {
@@ -697,6 +701,7 @@ impl ChrnClassifiable for BuiltinFuncKind {
             BuiltinFuncKind::Abs => ChrnClassified::FuncAbs,
             BuiltinFuncKind::StaticAssert => ChrnClassified::FuncStaticAssert,
             BuiltinFuncKind::Assert => ChrnClassified::FuncAssert,
+            BuiltinFuncKind::Len => ChrnClassified::FuncLen,
         }
     }
 }

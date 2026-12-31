@@ -196,6 +196,7 @@ pub const INTERNED_ASSERT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(
 // `UPPER-TRAIN-CASE`
 pub const INTERNED_UPPER_SNAKE_CASE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(173));
 pub const INTERNED_ERR_ON_WARN: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(174));
+pub const INTERNED_LEN: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(175));
 
 // Collection,
 // CharacterMappable,
@@ -393,9 +394,10 @@ pub static PRELOADED_STRINGS: [(&str, InternedIdUTF8); INTERNER_PRELOAD_LEN] = [
     ("assert", INTERNED_ASSERT),
     ("Upper_Snake_Case", INTERNED_UPPER_SNAKE_CASE),
     ("err_on_warn", INTERNED_ERR_ON_WARN),
+    ("len", INTERNED_LEN),
 ];
 
-pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_ERR_ON_WARN.inner().id + 1) as usize;
+pub const INTERNER_PRELOAD_LEN: usize = (INTERNED_LEN.inner().id + 1) as usize;
 
 const _: () = {
     let mut i = 0;

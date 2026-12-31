@@ -700,7 +700,6 @@ fn format_value_inner(
             format!("\"{}\"", interner.extract_utf8_str(*id))
         }
         Value::RuntimeStr(s) => format!("\"{s}\""),
-        Value::Func(_) => "Function".to_string(),
         Value::List(elems) => {
             let mut parts = Vec::new();
             for (i, val_info_id) in elems.iter().enumerate() {

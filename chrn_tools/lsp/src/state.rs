@@ -53,6 +53,7 @@ use compilation::lookup::scopes::scopes_concepts::ScopeType;
 use compilation::module::module_concepts::{ImportKind, Module, ModuleKind, ModuleState};
 
 use chrn_utils::id_types::id_tags::TaggedId;
+use compilation::chrn_compiler::ChrnCompiler;
 use compilation::parser::ast::ast_concepts::{AbstractDecl, AbstractImpl, AstInfo, Item};
 use compilation::parser::ast::ast_exprs::AstExpr;
 use compilation::parser::ast::ast_exprs::PathSegment;
@@ -63,7 +64,6 @@ use compilation::resolvers::name_resolver::NamespaceResolver;
 use compilation::resolvers::resolver_env::{RegistrationEnv, ResolverEnv};
 use compilation::resolvers::resolver_state::CompilerStage;
 use compilation::resolvers::type_resolver::TypeResolver;
-use compilation::chrn_compiler::ChrnCompiler;
 use compilation::semantic::compilation_unit::CompilationUnit;
 use compilation::semantic::hir::hir_concepts::Type;
 use compilation::semantic::hir::hir_directives::{
@@ -1269,10 +1269,7 @@ pub(crate) fn cfg_root_parts(cfg_root: &ConfigRoot) -> (&ConfigRootCommon, &[Imp
 /// Resolve a module through the current document's scope, including import aliases.
 /// Loaded modules may be transitive imports or hidden behind an alias; their file
 /// names alone do not establish visibility.
-pub(crate) fn visible_module(
-    compiler: &ChrnCompiler,
-    name_id: InternedIdUTF8,
-) -> Option<ModuleId> {
+pub(crate) fn visible_module(compiler: &ChrnCompiler, name_id: InternedIdUTF8) -> Option<ModuleId> {
     let sym_id = [ScopeType::Neutral, ScopeType::Front]
         .into_iter()
         .find_map(|scope_type| {
@@ -2185,9 +2182,37 @@ impl RefCollector<'_> {
         ty_id: TypeId,
     ) -> PathCursor {
         let compiler = self.compiler;
+        let resolved_ty_id = Type::grind_type(&compiler.types, ty_id);
+        if matches!(compiler.types[resolved_ty_id].ty, Type::BuiltinTypeInfo(_)) {
+            // Built-in namespace members such as `i32::MAX` live in the
+            // built-in type's associated namespace scope, not in member
+            // arenas like struct fields do. Handle this before calling
+            // `lookup_member` so we do not enter `lookup_member_builtin`'s
+            // unfinished arms.
+            let member_sym_id = compiler
+                .get_sym_id_from_ty_id(resolved_ty_id)
+                .and_then(|sym_id| match compiler.syms[sym_id].associated_scope {
+                    Some(AssociatedScopeKind::Scope(scope_id)) => Some(scope_id),
+                    _ => None,
+                })
+                .and_then(|scope_id| {
+                    compiler.scopes[scope_id]
+                        .scope
+                        .table
+                        .iter_interned()
+                        .find(|(name, _)| *name == name_id)
+                        .map(|(_, sym_id)| sym_id)
+                });
+            let Some(member_sym_id) = member_sym_id else {
+                return PathCursor::Opaque;
+            };
+            self.map.push((span, SemanticEntity::Symbol(member_sym_id)));
+            // Namespace members cannot own further path segments.
+            return PathCursor::Opaque;
+        }
         let (entity, member_ty_id) = match member_lookup::lookup_member(
             compiler,
-            ty_id,
+            resolved_ty_id,
             name_id,
             MemberLookupPattern::NoRestrictions,
         ) {
@@ -2220,39 +2245,10 @@ impl RefCollector<'_> {
                 };
                 (entity, compiler.get_ty_id_from_memb_id(memb_id))
             }
-            MemberLookupResult::ImpossibleTypeMemberAccess(resolved_ty_id)
-                if matches!(
-                    compiler.types[resolved_ty_id].ty,
-                    Type::BuiltinTypeInfo(_)
-                ) =>
-            {
-                // Built-in namespace members such as `i32::MAX` live in the
-                // built-in type's associated namespace scope, not in member
-                // arenas like struct fields do.
-                let member_sym_id = compiler
-                    .get_sym_id_from_ty_id(resolved_ty_id)
-                    .and_then(|sym_id| match compiler.syms[sym_id].associated_scope {
-                        Some(AssociatedScopeKind::Scope(scope_id)) => Some(scope_id),
-                        _ => None,
-                    })
-                    .and_then(|scope_id| {
-                        compiler.scopes[scope_id]
-                            .scope
-                            .table
-                            .iter_interned()
-                            .find(|(name, _)| *name == name_id)
-                            .map(|(_, sym_id)| sym_id)
-                    });
-                let Some(member_sym_id) = member_sym_id else {
-                    return PathCursor::Opaque;
-                };
-                self.map.push((span, SemanticEntity::Symbol(member_sym_id)));
-                // Namespace members cannot own further path segments.
-                return PathCursor::Opaque;
-            }
-            MemberLookupResult::ImpossibleTypeMemberAccess(_)
-            | MemberLookupResult::MemberNotFoundInType(_)
-            | MemberLookupResult::Unknown(_) => return PathCursor::Opaque,
+            MemberLookupResult::ImpossibleTypeMemberAccess
+            | MemberLookupResult::MemberNotFoundInType
+            | MemberLookupResult::Unknown
+            | MemberLookupResult::InvalidAccess { .. } => return PathCursor::Opaque,
         };
 
         self.map.push((span, entity));

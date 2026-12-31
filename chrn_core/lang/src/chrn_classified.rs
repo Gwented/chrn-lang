@@ -97,6 +97,7 @@ pub enum ChrnClassified {
     FuncAbs,
     FuncStaticAssert,
     FuncAssert,
+    FuncLen,
     CAngleBracket,
     OAngleBracket,
     GreaterOrEq,
@@ -309,6 +310,7 @@ impl Display for ChrnClassified {
             ChrnClassified::DirectiveWarnOnErr => {
                 intern::index_interner_typed(intern::INTERNED_WARN_ON_ERR)
             }
+            ChrnClassified::FuncLen => intern::index_interner_typed(intern::INTERNED_LEN),
         };
         write!(f, "{out}")
     }

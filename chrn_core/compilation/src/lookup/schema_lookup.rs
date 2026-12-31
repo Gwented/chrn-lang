@@ -243,7 +243,6 @@ pub fn validate_opt(
                                     break;
                                 }
                             }
-                            Value::Func(symbol_id) => todo!(),
                             // The contains match arms are the only ones that should be feasibly
                             // able to accept a list as composite as of right now. Not saying it'll
                             // NEVER happen but it could never happen I don't know I'm new here.
@@ -340,9 +339,6 @@ pub fn validate_opt(
                             // }
                         }
                         Value::Tuple(value_info_ids) => todo!(),
-                        // OrContains is only given composites
-                        // If this were ever somehow possible it would just be a new error.
-                        Value::Func(symbol_id) => todo!(),
                         Value::Nil => todo!(),
                         Value::ArbitraryInt(_)
                         | Value::ArbitraryFloat(_)

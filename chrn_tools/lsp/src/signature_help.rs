@@ -40,7 +40,7 @@ pub(crate) fn callable_func<'a>(compiler: &'a ChrnCompiler, sym: &Symbol) -> Opt
 pub(crate) fn builtin_params(func: &FuncDef) -> Vec<String> {
     // Built-in layouts carry the constraints and position, but no parameter identifiers.
     let names: &[&str] = match func.builtin_kind {
-        BuiltinFuncKind::Abs => &["x"],
+        BuiltinFuncKind::Abs | BuiltinFuncKind::Len => &["x"],
         BuiltinFuncKind::Log | BuiltinFuncKind::ILog => &["base", "x"],
         BuiltinFuncKind::StaticAssert | BuiltinFuncKind::Assert => &["cond"],
         BuiltinFuncKind::Range => &["start", "end"],

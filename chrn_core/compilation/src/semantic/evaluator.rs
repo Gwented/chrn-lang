@@ -129,7 +129,6 @@ pub fn is_compatible_unary(op: UnaryOp, operand: &Value) -> bool {
             | Value::Tuple(_)
             | Value::InternedStr(_)
             | Value::RuntimeStr(_)
-            | Value::Func(_)
             | Value::List(_)
             | Value::Nil => false,
         },

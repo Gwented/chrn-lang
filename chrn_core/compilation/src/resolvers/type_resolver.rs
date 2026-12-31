@@ -1579,7 +1579,7 @@ impl<'res> TypeResolver<'res> {
                 env.region.src_id,
             )
             .add_annotation(last_seg.span, AnnotationKind::Primary, None)
-            .add_note("only user defined types and intrinsic namespaces are valid config roots");
+            .add_note("only user defined types and `override` namespaces are valid config roots");
             self.summary.push_diag(builder.build());
             return;
         };
@@ -1676,17 +1676,17 @@ impl<'res> TypeResolver<'res> {
                             // cannot use a variable in config, rather than the member
                             // access itself
                             let src_diag = match lookup_res {
-                                MemberLookupResult::ImpossibleTypeMemberAccess(ty_id) => {
+                                MemberLookupResult::ImpossibleTypeMemberAccess => {
                                     should_break = true;
                                     let decl_span = self
                                         .compiler
-                                        .get_span_from_ty_id(ty_id)
+                                        .get_span_from_ty_id(parent_ty_id)
                                         .expect(ACCESSED_TYPE_SPAN_EXPECTED);
 
                                     //FIX:
                                     let found_type_name_id = self
                                         .compiler
-                                        .get_name_id_from_ty_id(ty_id)
+                                        .get_name_id_from_ty_id(parent_ty_id)
                                         .expect("NOT DONE YET");
                                     let found_name =
                                         self.interner.extract_utf8_str(found_type_name_id);
@@ -1694,7 +1694,10 @@ impl<'res> TypeResolver<'res> {
                                     let preset_err =
                                         PresetErr::Lookup(LookupError::ImpossibleTypeMemberAccess(
                                             SpannedContainer::new(
-                                                Type::to_classified(&self.compiler.types, ty_id),
+                                                Type::to_classified(
+                                                    &self.compiler.types,
+                                                    parent_ty_id,
+                                                ),
                                                 decl_span,
                                             ),
                                         ));
@@ -1723,17 +1726,17 @@ impl<'res> TypeResolver<'res> {
                                         .add_help(format!("if this was meant to reference a `front` defined variable, prefix with \"front {found_name}\""))
                                         .build()
                                 }
-                                MemberLookupResult::MemberNotFoundInType(ty_id) => {
+                                MemberLookupResult::MemberNotFoundInType => {
                                     let decl_span = self
                                         .compiler
-                                        .get_span_from_ty_id(ty_id)
+                                        .get_span_from_ty_id(parent_ty_id)
                                         .expect(ACCESSED_TYPE_SPAN_EXPECTED);
                                     let fmtted_ty =
-                                        Type::to_classified(&self.compiler.types, ty_id);
+                                        Type::to_classified(&self.compiler.types, parent_ty_id);
 
                                     let found_type_name_id = self
                                         .compiler
-                                        .get_name_id_from_ty_id(ty_id)
+                                        .get_name_id_from_ty_id(parent_ty_id)
                                         .expect(USER_DEFINED_TYPE_EXPECTED);
 
                                     let start = sp_path_segs[0].span.start;
@@ -1742,7 +1745,7 @@ impl<'res> TypeResolver<'res> {
 
                                     let preset_err =
                                         PresetErr::Lookup(LookupError::MemberNotFound {
-                                            searched_ty_id: ty_id,
+                                            searched_ty_id: parent_ty_id,
                                             sp_searched_type_name_id: SpannedContainer::new(
                                                 found_type_name_id,
                                                 path_span,
@@ -1770,14 +1773,15 @@ impl<'res> TypeResolver<'res> {
                                     .build()
                                 }
                                 // I don't know if this is possible anymore
-                                MemberLookupResult::Unknown(ty_id) => {
+                                MemberLookupResult::Unknown => {
                                     // let var = self.compiler.get_var(found_sym_id);
                                     // let name = self.interner.extract_utf8_str(var.name_id);
 
                                     // dbg!(&self.compiler.types[var.ty_id ]);
                                     todo!("RUST_BACKTRACE=1");
                                 }
-                                MemberLookupResult::Found(_) => unreachable!(),
+                                MemberLookupResult::InvalidAccess { .. }
+                                | MemberLookupResult::Found(_) => unreachable!(),
                             };
 
                             self.summary.push_diag(src_diag);
@@ -2487,9 +2491,7 @@ impl<'res> TypeResolver<'res> {
 
                                         //WARN: COMPLEX SPAN ROUTING FOR ALL OF THESE SO COULD NEED ALTERING
                                         let src_diag = match lookup_res {
-                                            MemberLookupResult::ImpossibleTypeMemberAccess(
-                                                ty_id,
-                                            ) => {
+                                            MemberLookupResult::ImpossibleTypeMemberAccess => {
                                                 should_break = true;
 
                                                 // NOTE: These cannot be defined earlier because not all lookups have
@@ -2504,7 +2506,7 @@ impl<'res> TypeResolver<'res> {
                                                         SpannedContainer::new(
                                                             Type::to_classified(
                                                                 &self.compiler.types,
-                                                                ty_id,
+                                                                parent_ty_id,
                                                             ),
                                                             parent_memb_span,
                                                         ),
@@ -2532,7 +2534,7 @@ impl<'res> TypeResolver<'res> {
                                                 //TODO:
                                                 .build()
                                             }
-                                            MemberLookupResult::MemberNotFoundInType(ty_id) => {
+                                            MemberLookupResult::MemberNotFoundInType => {
                                                 //WARN: I BELIEVE this is fine because for this lookup result to be reached,
                                                 // that would mean the type found CAN hold members, but it just didn't
                                                 // have the identifier specified, which means it must be a symbol of
@@ -2543,7 +2545,7 @@ impl<'res> TypeResolver<'res> {
                                                 // Start of type declaration info
                                                 let ty_sym_id = self
                                                     .compiler
-                                                    .get_sym_id_from_ty_id(ty_id)
+                                                    .get_sym_id_from_ty_id(parent_ty_id)
                                                     .expect(USER_DEFINED_TYPE_EXPECTED);
 
                                                 // May change depending on if structural types are compiler built-in to
@@ -2552,13 +2554,13 @@ impl<'res> TypeResolver<'res> {
                                                     self.compiler.syms[ty_sym_id].name_id;
                                                 let ty_span = self
                                                     .compiler
-                                                    .get_span_from_ty_id(ty_id)
+                                                    .get_span_from_ty_id(parent_ty_id)
                                                     .expect(USER_DEFINED_TYPE_EXPECTED);
                                                 // End of type declaration info
 
                                                 let preset_err = PresetErr::Lookup(
                                                     LookupError::MemberNotFound {
-                                                        searched_ty_id: ty_id,
+                                                        searched_ty_id: parent_ty_id,
                                                         sp_searched_type_name_id:
                                                             SpannedContainer::new(
                                                                 ty_name_id,
@@ -2591,14 +2593,15 @@ impl<'res> TypeResolver<'res> {
                                                 )
                                                 .build()
                                             }
-                                            MemberLookupResult::Unknown(_) => {
+                                            MemberLookupResult::Unknown => {
                                                 // NOTE: Skipped because this will emit
                                                 // low value errors. If the member parent is
                                                 // unknown, and some random config member like "l" was typed, that would
                                                 // make this emit `Type is not known` when "l" is just a random identifier.
                                                 continue;
                                             }
-                                            MemberLookupResult::Found(_) => unreachable!(),
+                                            MemberLookupResult::InvalidAccess { .. }
+                                            | MemberLookupResult::Found(_) => unreachable!(),
                                         };
 
                                         self.summary.push_diag(src_diag);
@@ -3958,7 +3961,6 @@ impl<'res> TypeResolver<'res> {
             }
             AstExpr::BinaryExpr { lhs, op, rhs } => {
                 let lhs_id = self.register_expr(&*lhs, ctx)?;
-
                 let rhs_id = self.register_expr(&*rhs, ctx)?;
 
                 let resolution = Self::resolve_binary(
@@ -4361,14 +4363,17 @@ impl<'res> TypeResolver<'res> {
             AstExpr::MethodCall { .. } => {
                 todo!("method call resolution")
             }
+            // Maybe span the field i don't knkow MAYBE span the actual fieeeldd I DONT KNOW
             AstExpr::MemberAccess(abs_memb_access) => {
+                let base_expr_id = self.register_expr(&abs_memb_access.base, ctx)?;
+                Self::resolve_memb_access(self.compiler, base_expr_id, abs_memb_access.field);
                 // TODO:
                 Err(PresetErr::UndefinedMember(spanned_expr.span).into())
             }
-            AstExpr::StaticAccess(spanned_segments) => {
+            AstExpr::StaticAccess(sp_segs) => {
                 let info = resolution_helpers::resolve_static_access_ret_preset(
                     self.compiler,
-                    spanned_segments,
+                    sp_segs,
                     ctx.associated_scope,
                     ctx.scope_type,
                     lookup_pref,
@@ -4377,7 +4382,7 @@ impl<'res> TypeResolver<'res> {
                     ctx.env,
                 )?;
 
-                let last_seg = &spanned_segments[spanned_segments.len() - 1];
+                let last_seg = &sp_segs[sp_segs.len() - 1];
 
                 // This is a little odd, but it technically isn't different from if it were
                 // classified as an expr in the first place. This is done since, making paths take
@@ -4596,6 +4601,29 @@ impl<'res> TypeResolver<'res> {
                 Ok(array_expr_id)
             }
         }
+    }
+
+    /// For resolving `outer.inner`/`owner.inner()`
+    fn resolve_memb_access(
+        compiler: &mut ChrnCompiler,
+        base_expr_id: ExprId,
+        field_name_id: InternedIdUTF8,
+    ) -> Result<(), PresetErrReturn> {
+        let base_expr = &compiler.exprs[base_expr_id];
+        let base_expr_ty_id = base_expr.ty_id;
+        if compiler.check_unknown(base_expr_ty_id) {
+            todo!();
+        }
+
+        let lookup_pat = MemberLookupPattern::DotMember;
+        match member_lookup::lookup_member(compiler, base_expr_ty_id, field_name_id, lookup_pat) {
+            MemberLookupResult::Found(member_id) => todo!(),
+            MemberLookupResult::ImpossibleTypeMemberAccess => todo!(),
+            MemberLookupResult::MemberNotFoundInType => todo!(),
+            MemberLookupResult::Unknown => todo!(),
+            MemberLookupResult::InvalidAccess { expected } => todo!(),
+        };
+        todo!("Dee")
     }
 
     /// Returns `None` while the operand type is unknown.

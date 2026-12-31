@@ -617,6 +617,30 @@ pub fn resolve_func(
                 ResolveFuncResult::Preset(PresetErr::General(builder))
             }
         }
+        // Need similar len_utf8, len_utf16 char
+        // Would take in List, Set, Str, Char, Map
+        BuiltinFuncKind::Len => {
+            debug_assert_eq!(args.len(), 1);
+            let arg_expr = &compiler.exprs[args[0]];
+            let arg_const_val_id = arg_expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);
+            // usize can exceed u64 on wider platforms sooooooooooo
+            let len = match &compiler.vals[arg_const_val_id] {
+                // Value::Char(_) => todo!("len_utf8 n stoof. but that would be different"),
+                // What about sets what about setttttttts. WE NEED SETS. SETS AS VALUES FUNCTION OR
+                // CONSTRUCTOR YOU CHOOSE.
+                // Function? Ok.
+                // Value::List(value_info_ids) => todo!(),
+                Value::InternedStr(id) => interner.extract_utf8_str(*id).len(),
+                // Tuple: (k, v) <=> Map. Maybe store as method to just can_be_map which is if 2 types.
+                // Or make new_map((k, v), ...)
+                // Value::Tuple(things) => todo!(),
+                Value::RuntimeStr(s) => s.len(),
+                _ => unreachable!(),
+            };
+
+            let kind = ArbitraryIntKind::from_usize(len);
+            ResolveFuncResult::Val(Value::ArbitraryInt(kind))
+        }
     }
 }
 
