@@ -184,12 +184,11 @@ pub fn lookup_member_builtin(
         BuiltinType::List(_) => todo!(),
         BuiltinType::Set(_) => todo!(),
         BuiltinType::Map(_, _) => todo!(),
-        // DOes that eman we parrse heree? OR are they literally geneerated names after nrumbers. I
-        // think nnnnnnnnumebr naaames ok
         // Generate tuple internally as `Type::Tuple` so we get actual fieeelds where it's just `struct`
         // iwth no ident but it's NOT builtin? Or not primitive specifically.
         // Giving `BuiltinType`'s elems more than just
         BuiltinType::Tuple(elems) => todo!("Tuppy tuppppieee"),
         BuiltinType::Runtime | BuiltinType::Nil => MemberLookupResult::ImpossibleTypeMemberAccess,
+        BuiltinType::UBigInt => todo!(),
     }
 }

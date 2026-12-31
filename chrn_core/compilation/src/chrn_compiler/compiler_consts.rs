@@ -35,9 +35,10 @@ pub const CORE_BIGFLOAT: TypeId = TypeId::new(21);
 // pub const CORE_TUPLE: TypeId = TypeId::new(25);
 //NOTE: DATASTRUCTS ADDED
 pub const CORE_RUNTIME: TypeId = TypeId::new(22);
+pub const CORE_UBIGINT: TypeId = TypeId::new(23);
 // This particular type has no identifier because it's not a real type beyond being a signifier.
-pub const CORE_UNKNOWN: TypeId = TypeId::new(23);
-// pub const CORE_CHARACTER_MAPPABLE: TypeId = TypeId::new(24);
+pub const CORE_UNKNOWN: TypeId = TypeId::new(24);
+// pub const CORE_CHARACTER_MAPPABLE: TypeId = TypeId::new(25);
 
 /// Returns the compile-time `TypeId` for a built-in type
 pub const fn builtin_ty_to_id(ty: BuiltinTypeKind) -> TypeId {
@@ -65,6 +66,7 @@ pub const fn builtin_ty_to_id(ty: BuiltinTypeKind) -> TypeId {
         BuiltinTypeKind::BigInt => CORE_BIGINT,
         BuiltinTypeKind::BigFloat => CORE_BIGFLOAT,
         BuiltinTypeKind::Runtime => CORE_RUNTIME,
+        BuiltinTypeKind::UBigInt => CORE_UBIGINT,
         BuiltinTypeKind::List
         | BuiltinTypeKind::Set
         | BuiltinTypeKind::Map

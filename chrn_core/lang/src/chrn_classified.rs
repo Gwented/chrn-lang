@@ -43,6 +43,7 @@ pub enum ChrnClassified {
     Nil,
     Runtime,
     BigInt,
+    UBigInt,
     BigFloat,
     List,
     Map,
@@ -311,6 +312,7 @@ impl Display for ChrnClassified {
                 intern::index_interner_typed(intern::INTERNED_WARN_ON_ERR)
             }
             ChrnClassified::FuncLen => intern::index_interner_typed(intern::INTERNED_LEN),
+            ChrnClassified::UBigInt => intern::index_interner_typed(intern::INTERNED_UBIGINT),
         };
         write!(f, "{out}")
     }

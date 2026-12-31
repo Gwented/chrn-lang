@@ -458,16 +458,16 @@ fn builtin_type_intern_alignment() {
         "INTERNED_STR (40) should be 'str'"
     );
     assert_eq!(
-        "BigInt",
+        "bigint",
         interner
             .extract_utf8_str(intern::INTERNED_BIGINT),
-        "INTERNED_BIGINT (41) should be 'BigInt'"
+        "INTERNED_BIGINT (41) should be 'bigint'"
     );
     assert_eq!(
-        "BigFloat",
+        "bigfloat",
         interner
             .extract_utf8_str(intern::INTERNED_BIGFLOAT),
-        "INTERNED_BIGFLOAT (42) should be 'BigFloat'"
+        "INTERNED_BIGFLOAT (42) should be 'bigfloat'"
     );
     assert_eq!(
         "List",
@@ -574,12 +574,12 @@ fn builtin_type_kind_alignment() {
     assert_eq!(
         interner
             .extract_utf8_str(intern::INTERNED_BIGINT),
-        "BigInt"
+        "bigint"
     );
     assert_eq!(
         interner
             .extract_utf8_str(intern::INTERNED_BIGFLOAT),
-        "BigFloat"
+        "bigfloat"
     );
     assert_eq!(
         interner.extract_utf8_str(intern::INTERNED_LIST),

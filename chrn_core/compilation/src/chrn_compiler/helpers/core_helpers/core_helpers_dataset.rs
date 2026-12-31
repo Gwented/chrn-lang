@@ -221,6 +221,11 @@ pub static TYPES_NAMESPACE: [InstantiationSymbolBase; BOUNDARIES_RANGE.end] = [
         None,
     ),
     new_core_type(
+        intern::INTERNED_UBIGINT,
+        InstantiationTypeKind::BuiltinType(BuiltinType::UBigInt),
+        None,
+    ),
+    new_core_type(
         intern::INTERNED_RANGED,
         InstantiationTypeKind::Boundary(TypeBoundaryFlags::RANGED),
         None,

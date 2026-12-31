@@ -146,8 +146,9 @@ front->
 | `struct`     | User-defined structure with named fields |
 | `enum`       | User-defined enumeration with optional typed variants |
 | `nil`        | Generic `nil`/`null` value that adapts to the language it's used in if possible unless specified  |
-| `BigInt`     | Integer represented as an unbounded string |
-| `BigFloat`   | Floating point type represented as an unbounded string |
+| `bigint`     | Integer represented as an unbounded string |
+| `ubigint`    | Unsigned integer represented as an unbounded string |
+| `bigfloat`   | Floating point type represented as an unbounded string |
 
 ### Data structures
 - It is **NOT** possible to create generic types outside of what is built-in for data structures. These are intended to be basic translation layers that are typed, which represent how serialized data should be formatted.
@@ -425,7 +426,7 @@ front->
     state: State
 nest->
     struct Account {
-        balance: BigFloat
+        balance: bigfloat
     }
 
     enum State {
@@ -448,7 +449,7 @@ nest->
     struct Person {
         name: str
         age: u8
-        balance: BigFloat
+        balance: bigfloat
         stressLevel: StressLevel
     }
 

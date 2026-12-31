@@ -352,6 +352,7 @@ pub struct BuiltinIdRepository {
     pub nil: SymbolId,
     pub bool: SymbolId,
     pub bigint: SymbolId,
+    pub ubigint: SymbolId,
     pub bigfloat: SymbolId,
     pub runtime: SymbolId,
 }
@@ -384,6 +385,7 @@ impl BuiltinIdRepository {
             BuiltinTypeKind::Nil => Some(self.nil),
             BuiltinTypeKind::Bool => Some(self.bool),
             BuiltinTypeKind::BigInt => Some(self.bigint),
+            BuiltinTypeKind::UBigInt => Some(self.ubigint),
             BuiltinTypeKind::BigFloat => Some(self.bigfloat),
             BuiltinTypeKind::Runtime => Some(self.runtime),
             // Data structures do not have a symbol id due to symbols that are a data structures
@@ -421,6 +423,7 @@ pub struct BuiltinIdRepositoryBuilder {
     pub nil: Option<SymbolId>,
     pub bool: Option<SymbolId>,
     pub bigint: Option<SymbolId>,
+    pub ubigint: Option<SymbolId>,
     pub bigfloat: Option<SymbolId>,
     pub runtime: Option<SymbolId>,
 }
@@ -453,6 +456,7 @@ impl BuiltinIdRepositoryBuilder {
             BuiltinTypeKind::Nil => &mut self.nil,
             BuiltinTypeKind::Bool => &mut self.bool,
             BuiltinTypeKind::BigInt => &mut self.bigint,
+            BuiltinTypeKind::UBigInt => &mut self.ubigint,
             BuiltinTypeKind::BigFloat => &mut self.bigfloat,
             BuiltinTypeKind::Runtime => &mut self.runtime,
             //TODO: Maybe unspecial case this
@@ -496,6 +500,7 @@ impl BuiltinIdRepositoryBuilder {
             nil: self.nil.expect(BUILTIN_ID_EXPECTED),
             bool: self.bool.expect(BUILTIN_ID_EXPECTED),
             bigint: self.bigint.expect(BUILTIN_ID_EXPECTED),
+            ubigint: self.ubigint.expect(BUILTIN_ID_EXPECTED),
             bigfloat: self.bigfloat.expect(BUILTIN_ID_EXPECTED),
             runtime: self.runtime.expect(BUILTIN_ID_EXPECTED),
         }

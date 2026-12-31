@@ -134,7 +134,6 @@ pub const fn get_type_metadata_builtin(ty: &BuiltinType) -> BuiltinTypeMetadataK
             );
             BuiltinTypeMetadataKind::Float(meta)
         }
-        //TODO:
         BuiltinType::F128 => {
             let significand = (1_i128 << 113) - 1;
             let meta = FloatMetadata::new(
@@ -151,6 +150,11 @@ pub const fn get_type_metadata_builtin(ty: &BuiltinType) -> BuiltinTypeMetadataK
         }
         BuiltinType::BigInt => {
             let meta = IntegerMetadata::new(IntegerMetadataValue::Inf, IntegerMetadataValue::Inf);
+            BuiltinTypeMetadataKind::Integer(meta)
+        }
+        BuiltinType::UBigInt => {
+            let meta =
+                IntegerMetadata::new(IntegerMetadataValue::U64(0), IntegerMetadataValue::Inf);
             BuiltinTypeMetadataKind::Integer(meta)
         }
         BuiltinType::BigFloat => {

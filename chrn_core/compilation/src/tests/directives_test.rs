@@ -229,7 +229,7 @@ fn integer_constraint_diagnostics_preserve_type_names_and_explicit_ranges() {
         let diagnostic = &diagnostics[0];
         assert_eq!(
             diagnostic.core_msg,
-            format!("expected value in range `{name}`, found `BigInt`")
+            format!("expected value in range `{name}`, found `bigint`")
         );
         assert_eq!(diagnostic.err_code, Some(ErrorCode::DirectiveErr));
         assert_eq!(diagnostic.level, DiagnosticLevel::Error);

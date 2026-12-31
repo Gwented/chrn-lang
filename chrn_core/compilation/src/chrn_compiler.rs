@@ -79,7 +79,7 @@ use crate::{
 
 const SYMBOL_IN_ARENA_EXPECTED: &str = "Symbol ID should exist in the arena";
 
-/// Chrn compiler that holds all essential data for incremental updates through resolution
+/// Compilation state updated through resolution
 pub struct ChrnCompiler {
     /// All modules found during compilation
     pub mods: Arena<Module, ModuleId>,
@@ -188,13 +188,6 @@ impl ChrnCompiler {
         compiler.intrinsic_registry.builtin_repo = Some(builtin_repo);
         compiler.load_directives();
         compiler.generate_module_symbols();
-        // dbg!(compiler.mods);
-        // panic!();
-        // let module = &compiler.mods.items[0];
-        // let scope_id = module.scopes[0];
-        // let scope = &compiler.scopes[scope_id].scope;
-        // dbg!(scope.scope_type);
-        // panic!();
 
         compiler
     }

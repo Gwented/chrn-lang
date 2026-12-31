@@ -195,7 +195,8 @@ impl Type {
             | BuiltinType::U64
             | BuiltinType::I128
             | BuiltinType::U128
-            | BuiltinType::BigInt => {
+            | BuiltinType::BigInt
+            | BuiltinType::UBigInt => {
                 let name = match opts.general_ident_opt {
                     GeneralIdentOption::General => builtins::GENERAL_INTEGER_NAME,
                     GeneralIdentOption::Internal => builtin.kind().name_str(),

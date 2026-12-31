@@ -45,7 +45,7 @@ pub static HOVER_DASHES: &str = "-----------------------------------------------
 /// Separates the name and description from the rendered presentation,
 /// enabling both direct lookup by key and formatted hover output.
 pub struct Document {
-    /// The name of the construct (e.g., "struct", "BigInt", "i32")
+    /// The name of the construct (e.g., "struct", "bigint", "i32")
     pub key: &'static str,
     /// A brief description of the construct
     pub description: &'static str,
@@ -643,7 +643,7 @@ If `missing` was not supplied in memory, chrn reports that it could not find the
 /// Hover documentation for each Chern builtin type.
 ///
 /// Indexed by [`BuiltinTypeKind`] discriminant via [`Document::builtin_type_docs`].
-pub static BUILTIN_TYPE_DOCS: [Document; 27] = [
+pub static BUILTIN_TYPE_DOCS: [Document; 28] = [
     Document {
         key: "i8",
         description: "8-bit signed integer",
@@ -745,12 +745,17 @@ pub static BUILTIN_TYPE_DOCS: [Document; 27] = [
         example: None,
     },
     Document {
-        key: "BigInt",
+        key: "bigint",
         description: "Integer represented as an unbounded string",
         example: None,
     },
     Document {
-        key: "BigFloat",
+        key: "ubigint",
+        description: "Unsigned integer represented as an unbounded string",
+        example: None,
+    },
+    Document {
+        key: "bigfloat",
         description: "Floating point type represented as an unbounded string",
         example: None,
     },
@@ -1139,7 +1144,7 @@ mod tests {
     fn test_builtin_type_docs_len() {
         assert_eq!(
             BUILTIN_TYPE_DOCS.len(),
-            27,
+            28,
             "BUILTIN_TYPE_DOCS must have one entry per BuiltinTypeKind variant"
         );
     }

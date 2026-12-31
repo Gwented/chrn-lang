@@ -1,2 +1,3 @@
 // x := 3.0.foo
-z := "hi".len
+// z := "hi".len
+x := ubigint

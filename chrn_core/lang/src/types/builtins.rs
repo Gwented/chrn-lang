@@ -10,7 +10,7 @@ use crate::{
     types::boundaries::TypeBoundaryFlags,
 };
 
-pub static BUILTIN_TYPE_ARRAY: [&str; 27] = [
+pub static BUILTIN_TYPE_ARRAY: [&str; 28] = [
     intern::index_interner_typed(intern::INTERNED_I8),
     intern::index_interner_typed(intern::INTERNED_U8),
     intern::index_interner_typed(intern::INTERNED_I16),
@@ -32,6 +32,7 @@ pub static BUILTIN_TYPE_ARRAY: [&str; 27] = [
     intern::index_interner_typed(intern::INTERNED_BOOL),
     intern::index_interner_typed(intern::INTERNED_NIL),
     intern::index_interner_typed(intern::INTERNED_BIGINT),
+    intern::index_interner_typed(intern::INTERNED_UBIGINT),
     intern::index_interner_typed(intern::INTERNED_BIGFLOAT),
     intern::index_interner_typed(intern::INTERNED_LIST),
     intern::index_interner_typed(intern::INTERNED_MAP),
@@ -68,6 +69,7 @@ pub enum BuiltinType {
     Char,
     Str,
     BigInt,
+    UBigInt,
     BigFloat,
     List(TypeId),
     Map(TypeId, TypeId),
@@ -104,6 +106,7 @@ impl BuiltinType {
             x if x == intern::INTERNED_CHAR.inner() => Some(BuiltinType::Char),
             x if x == intern::INTERNED_STR.inner() => Some(BuiltinType::Str),
             x if x == intern::INTERNED_BIGINT.inner() => Some(BuiltinType::BigInt),
+            x if x == intern::INTERNED_UBIGINT.inner() => Some(BuiltinType::UBigInt),
             x if x == intern::INTERNED_BIGFLOAT.inner() => Some(BuiltinType::BigFloat),
             x if x == intern::INTERNED_RUNTIME.inner() => Some(BuiltinType::Runtime),
             _ => None,
@@ -134,6 +137,7 @@ impl BuiltinType {
             BuiltinType::Char => BuiltinTypeKind::Char,
             BuiltinType::Str => BuiltinTypeKind::Str,
             BuiltinType::BigInt => BuiltinTypeKind::BigInt,
+            BuiltinType::UBigInt => BuiltinTypeKind::UBigInt,
             BuiltinType::BigFloat => BuiltinTypeKind::BigFloat,
             BuiltinType::Runtime => BuiltinTypeKind::Runtime,
             BuiltinType::List(_) => BuiltinTypeKind::List,
@@ -167,6 +171,7 @@ pub enum BuiltinTypeKind {
     Nil,
     Bool,
     BigInt,
+    UBigInt,
     BigFloat,
     List,
     Set,
@@ -199,6 +204,7 @@ impl ChrnClassifiable for BuiltinTypeKind {
             BuiltinTypeKind::Nil => ChrnClassified::Nil,
             BuiltinTypeKind::Bool => ChrnClassified::Bool,
             BuiltinTypeKind::BigInt => ChrnClassified::BigInt,
+            BuiltinTypeKind::UBigInt => ChrnClassified::UBigInt,
             BuiltinTypeKind::BigFloat => ChrnClassified::BigFloat,
             BuiltinTypeKind::List => ChrnClassified::List,
             BuiltinTypeKind::Set => ChrnClassified::Set,
@@ -348,6 +354,11 @@ impl BuiltinTypeKind {
                     IntegerMetadata::new(IntegerMetadataValue::Inf, IntegerMetadataValue::Inf);
                 BuiltinTypeMetadataKind::Integer(meta)
             }
+            BuiltinTypeKind::UBigInt => {
+                let meta =
+                    IntegerMetadata::new(IntegerMetadataValue::U64(0), IntegerMetadataValue::Inf);
+                BuiltinTypeMetadataKind::Integer(meta)
+            }
             BuiltinTypeKind::BigFloat => {
                 let meta = FloatMetadata::new(FloatMetadataValue::Inf, FloatMetadataValue::Inf);
                 BuiltinTypeMetadataKind::Float(meta)
@@ -389,6 +400,7 @@ impl BuiltinTypeKind {
             BuiltinTypeKind::Nil => intern::INTERNED_NIL,
             BuiltinTypeKind::Bool => intern::INTERNED_BOOL,
             BuiltinTypeKind::BigInt => intern::INTERNED_BIGINT,
+            BuiltinTypeKind::UBigInt => intern::INTERNED_UBIGINT,
             BuiltinTypeKind::BigFloat => intern::INTERNED_BIGFLOAT,
             BuiltinTypeKind::List => intern::INTERNED_LIST,
             BuiltinTypeKind::Set => intern::INTERNED_SET,
@@ -423,6 +435,7 @@ impl BuiltinTypeKind {
             x if x == intern::INTERNED_CHAR.inner() => Some(BuiltinTypeKind::Char),
             x if x == intern::INTERNED_STR.inner() => Some(BuiltinTypeKind::Str),
             x if x == intern::INTERNED_BIGINT.inner() => Some(BuiltinTypeKind::BigInt),
+            x if x == intern::INTERNED_UBIGINT.inner() => Some(BuiltinTypeKind::UBigInt),
             x if x == intern::INTERNED_BIGFLOAT.inner() => Some(BuiltinTypeKind::BigFloat),
             x if x == intern::INTERNED_LIST.inner() => Some(BuiltinTypeKind::List),
             x if x == intern::INTERNED_MAP.inner() => Some(BuiltinTypeKind::Map),
@@ -455,7 +468,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::U32
             | BuiltinTypeKind::U64
             | BuiltinTypeKind::U128
-            | BuiltinTypeKind::UPtr => {
+            | BuiltinTypeKind::UPtr
+            | BuiltinTypeKind::UBigInt => {
                 TypeBoundaryFlags::UNSIGNED_INTEGER
                     | TypeBoundaryFlags::INTEGER
                     | TypeBoundaryFlags::RANGED
@@ -535,38 +549,6 @@ impl BuiltinTypeKind {
         }
     }
 
-    pub fn is_numeric(&self) -> bool {
-        match self {
-            BuiltinTypeKind::I8
-            | BuiltinTypeKind::U8
-            | BuiltinTypeKind::I16
-            | BuiltinTypeKind::U16
-            | BuiltinTypeKind::F16
-            | BuiltinTypeKind::I32
-            | BuiltinTypeKind::U32
-            | BuiltinTypeKind::F32
-            | BuiltinTypeKind::I64
-            | BuiltinTypeKind::U64
-            | BuiltinTypeKind::F64
-            | BuiltinTypeKind::I128
-            | BuiltinTypeKind::U128
-            | BuiltinTypeKind::F128
-            | BuiltinTypeKind::IPtr
-            | BuiltinTypeKind::UPtr
-            | BuiltinTypeKind::BigInt
-            | BuiltinTypeKind::BigFloat
-            | BuiltinTypeKind::Runtime => true,
-            BuiltinTypeKind::Bool
-            | BuiltinTypeKind::Nil
-            | BuiltinTypeKind::Char
-            | BuiltinTypeKind::Str
-            | BuiltinTypeKind::List
-            | BuiltinTypeKind::Set
-            | BuiltinTypeKind::Map
-            | BuiltinTypeKind::Tuple => false,
-        }
-    }
-
     pub const fn is_int(&self) -> bool {
         self.is_signed_integer() || self.is_unsigned_integer()
     }
@@ -592,72 +574,8 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::U64
             | BuiltinTypeKind::U128
             | BuiltinTypeKind::UPtr
-            // Shoult this be included? UnsignedBigInt? WHAT?
-            | BuiltinTypeKind::BigInt => true,
+            | BuiltinTypeKind::UBigInt => true,
             _ => false,
-        }
-    }
-
-    pub fn is_ranged(&self) -> bool {
-        match self {
-            BuiltinTypeKind::I8
-            | BuiltinTypeKind::U8
-            | BuiltinTypeKind::I16
-            | BuiltinTypeKind::U16
-            | BuiltinTypeKind::F16
-            | BuiltinTypeKind::I32
-            | BuiltinTypeKind::U32
-            | BuiltinTypeKind::F32
-            | BuiltinTypeKind::I64
-            | BuiltinTypeKind::U64
-            | BuiltinTypeKind::F64
-            | BuiltinTypeKind::I128
-            | BuiltinTypeKind::U128
-            | BuiltinTypeKind::F128
-            | BuiltinTypeKind::IPtr
-            | BuiltinTypeKind::UPtr
-            | BuiltinTypeKind::Str
-            | BuiltinTypeKind::Char
-            | BuiltinTypeKind::BigInt
-            | BuiltinTypeKind::BigFloat
-            | BuiltinTypeKind::List
-            | BuiltinTypeKind::Set
-            | BuiltinTypeKind::Map
-            | BuiltinTypeKind::Tuple
-            | BuiltinTypeKind::Runtime => true,
-            BuiltinTypeKind::Nil | BuiltinTypeKind::Bool => false,
-        }
-    }
-
-    pub fn is_comparable(&self) -> bool {
-        match self {
-            BuiltinTypeKind::I8
-            | BuiltinTypeKind::U8
-            | BuiltinTypeKind::I16
-            | BuiltinTypeKind::U16
-            | BuiltinTypeKind::F16
-            | BuiltinTypeKind::I32
-            | BuiltinTypeKind::U32
-            | BuiltinTypeKind::F32
-            | BuiltinTypeKind::I64
-            | BuiltinTypeKind::U64
-            | BuiltinTypeKind::F64
-            | BuiltinTypeKind::I128
-            | BuiltinTypeKind::U128
-            | BuiltinTypeKind::F128
-            | BuiltinTypeKind::IPtr
-            | BuiltinTypeKind::UPtr
-            | BuiltinTypeKind::Str
-            | BuiltinTypeKind::Char
-            | BuiltinTypeKind::BigInt
-            | BuiltinTypeKind::BigFloat
-            | BuiltinTypeKind::Nil
-            | BuiltinTypeKind::Bool
-            | BuiltinTypeKind::Runtime => true,
-            BuiltinTypeKind::List
-            | BuiltinTypeKind::Set
-            | BuiltinTypeKind::Map
-            | BuiltinTypeKind::Tuple => false,
         }
     }
 
@@ -723,6 +641,7 @@ impl BuiltinTypeKind {
             | BuiltinTypeKind::IPtr
             | BuiltinTypeKind::UPtr
             | BuiltinTypeKind::BigInt
+            | BuiltinTypeKind::UBigInt
             | BuiltinTypeKind::BigFloat
             | BuiltinTypeKind::Runtime => true,
             _ => false,
