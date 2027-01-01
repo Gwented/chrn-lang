@@ -363,11 +363,12 @@ impl BuiltinTypeKind {
                 let meta = FloatMetadata::new(FloatMetadataValue::Inf, FloatMetadataValue::Inf);
                 BuiltinTypeMetadataKind::Float(meta)
             }
-            BuiltinTypeKind::Str => BuiltinTypeMetadataKind::Str,
-            BuiltinTypeKind::Char => BuiltinTypeMetadataKind::Char,
             BuiltinTypeKind::Nil => BuiltinTypeMetadataKind::Nil,
             BuiltinTypeKind::Bool => BuiltinTypeMetadataKind::Bool,
-            //TODO: Who?
+            //TODO: Maybe return `None` or some other return for these since we can't reliably
+            //extract metadata. Maybe Stored(Integer U Float), Unstored(Str U Char U ...)
+            BuiltinTypeKind::Str => BuiltinTypeMetadataKind::Str,
+            BuiltinTypeKind::Char => BuiltinTypeMetadataKind::Char,
             BuiltinTypeKind::List => BuiltinTypeMetadataKind::List,
             BuiltinTypeKind::Set => BuiltinTypeMetadataKind::Set,
             BuiltinTypeKind::Map => BuiltinTypeMetadataKind::Map,
@@ -506,7 +507,7 @@ impl BuiltinTypeKind {
             BuiltinTypeKind::List | BuiltinTypeKind::Set | BuiltinTypeKind::Tuple => {
                 TypeBoundaryFlags::HAS_LEN
                     | TypeBoundaryFlags::RANGED
-                    // | type_constraints::COMPARABLE
+                    | TypeBoundaryFlags::COMPARABLE
                     | TypeBoundaryFlags::CHARACTER_MAPPABLE
                     | TypeBoundaryFlags::COLLECTION
             }

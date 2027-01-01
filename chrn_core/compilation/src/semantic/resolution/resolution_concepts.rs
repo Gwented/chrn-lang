@@ -71,8 +71,9 @@ impl TypeExprResult {
     // }
 }
 
-/// Result type for static access resolution attempts. This exists due to the fact that there is no
-/// `Ok` or `Err` inherit concept behind whether or not something was found
+/// Result type for static access resolution attempts.
+//// This exists due to the fact that there is no `Ok` or `Err` inherit concept behind
+//// whether or not something was found
 #[derive(Debug)]
 pub enum StaticAccessResult {
     /// Scope found with no issues

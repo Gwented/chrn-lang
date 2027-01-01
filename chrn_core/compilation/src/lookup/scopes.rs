@@ -216,20 +216,6 @@ pub fn find_sym_id(
                         ModuleKind::Core => current_mod.kind.is_core(),
                     };
 
-                    // FIX:
-                    // The `Sub` usage in `sub` module is picked up fine.
-                    // The `sub::Sub` usage does NOT pick up the module's `sub`.
-                    // In module `sub` not even it's own module symbol `sub` wins over `sub` fn
-                    // This is a larger issue, are symbols being overwritten? Shouldnt be happening
-                    // if the global ns is used, is it not?
-                    // dbg!(&compiler.syms[SymbolId::new(165)]);
-                    // panic!();
-                    // if target_name_id == intern::INTERNED_SUB {
-                    //     dbg!(&scope_info.scope.table.interned_to_sym, can_search);
-                    //     dbg!(scope_info.scope.scope_type);
-                    //     dbg!(can_search, lookup_pref);
-                    // }
-                    // dbg!(&compiler.syms[SymbolId::new(262)]);
                     if can_search
                         && let Some(sym_id) = scope_info
                             .scope

@@ -23,20 +23,19 @@ pub struct AbstractOptionAssignment {
     /// Name of structural type to configure
     pub name_id: InternedIdUTF8,
     pub name_span: SourceSpan,
-    /// Must be an `ArrayExpr`
-    pub array_expr: SpannedContainer<AstExpr>,
+    pub expr: SpannedContainer<AstExpr>,
 }
 
 impl AbstractOptionAssignment {
     pub fn new(
         name_id: InternedIdUTF8,
         name_span: SourceSpan,
-        array_expr: SpannedContainer<AstExpr>,
+        expr: SpannedContainer<AstExpr>,
     ) -> AbstractOptionAssignment {
         AbstractOptionAssignment {
             name_id,
             name_span,
-            array_expr,
+            expr,
         }
     }
 }

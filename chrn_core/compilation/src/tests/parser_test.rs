@@ -669,7 +669,7 @@ fn parse_complex_config_root() {
         panic!("expected option assignment");
     };
     assert_eq!(interner.extract_utf8_str(opt.name_id), "option");
-    match &opt.array_expr.inner {
+    match &opt.expr.inner {
         AstExpr::Array(arr) => {
             assert_eq!(arr.elements.len(), 1);
             match &arr.elements[0].inner {
@@ -2394,7 +2394,10 @@ fn parse_method_call_with_args_and_chaining() {
     else {
         panic!("expected Index, got {:?}", c_recv.inner);
     };
-    assert!(matches!(idx_expr.inner, AstExpr::Integer(_, IntegerNotation::Decimal)));
+    assert!(matches!(
+        idx_expr.inner,
+        AstExpr::Integer(_, IntegerNotation::Decimal)
+    ));
 
     // .b
     let AstExpr::MemberAccess(b_member) = &idx_base.inner else {

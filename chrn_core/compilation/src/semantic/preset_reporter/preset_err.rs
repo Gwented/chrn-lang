@@ -238,6 +238,10 @@ pub enum LookupError {
         sp_invalid_name_id: SpannedContainer<InternedIdUTF8>,
         scope_found_in: AssociatedScopeKind,
     },
+    /// Found a symbol that's private and from a different scope or module
+    PrivateSymbolAccess {
+        sp_found_sym_id: SpannedContainer<SymbolId>,
+    },
     /// Search context found a type, but it isn't accessible from `current_mod_id`
     PrivateTypeAccess {
         sp_found_ty_id: SpannedContainer<TypeId>,

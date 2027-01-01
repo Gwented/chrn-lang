@@ -184,6 +184,7 @@ impl ChrnCompiler {
             comp_stage: CompilerStage::Namespace,
         };
         // Should this lazy load the section intrinsics though?
+        // Seems needlessly annoying and why would you use chrn WITHOUT configs?
         let builtin_repo = compiler.load_core();
         compiler.intrinsic_registry.builtin_repo = Some(builtin_repo);
         compiler.load_directives();
@@ -995,8 +996,9 @@ impl ChrnCompiler {
 
         let table = &mut self.scopes[core_scope_id].scope.table;
         core_mod.exports.reserve_exact(table.interned_to_sym.len());
-        // Why is the lsp showing min and max from modules when it's not possible through scope
-        // lookup?
+        // How do we make note of ones NOT to export? Maybe store something that takes an interned
+        // id and does so?
+        // Storing all that are to be exported is more expensive than opposite
 
         // Exporting all created symbols from core
         for sym_id in table.interned_to_sym.values().copied() {
@@ -1025,31 +1027,6 @@ impl ChrnCompiler {
             compiler_helpers::UNPARAMETERIZED_DIRECTIVES_DATASET.len(),
             self.directives.len()
         );
-    }
-
-    fn register_directive(
-        &mut self,
-        interned_id: InternedIdUTF8,
-        directive: DirectiveUnparameterized,
-    ) {
-        let sym_id = self.syms.make_id();
-        let directive_id = compiler_consts::directive_to_id_const(&directive);
-        debug_assert_eq!(directive_id.id, self.directives.len() as u32);
-
-        //TEST:
-        // let sym = Symbol::new(
-        //     interned_id,
-        //     sym_id,
-        //     None,
-        //     SymbolOrigin::Compiler,
-        //     false,
-        //     None,
-        //     ScopeType::Compiler,
-        //     SymbolKind::Directive(directive_id),
-        // );
-        //
-        // self.syms.push(sym);
-        self.directives.push(Directive::Unparameterized(directive));
     }
 
     fn register_directive_const(
@@ -1164,6 +1141,10 @@ impl ChrnCompiler {
         }
     }
 
+    // These separate functions are SUPPOSED to be called from either entry functions hence why it
+    // can't register namespaces since that would be repeating the job of
+    // `register_instantiation_bases`. It's still called outside of that context since regardless it
+    // is usable for code deduplication.
     /// Registers a compile-time namespace, returning it's `ScopeId`
     ///
     /// This does NOT add anything to the namespace, that is what `register_all_instantiation_bases`
@@ -1372,13 +1353,15 @@ impl ChrnCompiler {
                 base,
                 ty,
             );
-            self.intrinsic_registry
-                .glob_implicit_idents
-                .insert(base.name_id, sym_id);
+            if core_helpers::funcs_namespace_is_global(base.name_id) {
+                self.intrinsic_registry
+                    .glob_implicit_idents
+                    .insert(base.name_id, sym_id);
+            }
         }
     }
 
-    /// Helper to load all of core's types
+    /// Loads `core::types::*`
     fn load_core_types(
         &mut self,
         core_mod_id: ModuleId,

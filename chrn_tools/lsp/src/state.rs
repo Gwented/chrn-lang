@@ -2334,7 +2334,7 @@ impl RefCollector<'_> {
 
         for stmt in &cfg.ast_stmts {
             match stmt {
-                AstStmt::OptAssignment(opt) => self.expr_refs(&opt.array_expr),
+                AstStmt::OptAssignment(opt) => self.expr_refs(&opt.expr),
                 AstStmt::MultiAssignType(multi) => {
                     for type_expr in &multi.to_assign {
                         self.type_refs(type_expr);

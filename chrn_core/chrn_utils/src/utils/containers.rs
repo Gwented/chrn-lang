@@ -1,7 +1,7 @@
 /// Whatever type inside this container is guaranteed to be valid in whatever the appropriate context
 /// is.
 // Should this be read-only? What is reading?
-use crate::source_utils::source_span::SourceSpan;
+use crate::source_utils::source_span::{HasSpan, SourceSpan};
 
 //TODO: Move me again?
 /// Generic structure for attaching a span to any type
@@ -38,6 +38,12 @@ impl<T: std::hash::Hash> std::hash::Hash for SpannedContainer<T> {
     }
 }
 
+impl<T> HasSpan for SpannedContainer<T> {
+    fn span(&self) -> SourceSpan {
+        self.span
+    }
+}
+
 /// Generic structure for attaching a span to any type reference
 #[derive(Debug, Clone)]
 pub struct SpannedContainerRef<'a, T> {
@@ -56,6 +62,12 @@ impl<T: Clone> SpannedContainerRef<'_, T> {
     /// Converts borrowed `self` into owned `SpannedContainer`
     pub fn into_owned(&self) -> SpannedContainer<T> {
         SpannedContainer::new(self.inner.clone(), self.span)
+    }
+}
+
+impl<'a, T> HasSpan for SpannedContainerRef<'a, T> {
+    fn span(&self) -> SourceSpan {
+        self.span
     }
 }
 

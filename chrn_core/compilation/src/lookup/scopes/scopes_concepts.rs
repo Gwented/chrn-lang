@@ -43,9 +43,16 @@ pub const SCOPE_COMPILER: u8 = 1 << 7;
 
 pub static SCOPE_CORE_ENCODED_SCOPES: [ScopeType; 1] = [ScopeType::Core];
 
+//NOTE: Error msgs say "other_mod does not have type `Person`" because it can't lookup `nest` whicih
+//makes it seem like resolution failed. Maybe let it lookup anyways even htough it would be more
+//annoying to deal with because you can't type types in neutral.
 /// Elements ordered to fit the languages rules of section `neutral`
-pub static SCOPE_NEUTRAL_ENCODED_SCOPES: [ScopeType; 3] =
-    [ScopeType::Neutral, ScopeType::Compiler, ScopeType::Core];
+pub static SCOPE_NEUTRAL_ENCODED_SCOPES: [ScopeType; 4] = [
+    ScopeType::Neutral,
+    ScopeType::Compiler,
+    ScopeType::Nest,
+    ScopeType::Core,
+];
 
 /// Elements ordered to fit the languages rules of section `front`
 pub static SCOPE_FRONT_ENCODED_SCOPES: [ScopeType; 4] = [
@@ -176,8 +183,7 @@ pub enum ScopeType {
 }
 
 impl ScopeType {
-    /// Direct representation of how the language views scope accessibility.
-    /// `needs_global` purely exists for all scope accessibility reasons
+    /// Returns scope accessibility rules
     pub fn accessible_scopes(self) -> &'static [ScopeType] {
         match self {
             ScopeType::Core => &SCOPE_CORE_ENCODED_SCOPES,

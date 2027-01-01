@@ -193,7 +193,7 @@ pub const INTERNED_STATIC_ASSERT: InternedIdUTF8 = InternedIdUTF8::new(InternedI
 pub const INTERNED_ASSERT: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(172));
 // Named for consistency with the other case names.
 // May add other niche like `__*`, `_*`, `dot.case`, `flatcase`, `UPPERFLATCASE`, `train-case`,
-// `UPPER-TRAIN-CASE`
+// `SCREAMING-TRAIN-CASE`
 pub const INTERNED_UPPER_SNAKE_CASE: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(173));
 pub const INTERNED_ERR_ON_WARN: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(174));
 pub const INTERNED_LEN: InternedIdUTF8 = InternedIdUTF8::new(InternedId::new(175));

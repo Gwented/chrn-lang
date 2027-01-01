@@ -23,7 +23,7 @@ use crate::{
             core_helpers::core_helpers_dataset::{
                 BOUNDARIES_RANGE, BUILTIN_TYPES_RANGE, CORE_NAMESPACE, FUNCS_NAMESPACE,
                 MATH_NAMESPACE, TYPES_NAMESPACE, core_instantiation_reservations,
-                count_instantiation_bases,
+                count_instantiation_bases, funcs_namespace_is_global,
             },
             instantiation_symbols::{
                 InstantiationFunc, InstantiationNamespace, InstantiationSymbolBase,
@@ -457,11 +457,33 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
 
         let sym = &compiler.syms[sym_id];
 
+        let expected_is_priv = name_id == intern::INTERNED_LEN;
         assert_eq!(
-            compiler.intrinsic_registry.glob_implicit_idents[&name_id], sym_id,
-            "implicit symbol for {:?}",
+            sym.is_priv, expected_is_priv,
+            "privacy for {:?}",
             core_func.kind
         );
+        if funcs_namespace_is_global(name_id) {
+            assert_eq!(
+                compiler
+                    .intrinsic_registry
+                    .glob_implicit_idents
+                    .get(&name_id),
+                Some(&sym_id),
+                "implicit symbol for {:?}",
+                core_func.kind
+            );
+        } else {
+            assert_eq!(
+                compiler
+                    .intrinsic_registry
+                    .glob_implicit_idents
+                    .get(&name_id),
+                None,
+                "private func {:?} must not be registered globally",
+                core_func.kind
+            );
+        }
         assert_eq!(sym.name_id, name_id, "symbol name for {:?}", core_func.kind);
         assert!(
             matches!(sym.kind, SymbolKind::Type(id) if id == ty_id),
@@ -478,28 +500,6 @@ fn core_funcs_are_symbols_in_funcs_namespace() {
             sym_id,
             "func def for {:?} does not point back at its symbol",
             core_func.kind
-        );
-    }
-}
-
-#[test]
-fn core_predicates_have_fixed_bool_return_types() {
-    let compiler = core_only_compiler();
-    let first = first_core_func_ty_id();
-
-    for idx in 0..FUNCS_NAMESPACE.len() {
-        let ty_id = TypeId::new(first + idx as u32);
-        let Type::Func(func_def) = &compiler.types[ty_id].ty else {
-            panic!("expected func type at {ty_id:?}");
-        };
-
-        assert!(
-            matches!(
-                func_def.builtin_kind.ret_ty_behavior(),
-                RetTypeBehavior::Only(FuncSpecificType::Bool)
-            ),
-            "expected a fixed bool return type for {:?}",
-            func_def.builtin_kind
         );
     }
 }

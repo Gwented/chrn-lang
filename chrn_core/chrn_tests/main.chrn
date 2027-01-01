@@ -15,7 +15,7 @@
 
 // let /*comment*/ x/* inline*/ = /* last*/ 3 let z =x+3
 
-import "../chrn_core/chrn_tests/def.chrn" as defs
+// import "../chrn_core/chrn_tests/def.chrn" as defs
 
 /*export let a = b
 export let b = c
@@ -42,7 +42,9 @@ let x = 5*/
 // Same-line spanning.
 // Collisions.
 
-let x= (1 << 2)
+chrn:= (1 << 2)
+nest->struct Person {}
+@end
 
 /*
 let b = c

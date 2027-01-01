@@ -30,7 +30,7 @@ use crate::{
 pub mod hir_funcs;
 
 /// Declaration origin of `Symbol`
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SymbolOrigin {
     Module(ModuleId),
     Compiler,

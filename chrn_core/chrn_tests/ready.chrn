@@ -1,3 +1,22 @@
-// x := 3.0.foo
-// z := "hi".len
-x := ubigint
+import "../chrn_core/chrn_tests/main.chrn"
+// `chrn` is not being marked as priv because when we traverse into `main` it changes
+// the entire associated scope context to say `mod_id` that we start with = 1,
+// which means when we lookup it's like we were already in- we need to track namespace only?
+// If ns only && is_priv then assume other module's?
+x := 2
+
+nest->// struct Person {p: main::Person}
+complex->main::Person {}
+// z := "hi".len()
+//
+// Weird, I know, but, what about print? assert is useful just because it's agneeral
+// utility, you could have ANY reason to want to use it. Couldn print fall in that too?
+// c := "hi".len()
+//
+// Still shows up while priv because it was intended for core::thing to be the deepest namespace
+// but core::funcs has funcs as pub so core::funcs::len() is always valid even though priv.
+// Need to check if the actual symbol is private an return a privacy error on lookup off a priv.
+//
+// Privacy doesn't work anywhere that was lost somehow :)
+// monitor privacy, return based off privacy metadata.
+// z := core::funcs::len("123456789101112")

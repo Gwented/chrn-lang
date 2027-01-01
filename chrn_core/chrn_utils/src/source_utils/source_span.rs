@@ -2,7 +2,10 @@
 use std::ops::{Range, RangeInclusive};
 //WARN: CHANGED FOR EXCLUSIVE END
 
-use crate::id_types::SourceRegionId;
+use crate::{
+    id_types::SourceRegionId,
+    utils::containers::{SpannedContainer, SpannedContainerRef},
+};
 
 // Could this be u32?
 /// Span structure used for source mapping
@@ -109,16 +112,21 @@ impl SourceSpan {
 //     }
 // }
 
+pub fn merge_spans_gen() {}
+
 // Maybe option maybe not
 /// Takes in an array of spans and merges all of them together. Expects that there is at least 1 span
 /// present.
 #[inline]
-pub fn merge_spans(spans: &[SourceSpan]) -> Option<SourceSpan> {
-    let mut full_span = *spans.get(0)?;
+pub fn merge_spans<H: HasSpan>(items: &[H]) -> Option<SourceSpan> {
+    let first = items.get(0)?.span();
+    items
+        .iter()
+        .map(|h| h.span())
+        .fold(first, |acc, s| acc.merge(&s))
+        .into()
+}
 
-    for span in spans.iter().skip(1) {
-        full_span = full_span.merge(span);
-    }
-
-    Some(full_span)
+pub trait HasSpan {
+    fn span(&self) -> SourceSpan;
 }

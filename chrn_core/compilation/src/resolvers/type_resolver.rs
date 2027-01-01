@@ -538,16 +538,16 @@ impl<'res> TypeResolver<'res> {
 
         let expr_id = match self.register_expr(
             sp_ast_expr,
-            RegisterExprContext {
-                parent_sym_id_opt: None,
-                memb_id_opt: None,
-                local_scope_id: None,
-                associated_scope: initial_scope,
-                lookup_pat: ScopeLookupPattern::NoRestrictions,
-                scope_type: scope_ty,
+            RegisterExprContext::new(
+                None,
+                None,
+                None,
+                initial_scope,
+                ScopeLookupPattern::NoRestrictions,
+                scope_ty,
                 env,
-                flags: RegisterExprFlags::FLAG_DEFAULT,
-            },
+                RegisterExprFlags::FLAG_DEFAULT,
+            ),
         ) {
             Ok(id) => id,
             Err(preset_err) => {
@@ -600,16 +600,16 @@ impl<'res> TypeResolver<'res> {
         for ast_expr in &abs_direct.sp_args.inner {
             let expr_id = match self.register_expr(
                 &ast_expr,
-                RegisterExprContext {
-                    parent_sym_id_opt: None,
-                    memb_id_opt: None,
-                    local_scope_id: None,
-                    associated_scope: initial_scope,
-                    lookup_pat: ScopeLookupPattern::NoRestrictions,
+                RegisterExprContext::new(
+                    None,
+                    None,
+                    None,
+                    initial_scope,
+                    ScopeLookupPattern::NoRestrictions,
                     scope_type,
                     env,
-                    flags: RegisterExprFlags::FLAG_DEFAULT,
-                },
+                    RegisterExprFlags::FLAG_DEFAULT,
+                ),
             ) {
                 Ok(id) => id,
                 Err(preset_err) => {
@@ -680,16 +680,16 @@ impl<'res> TypeResolver<'res> {
         //unresolved parts, which are put into the queue, not the variable itself.
         let expr_id = match self.register_expr(
             &abs_var.spanned_expr,
-            RegisterExprContext {
-                parent_sym_id_opt: parent_sym_id.inner().into(),
-                memb_id_opt: None,
-                local_scope_id: None,
+            RegisterExprContext::new(
+                parent_sym_id.inner().into(),
+                None,
+                None,
                 associated_scope,
-                lookup_pat: default_lookup_pat,
+                default_lookup_pat,
                 scope_type,
                 env,
-                flags: RegisterExprFlags::FLAG_DEFAULT,
-            },
+                RegisterExprFlags::FLAG_DEFAULT,
+            ),
         ) {
             Ok(expr_id) => expr_id,
             Err(preset_err) => {
@@ -804,16 +804,16 @@ impl<'res> TypeResolver<'res> {
             //FIX: Scope type is a little wrong here since it's a condition
             match self.register_expr(
                 sp_expr,
-                RegisterExprContext {
-                    parent_sym_id_opt: parent_sym_id.inner().into(),
-                    memb_id_opt: None,
-                    local_scope_id: None,
+                RegisterExprContext::new(
+                    parent_sym_id.inner().into(),
+                    None,
+                    None,
                     associated_scope,
-                    lookup_pat: default_lookup_pat,
+                    default_lookup_pat,
                     scope_type,
                     env,
-                    flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
-                },
+                    RegisterExprFlags::FLAG_ALLOWS_SELF,
+                ),
             ) {
                 // For allowing for more diagnostics instead of leaving the rest of the struct
                 // unfinished upon singular errors
@@ -878,16 +878,16 @@ impl<'res> TypeResolver<'res> {
             for cond in &abs_field.conds {
                 match self.register_expr(
                     &cond,
-                    RegisterExprContext {
-                        parent_sym_id_opt: parent_sym_id.inner().into(),
-                        memb_id_opt: Some(current_memb_id.inner()),
-                        local_scope_id: None,
+                    RegisterExprContext::new(
+                        parent_sym_id.inner().into(),
+                        Some(current_memb_id.inner()),
+                        None,
                         associated_scope,
-                        lookup_pat: default_lookup_pat,
+                        default_lookup_pat,
                         scope_type,
                         env,
-                        flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
-                    },
+                        RegisterExprFlags::FLAG_ALLOWS_SELF,
+                    ),
                 ) {
                     Ok(c) => conds.push(c),
                     Err(preset_err) => {
@@ -933,16 +933,16 @@ impl<'res> TypeResolver<'res> {
         for cond in &abs_struct.glob_conds {
             match self.register_expr(
                 cond,
-                RegisterExprContext {
-                    parent_sym_id_opt: parent_sym_id.inner().into(),
-                    memb_id_opt: None,
-                    local_scope_id: None,
+                RegisterExprContext::new(
+                    parent_sym_id.inner().into(),
+                    None,
+                    None,
                     associated_scope,
-                    lookup_pat: default_lookup_pat,
+                    default_lookup_pat,
                     scope_type,
                     env,
-                    flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
-                },
+                    RegisterExprFlags::FLAG_ALLOWS_SELF,
+                ),
             ) {
                 Ok(c) => glob_conds.push(c),
                 Err(preset_err) => {
@@ -998,16 +998,16 @@ impl<'res> TypeResolver<'res> {
             for cond in &abs_variant.conds {
                 let cond_opt = match self.register_expr(
                     &cond,
-                    RegisterExprContext {
-                        parent_sym_id_opt: parent_sym_id.inner().into(),
-                        memb_id_opt: Some(current_memb_id.inner()),
-                        local_scope_id: None,
+                    RegisterExprContext::new(
+                        parent_sym_id.inner().into(),
+                        Some(current_memb_id.inner()),
+                        None,
                         associated_scope,
-                        lookup_pat: default_lookup_pat,
+                        default_lookup_pat,
                         scope_type,
                         env,
-                        flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
-                    },
+                        RegisterExprFlags::FLAG_ALLOWS_SELF,
+                    ),
                 ) {
                     Ok(c) => Some(c),
                     Err(preset_err) => {
@@ -1052,16 +1052,16 @@ impl<'res> TypeResolver<'res> {
         for cond in &abs_enum.glob_conds {
             let cond_opt = match self.register_expr(
                 cond,
-                RegisterExprContext {
-                    parent_sym_id_opt: parent_sym_id.inner().into(),
-                    memb_id_opt: None,
-                    local_scope_id: None,
+                RegisterExprContext::new(
+                    parent_sym_id.inner().into(),
+                    None,
+                    None,
                     associated_scope,
-                    lookup_pat: default_lookup_pat,
+                    default_lookup_pat,
                     scope_type,
                     env,
-                    flags: RegisterExprFlags::FLAG_ALLOWS_SELF,
-                },
+                    RegisterExprFlags::FLAG_ALLOWS_SELF,
+                ),
             ) {
                 Ok(c) => Some(c),
                 Err(preset_err) => {
@@ -1225,20 +1225,20 @@ impl<'res> TypeResolver<'res> {
         for spanned_expr in &abs_alias.conds {
             let cond_opt = match self.register_expr(
                 spanned_expr,
-                RegisterExprContext {
-                    parent_sym_id_opt: Some(parent_sym_id.inner()),
-                    memb_id_opt: None,
-                    local_scope_id: Some(local_scope_id),
+                RegisterExprContext::new(
+                    Some(parent_sym_id.inner()),
+                    None,
+                    Some(local_scope_id),
                     //NOTE: Could this change?
                     associated_scope,
-                    lookup_pat: default_lookup_pat,
+                    default_lookup_pat,
                     scope_type,
                     env,
                     // Doesn't allow `self` because that would imply being able to do
                     // `x: i32 [alias(self)]` where `alias(x: i32) = [x + self]` which is
                     // a redundant capability. Nothing is gained from allowing it.
-                    flags: RegisterExprFlags::FLAG_DEFAULT,
-                },
+                    RegisterExprFlags::FLAG_DEFAULT,
+                ),
             ) {
                 Ok(c) => Some(c),
                 Err(preset_err) => {
@@ -1361,6 +1361,9 @@ impl<'res> TypeResolver<'res> {
             }
         };
 
+        // For checking privacy later
+        let in_initial_scope = access_info.associated_scope == initial_scope;
+
         // Getting last segment to search in the static path
         let last_seg = &sp_path_segs[sp_path_segs.len() - 1];
 
@@ -1377,7 +1380,6 @@ impl<'res> TypeResolver<'res> {
                         // Needs to use the ast retrieved lookup pattern since it could have
                         // `OnlyNest/Front`
                         lookup_pat,
-                        // access_info.lookup_pat_found_in,
                         lookup_pref,
                     ),
                     ConfigRootMetadataKind::Override => {
@@ -1461,17 +1463,17 @@ impl<'res> TypeResolver<'res> {
 
                     // Is this supposed to be starting at last scope??
                     let expr_id = match self.register_expr(
-                        &opt.array_expr,
-                        RegisterExprContext {
-                            parent_sym_id_opt: None,
-                            memb_id_opt: None,
-                            local_scope_id: None,
-                            associated_scope: initial_scope,
-                            lookup_pat: ScopeLookupPattern::NoRestrictions,
+                        &opt.expr,
+                        RegisterExprContext::new(
+                            None,
+                            None,
+                            None,
+                            initial_scope,
+                            ScopeLookupPattern::NoRestrictions,
                             scope_type,
                             env,
-                            flags: RegisterExprFlags::FLAG_DEFAULT,
-                        },
+                            RegisterExprFlags::FLAG_DEFAULT,
+                        ),
                     ) {
                         Ok(expr_id) => expr_id,
                         Err(preset_err) => {
@@ -1568,6 +1570,9 @@ impl<'res> TypeResolver<'res> {
             return;
         };
 
+        // To collect privacy and invalid root errors
+        let mut reported = false;
+
         if !typechecker::check_cfg_root(&self.compiler, found_sym_id) {
             let classified = SymbolKind::to_classified(&self.compiler, found_sym_id);
             let core_msg = format!("cannot use type `{classified}` as a config root");
@@ -1581,8 +1586,28 @@ impl<'res> TypeResolver<'res> {
             .add_annotation(last_seg.span, AnnotationKind::Primary, None)
             .add_note("only user defined types and `override` namespaces are valid config roots");
             self.summary.push_diag(builder.build());
-            return;
+            reported = true;
         };
+
+        let sym = &self.compiler.syms[found_sym_id];
+        if sym.is_priv && !in_initial_scope {
+            let span = source_span::merge_spans(sp_path_segs).expect(PROVEN_INVARIANT);
+            let lookup_err = LookupError::PrivateSymbolAccess {
+                sp_found_sym_id: SpannedContainer::new(found_sym_id, span),
+            };
+            preset_reporter::report_preset(
+                self.compiler,
+                &mut self.summary,
+                lookup_err.into(),
+                env.region,
+                self.cfg,
+                self.interner,
+            );
+        }
+
+        if reported {
+            return;
+        }
 
         // This is getting suspicious
         //
@@ -1939,9 +1964,8 @@ impl<'res> TypeResolver<'res> {
 
                 let core_msg = format!("more than one config member has identifier `{dup_name}`");
 
-                let spans: Vec<SourceSpan> = sp_path_segs.iter().map(|s| s.span).collect();
-                let sp_path_span = source_span::merge_spans(&spans)
-                    .expect("Path segments require at least one span");
+                // Must have > 0 paths to be picked up as a segment of any kind
+                let sp_path_span = source_span::merge_spans(&sp_path_segs).expect(PROVEN_INVARIANT);
 
                 // Maybe give `None` here..
                 let src_diag = SourceDiagnostic::builder(
@@ -2082,18 +2106,18 @@ impl<'res> TypeResolver<'res> {
                     seen_opt_idents.insert_or_store(sp_name_id);
 
                     let expr_id = match self.register_expr(
-                        &abs_opt.array_expr,
-                        RegisterExprContext {
-                            parent_sym_id_opt: None,
-                            memb_id_opt: Some(parent_memb_id),
-                            local_scope_id: None,
+                        &abs_opt.expr,
+                        RegisterExprContext::new(
+                            None,
+                            Some(parent_memb_id),
+                            None,
                             associated_scope,
                             // This purposeful setting is done on purpose.
-                            lookup_pat: ScopeLookupPattern::NoRestrictions,
+                            ScopeLookupPattern::NoRestrictions,
                             scope_type,
                             env,
-                            flags: RegisterExprFlags::FLAG_DEFAULT,
-                        },
+                            RegisterExprFlags::FLAG_DEFAULT,
+                        ),
                     ) {
                         Ok(expr_id) => expr_id,
                         Err(preset_err) => {
@@ -3511,7 +3535,7 @@ impl<'res> TypeResolver<'res> {
         };
 
         let Value::ArbitraryInt(val) = &compiler.vals[idx_val_id] else {
-            unreachable!("Already checked `is_integer()`");
+            unreachable!("Already checked `is_int()`");
         };
 
         let sp_idx_val_id =
@@ -3582,7 +3606,7 @@ impl<'res> TypeResolver<'res> {
     fn register_expr(
         &mut self,
         spanned_expr: &SpannedContainer<AstExpr>,
-        ctx: RegisterExprContext<'_, '_>,
+        ctx: RegisterExprContext<'_>,
     ) -> Result<ExprId, PresetErrReturn> {
         let lookup_pref = ScopeLookupPreferenceFlags::new(Some(
             ScopeLookupPreferenceFlags::TYPE
@@ -3591,7 +3615,14 @@ impl<'res> TypeResolver<'res> {
         ));
         match &spanned_expr.inner {
             AstExpr::Var(name_id) => {
-                if let Some(scope_id) = ctx.local_scope_id {
+                let in_initial_scope = ctx.initial_associated_scope == ctx.current_associated_scope;
+                // Shouldn't a local scope ONLY be searched iff initial scope != current scope?
+                // Otherwise it means we see `main::x` inside of a local scope and still conclude
+                // local::x should be searched first. Also might remove this since might entirely
+                // remove aliases for macros.
+                if let Some(scope_id) = ctx.local_scope_id
+                    && in_initial_scope
+                {
                     //TODO:
                     if let Some(local_sym_id) =
                         scopes::find_sym_id_local(self.compiler, scope_id, *name_id)
@@ -3639,7 +3670,7 @@ impl<'res> TypeResolver<'res> {
                 // Searching if the given identifier is within the current environment
                 if let Some(SymbolLookupOutput { found_sym_id, .. }) = scopes::find_sym_id(
                     self.compiler,
-                    ctx.associated_scope,
+                    ctx.current_associated_scope,
                     *name_id,
                     ctx.scope_type,
                     //TODO: Probably not.
@@ -3657,6 +3688,14 @@ impl<'res> TypeResolver<'res> {
                     }
 
                     let sym = &self.compiler.syms[found_sym_id];
+
+                    if sym.is_priv && !in_initial_scope {
+                        let sp_found_sym_id =
+                            SpannedContainer::new(found_sym_id, spanned_expr.span);
+                        let lookup_err = LookupError::PrivateSymbolAccess { sp_found_sym_id };
+                        return Err(PresetErr::Lookup(lookup_err).into());
+                    }
+
                     let expr_id = self.compiler.exprs.make_id();
 
                     // I don't think this is needed since types are already known
@@ -4360,7 +4399,12 @@ impl<'res> TypeResolver<'res> {
 
                 Ok(expr_id)
             }
-            AstExpr::MethodCall { .. } => {
+            AstExpr::MethodCall {
+                receiver,
+                method,
+                method_span,
+                args,
+            } => {
                 todo!("method call resolution")
             }
             // Maybe span the field i don't knkow MAYBE span the actual fieeeldd I DONT KNOW
@@ -4374,7 +4418,7 @@ impl<'res> TypeResolver<'res> {
                 let info = resolution_helpers::resolve_static_access_ret_preset(
                     self.compiler,
                     sp_segs,
-                    ctx.associated_scope,
+                    ctx.current_associated_scope,
                     ctx.scope_type,
                     lookup_pref,
                     StaticAccessOption::Val,
@@ -4415,7 +4459,7 @@ impl<'res> TypeResolver<'res> {
                 self.register_expr(
                     &inline_expr,
                     RegisterExprContext {
-                        associated_scope: info.associated_scope,
+                        current_associated_scope: info.associated_scope,
                         lookup_pat: info.lookup_pat_found_in,
                         ..ctx
                     },
@@ -5195,7 +5239,7 @@ impl<'res> TypeResolver<'res> {
 }
 
 #[derive(Clone, Copy)]
-struct RegisterExprContext<'env, 'ast> {
+struct RegisterExprContext<'a> {
     // Is `Option` because not all expressions being registered are attached to variables.
     // So, in "let x = y" we would want the `SymbolId` of `x` to check for cyclic deps, but if
     // we were just typing "[x, y]" there are no cycles because there is no assignment
@@ -5210,11 +5254,38 @@ struct RegisterExprContext<'env, 'ast> {
     // Only usable with something like, alias(x: Integer) where x is local, not section local
     // overall like front->
     local_scope_id: Option<ScopeId>,
-    associated_scope: AssociatedScopeKind,
+    /// For privacy checks
+    initial_associated_scope: AssociatedScopeKind,
+    current_associated_scope: AssociatedScopeKind,
     lookup_pat: ScopeLookupPattern,
     scope_type: ScopeType,
-    env: &'env ResolverEnv<'ast>,
+    env: &'a ResolverEnv<'a>,
     flags: RegisterExprFlags,
+}
+
+impl<'a> RegisterExprContext<'a> {
+    fn new(
+        parent_sym_id_opt: Option<SymbolId>,
+        memb_id_opt: Option<MemberId>,
+        local_scope_id: Option<ScopeId>,
+        associated_scope: AssociatedScopeKind,
+        lookup_pat: ScopeLookupPattern,
+        scope_type: ScopeType,
+        env: &'a ResolverEnv<'a>,
+        flags: RegisterExprFlags,
+    ) -> Self {
+        Self {
+            parent_sym_id_opt,
+            memb_id_opt,
+            local_scope_id,
+            initial_associated_scope: associated_scope,
+            current_associated_scope: associated_scope,
+            lookup_pat,
+            scope_type,
+            env,
+            flags,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

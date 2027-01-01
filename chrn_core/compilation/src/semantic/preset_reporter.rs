@@ -432,6 +432,37 @@ pub(crate) fn create_diag_builder_preset(
                 );
                 builder
             }
+            LookupError::PrivateSymbolAccess { sp_found_sym_id } => {
+                let sym = &compiler.syms[sp_found_sym_id.inner];
+
+                // There are no private symbols like this right now, for the compiler.
+                let SymbolOrigin::Module(mod_id) = sym.sym_origin else {
+                    unreachable!("Account for me");
+                };
+
+                let sym_mod = &compiler.mods[mod_id];
+                let sym_mod_name = interner.extract_utf8_str(sym_mod.name_id);
+                let sym_name = interner.extract_utf8_str(sym.name_id);
+
+                //TODO: Would be REALLY good to have the span of the declaration site. Please do
+                //that whoever is in charge of this. Whoever.
+                let core_msg = format!("`{sym_name}` is private in module `{sym_mod_name}`");
+
+                let builder = SourceDiagnostic::builder(
+                    ErrorCode::PrivacyErr.into(),
+                    DiagnosticLevel::Error,
+                    core_msg,
+                    region.src_id,
+                )
+                .add_annotation(sp_found_sym_id.span, AnnotationKind::Primary, None)
+                // Redundant?
+                // If it can be exported isn't checked because private type access means it's not
+                // intrinsic, not intrinsic means it's user, user means it can be exported.
+                .add_help(format!("consider using `export` on `{sym_name}`"));
+
+                builder
+            }
+            //TODO: REMOVE ME MAYBE
             LookupError::PrivateTypeAccess {
                 sp_found_ty_id,
                 found_sym_id,
@@ -441,7 +472,7 @@ pub(crate) fn create_diag_builder_preset(
                 //far more semantically inclined.
                 let sym = &compiler.syms[found_sym_id];
 
-                // There are no private symbols like this right now, for the compiler, I think?
+                // There are no private symbols like this right now, for the compiler
                 let SymbolOrigin::Module(mod_id) = sym.sym_origin else {
                     unreachable!("WAIT ");
                 };
@@ -463,9 +494,7 @@ pub(crate) fn create_diag_builder_preset(
                 // Redundant?
                 // If it can be exported isn't checked because private type access means it's not
                 // intrinsic, not intrinsic means it's user, user means it can be exported.
-                .add_help(format!(
-                    "consider using `export` on `{sym_name}` if that was intended"
-                ));
+                .add_help(format!("consider using `export` on `{sym_name}`"));
 
                 builder
             }

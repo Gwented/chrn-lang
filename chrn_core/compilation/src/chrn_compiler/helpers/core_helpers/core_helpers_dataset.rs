@@ -1,9 +1,6 @@
 use std::ops::Range;
 
-use chrn_utils::{
-    id_types::InternedIdUTF8,
-    intern,
-};
+use chrn_utils::{id_types::InternedIdUTF8, intern};
 use dashu_int::IBig;
 use lang::types::{
     boundaries::TypeBoundaryFlags,
@@ -1204,9 +1201,17 @@ const fn new_core_func(
     kind: BuiltinFuncKind,
     flags: FuncDefFlags,
     arg_layout: InstantiationFuncArgLayout,
+    is_priv: bool,
 ) -> InstantiationSymbolBase {
     let func = InstantiationFunc::new(kind, flags, arg_layout);
-    new_core_type(name_id, InstantiationTypeKind::Func(func), None)
+    InstantiationSymbolBase::new(
+        name_id,
+        CORE_SYM_ORIGIN,
+        CORE_SCOPE_TYPE,
+        None,
+        is_priv,
+        InstantiationSymbolKind::Type(InstantiationType::new(InstantiationTypeKind::Func(func))),
+    )
 }
 const fn new_core_math_func(
     name_id: InternedIdUTF8,
@@ -1218,6 +1223,7 @@ const fn new_core_math_func(
         kind,
         FuncDefFlags::FLAG_DEFAULT,
         InstantiationFuncArgLayout::new(args, &[HigherFuncArgConstraint::AllSameFuncType]),
+        CORE_IS_PRIV,
     )
 }
 
@@ -1280,6 +1286,7 @@ pub static MATH_NAMESPACE: [InstantiationSymbolBase; 7] = [
             ],
             &[HigherFuncArgConstraint::AllSameFuncType],
         ),
+        CORE_IS_PRIV,
     ),
     new_core_func(
         intern::INTERNED_ILOG,
@@ -1310,6 +1317,7 @@ pub static MATH_NAMESPACE: [InstantiationSymbolBase; 7] = [
             ],
             &[HigherFuncArgConstraint::AllSameFuncType],
         ),
+        CORE_IS_PRIV,
     ),
     new_core_func(
         intern::INTERNED_ABS,
@@ -1324,6 +1332,7 @@ pub static MATH_NAMESPACE: [InstantiationSymbolBase; 7] = [
             )],
             &[],
         ),
+        CORE_IS_PRIV,
     ),
 ];
 
@@ -1392,7 +1401,7 @@ const RANGE_ARG: InstantiationFuncArg = InstantiationFuncArg::new(
 );
 
 /// Loaded by `load_core_funcs`. Must be done after compile-time types are loaded.
-pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 3] = [
+pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 4] = [
     new_core_func(
         intern::INTERNED_RANGE,
         BuiltinFuncKind::Range,
@@ -1401,20 +1410,46 @@ pub static FUNCS_NAMESPACE: [InstantiationSymbolBase; 3] = [
             &[RANGE_ARG, RANGE_ARG],
             &[HigherFuncArgConstraint::AllSameFuncType],
         ),
+        CORE_IS_PRIV,
     ),
     new_core_func(
         intern::INTERNED_STATIC_ASSERT,
         BuiltinFuncKind::StaticAssert,
         FuncDefFlags::FLAG_NEEDS_CONST_EVAL,
         InstantiationFuncArgLayout::new(&[BOOL_ARG], &[]),
+        CORE_IS_PRIV,
     ),
     new_core_func(
         intern::INTERNED_ASSERT,
         BuiltinFuncKind::Assert,
         FuncDefFlags::FLAG_DEFAULT,
         InstantiationFuncArgLayout::new(&[BOOL_ARG], &[]),
+        CORE_IS_PRIV,
+    ),
+    new_core_func(
+        intern::INTERNED_LEN,
+        BuiltinFuncKind::Len,
+        FuncDefFlags::FLAG_DEFAULT,
+        InstantiationFuncArgLayout::new(
+            &[InstantiationFuncArg::new(
+                &[FuncArgTypeConstraint::ExpectedType(ExpectedKindType::Kind(
+                    TypeKind::Boundaries(TypeBoundaryFlags::HAS_LEN),
+                ))],
+                &[],
+            )],
+            &[],
+        ),
+        true,
     ),
 ];
+
+/// Returns whether a `core::funcs` identifier should be added to the global namespace.
+pub const fn funcs_namespace_is_global(name_id: InternedIdUTF8) -> bool {
+    match name_id {
+        intern::INTERNED_LEN => false,
+        _ => true,
+    }
+}
 
 const fn new_const(id: InternedIdUTF8, var: InstantiationVar) -> InstantiationSymbolBase {
     InstantiationSymbolBase::new(

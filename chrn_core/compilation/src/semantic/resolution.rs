@@ -1,6 +1,6 @@
 //! General resolution functions
 
-use chrn_utils::id_types::ExprId;
+use chrn_utils::id_types::{ExprId, SymbolId};
 use chrn_utils::intern::{Intern, UTF8Tag};
 pub(crate) mod resolution_concepts;
 pub(crate) mod resolution_helpers;
@@ -353,6 +353,11 @@ fn resolve_generic(
     TypeExprResult::UnknownGenericIdent(SpannedContainer::new(generic.base, ty_expr_span))
 }
 
+// Should privacy cause termination or just leave metadata which contains the symbol blocker if
+// privacy is an issue, otherwise returns the final scope? That sounds better.
+// The `scopes.rs` functions can't report privacy issues because given `other::thing::VALUE`, if
+// `thing` is private in module `other`, the scopes function won't actually know because it's just
+// performing a lookup. It's not going into a namespace or anything.
 /// Traverses scopes inside of static access.
 ///
 /// Takes in the segments to traverse, scope to start in, scope type for scoping rules, and
@@ -360,7 +365,6 @@ fn resolve_generic(
 /// - sp_path_segs: Segments that will be traversed
 /// - current_scope: Scope environment to start in
 /// - scope_type: ScopeType environment
-/// - lookup_pref: Bias flags to adhere to for all scope checks.
 /// - opt: What rules should be applied for when to return a particular result, given a value or
 /// type only setting.
 ///
@@ -370,11 +374,12 @@ fn resolve_generic(
 pub fn resolve_static_access(
     compiler: &ChrnCompiler,
     sp_path_segs: &[SpannedContainer<PathSegment>],
-    mut current_scope: AssociatedScopeKind,
+    initial_scope: AssociatedScopeKind,
     scope_type: ScopeType,
     lookup_pref: ScopeLookupPreferenceFlags,
     opt: StaticAccessOption,
 ) -> StaticAccessResult {
+    let mut current_scope = initial_scope;
     let mut current_lookup_pat = ScopeLookupPattern::NoRestrictions;
     //If the path segment len == 1 this will not do anything because this is not actually
     //accessing anything. Doing this because if we have something like "Thing::Thingy" and either
@@ -387,6 +392,13 @@ pub fn resolve_static_access(
         let info = FoundStaticAccessInfo::new(current_scope, ScopeLookupPattern::NoRestrictions);
         return StaticAccessResult::Found(info);
     }
+
+    // Can't really do this because `other::Person` ENDS at `Person`, so we never actually see if
+    // `Person` is from another module and private.
+    // Sym id that is private, scope that was ended at when accessing the private one.
+    // segment index
+    // For tracking when privacy is breached without breaking immediately.
+    // let mut in_priv_opt: Option<(SymbolId, usize)> = None;
 
     for (i, sp_path_seg) in sp_path_segs.iter().enumerate() {
         // Means at most `module::something` was done, so nothing further should have access to
@@ -428,6 +440,7 @@ pub fn resolve_static_access(
                                     sp_path_seg.span,
                                 ));
                             }
+                            break;
                         }
                     }
                 } else {
@@ -625,15 +638,15 @@ pub fn resolve_func(
             let arg_const_val_id = arg_expr.const_val_id(compiler).expect(CONST_VALUE_EXPECTED);
             // usize can exceed u64 on wider platforms sooooooooooo
             let len = match &compiler.vals[arg_const_val_id] {
-                // Value::Char(_) => todo!("len_utf8 n stoof. but that would be different"),
+                Value::Char(_) => todo!("len_utf8 n stoof. but that would be different"),
                 // What about sets what about setttttttts. WE NEED SETS. SETS AS VALUES FUNCTION OR
                 // CONSTRUCTOR YOU CHOOSE.
                 // Function? Ok.
-                // Value::List(value_info_ids) => todo!(),
+                Value::List(value_info_ids) => todo!(),
                 Value::InternedStr(id) => interner.extract_utf8_str(*id).len(),
                 // Tuple: (k, v) <=> Map. Maybe store as method to just can_be_map which is if 2 types.
                 // Or make new_map((k, v), ...)
-                // Value::Tuple(things) => todo!(),
+                Value::Tuple(things) => todo!(),
                 Value::RuntimeStr(s) => s.len(),
                 _ => unreachable!(),
             };
